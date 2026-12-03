@@ -82,7 +82,7 @@ function groundH(e, n) { // bilinear, absolute metres
 // ---------- buildings (LoD2 CityGML) ----------
 let footprints = null; // for tree masking
 function buildings() {
-  const wallPos = [], wallUV = [], wallBid = [], roofPos = [], roofBid = [];
+  const wallPos = [], wallUV = [], wallBid = [], wallPid = [], wallPolys = [], roofPos = [], roofBid = [];
   const list = [];
   const seen = new Set();
   const files = fs.readdirSync(SRC).filter(n => /^LoD2_.*\.gml$/.test(n));
@@ -139,13 +139,19 @@ function buildings() {
         const isRoof = sf.type === 'RoofSurface';
         // wall texture axis: horizontal along the wall
         const hl = Math.hypot(nx, ny) || 1, tx = -ny / hl, ty = nx / hl;
-        // keep game winding: UTM (E,N,up) → game (x=E, y=up, z=-N) flips handedness, so reverse each triangle
+        // (E,N,up) → game (x=E, y=up, z=-N) keeps handedness, so CityGML's outward winding stays outward.
+        // earcut works in the projected 2D plane, whose orientation can be mirrored: fix each triangle to the Newell normal.
+        const pid = wallPolys.length / 4;
+        if (!isRoof) wallPolys.push(bid, Math.round(nx / hl * 1000) / 1000, Math.round(ny / hl * 1000) / 1000, 0);
         for (let k = 0; k < tri.length; k += 3) {
-          for (const idx of [tri[k], tri[k + 2], tri[k + 1]]) {
+          const A = pts[tri[k]], B = pts[tri[k + 1]], C = pts[tri[k + 2]];
+          const cx = (B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), cy = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), cz = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+          const order = cx * nx + cy * ny + cz * nz >= 0 ? [tri[k], tri[k + 1], tri[k + 2]] : [tri[k], tri[k + 2], tri[k + 1]];
+          for (const idx of order) {
             const pt = pts[idx];
             const X = Math.round(lx(pt[0]) * 100) / 100, Y = Math.round((pt[2] - HBASE) * 100) / 100, Z = Math.round(lz(pt[1]) * 100) / 100;
             if (isRoof) { roofPos.push(X, Y, Z); roofBid.push(bid); }
-            else { wallPos.push(X, Y, Z); wallUV.push(Math.round((pt[0] * tx + pt[1] * ty) * 100) / 100 % 10000, Math.round((pt[2] - gmin) * 100) / 100); wallBid.push(bid); }
+            else { wallPos.push(X, Y, Z); wallUV.push(Math.round((pt[0] * tx + pt[1] * ty) * 100) / 100 % 10000, Math.round((pt[2] - gmin) * 100) / 100); wallBid.push(bid); wallPid.push(pid); }
           }
         }
       }
@@ -157,6 +163,7 @@ function buildings() {
   fs.writeFileSync(path.join(OUT, 'walls_pos.bin'), f32(wallPos));
   fs.writeFileSync(path.join(OUT, 'walls_uv.bin'), f32(wallUV));
   fs.writeFileSync(path.join(OUT, 'walls_bid.bin'), u16(wallBid));
+  fs.writeFileSync(path.join(OUT, 'walls_pid.bin'), Buffer.from(new Uint32Array(wallPid).buffer));
   fs.writeFileSync(path.join(OUT, 'roofs_pos.bin'), f32(roofPos));
   fs.writeFileSync(path.join(OUT, 'roofs_bid.bin'), u16(roofBid));
   fs.writeFileSync(path.join(OUT, 'buildings.json'), JSON.stringify(list));

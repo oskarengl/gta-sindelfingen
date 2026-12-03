@@ -82,6 +82,10 @@
 <div id="start">
   <h1><span>Open City</span>SINDELFINGEN</h1>
   <p>Echte Straßen. Jedes Haus aus amtlichen 3D-Daten, Gelände und Luftbild vom Landesamt.</p>
+  <div class="token">
+    <label for="tok">Optional: Cesium-ion-Token für echte Google-Fassaden auf den Häusern (bleibt nur in diesem Browser)</label>
+    <input id="tok" type="password" placeholder="leer lassen = Häuser mit Farbe und Fenstern" autocomplete="off" spellcheck="false">
+  </div>
   <div class="go" id="go3d">SPIELEN</div>
   <div class="credit">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Modelle: Kenney (CC0) · Ein Hobby-Prototyp</div>
 </div>
@@ -171,9 +175,9 @@ function buildingKind(b) {
 }
 async function setupLGL() {
   const get = (n) => fetch('city/' + n).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r; });
-  const [meta, list, ter, wp, wuv, wb, rp, rb, tr] = await Promise.all([
+  const [meta, list, ter, wp, wuv, wb, rp, rb, tr, wpid] = await Promise.all([
     get('meta.json').then((r) => r.json()), get('buildings.json').then((r) => r.json()),
-    ...['terrain.bin', 'walls_pos.bin', 'walls_uv.bin', 'walls_bid.bin', 'roofs_pos.bin', 'roofs_bid.bin', 'trees.bin'].map((n) => get(n).then((r) => r.arrayBuffer())),
+    ...['terrain.bin', 'walls_pos.bin', 'walls_uv.bin', 'walls_bid.bin', 'roofs_pos.bin', 'roofs_bid.bin', 'trees.bin', 'walls_pid.bin'].map((n) => get(n).then((r) => r.arrayBuffer())),
   ]);
   CM = meta;
   const tu = new Uint16Array(ter);
@@ -236,8 +240,10 @@ async function setupLGL() {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('auv', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.computeVertexNormals(); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: windowTexture(), side: THREE.DoubleSide }));
+    LGL.wallGeo = g; LGL.wallPid = new Uint32Array(wpid); LGL.wallBid = bid;
+    const m = new THREE.Mesh(g, wallMaterial());
     m.castShadow = true; m.receiveShadow = true; scene.add(m);
   }
   // roofs: textured from the aerial photo they were measured against
@@ -343,6 +349,229 @@ function followGround(obj, x, z, dt, rate = 12) {
   return obj.y;
 }
 function spawnY(x, z) { return REAL ? terrH(x, z) : 0; }
+
+// ---------------------------------------------------------------- Google facades on the LoD2 walls (optional, needs a Cesium ion token)
+// The Google photoreal tiles are loaded but never drawn. Instead, each LoD2 wall near the player gets a
+// straight-on orthographic snapshot of the scan (only what lies within ±2 m of the wall plane, so trees and
+// cars in front are cut away). The snapshots live in one big texture atlas, only in GPU memory. Nothing is saved.
+let tileErrors = 0;
+const GF = {
+  on: false, holder: null, view: null, rt: null, size: 0, PX: 12, R_TILES: 150, R_BAKE: 110,
+  aligned: false, alignTries: 0, dy: 0, idle: 0, shelfX: 0, shelfY: 0, shelfH: 0, resets: 0,
+  polys: null, baked: null, wallGeo: null, auv: null, bstate: null, done: 0, ms: 0, pending: false,
+};
+async function setupGoogle(token) {
+  const { TilesRenderer } = await import('3d-tiles-renderer/three');
+  const { CesiumIonAuthPlugin, GLTFExtensionsPlugin, ReorientationPlugin } = await import('3d-tiles-renderer/plugins');
+  tiles = new TilesRenderer();
+  tiles.registerPlugin(new CesiumIonAuthPlugin({ apiToken: token, assetId: '2275207', autoRefreshToken: true }));
+  const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+  tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }));
+  // ellipsoid height ≈ DHHN height + geoid (≈ 48.6 m here); the rest is measured below (googleAlign)
+  tiles.registerPlugin(new ReorientationPlugin({ lat: CITY.origin[0] * D2R, lon: CITY.origin[1] * D2R, height: CM.HBASE + 48.6, up: '+y', recenter: true }));
+  tiles.errorTarget = 2;
+  tiles.lruCache.minBytesSize = 1.0 * 2 ** 30; tiles.lruCache.maxBytesSize = 1.6 * 2 ** 30;
+  tiles.lruCache.minSize = 12000; tiles.lruCache.maxSize = 20000;
+  tiles.downloadQueue.maxJobs = 24; tiles.parseQueue.maxJobs = 4;
+  // LOD is driven by a top-down view over the bake area, not by the game camera
+  GF.view = new THREE.OrthographicCamera(-GF.R_TILES, GF.R_TILES, GF.R_TILES, -GF.R_TILES, 1, 900);
+  GF.view.up.set(0, 0, -1);
+  tiles.setCamera(GF.view);
+  tiles.setResolution(GF.view, 4096, 4096);
+  tiles.addEventListener('load-model', ({ scene: s }) => {
+    s.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry.computeBoundsTree();
+      const m = o.material;
+      o.material = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || 0xcccccc), side: THREE.DoubleSide });
+      if (o.material.map) { o.material.map.colorSpace = THREE.SRGBColorSpace; o.material.map.anisotropy = 4; o.material.map.needsUpdate = true; }
+      m.dispose();
+    });
+  });
+  tiles.addEventListener('load-error', (e) => { console.warn('tile error', e.error || e); tileErrors++; });
+  // plugin frame: x = west, z = north → game frame x = east, z = south; UTM metres are 0.9996 × true metres
+  const holder = new THREE.Group(); holder.rotation.y = Math.PI; holder.scale.set(0.9996, 1, 0.9996);
+  holder.add(tiles.group); holder.visible = false; scene.add(holder); holder.updateMatrixWorld(true);
+  GF.holder = holder;
+  createAtlas();
+  GF.on = true;
+}
+const gAtlasU = { value: null };
+function createAtlas() {
+  GF.size = Math.min(8192, renderer.capabilities.maxTextureSize);
+  GF.rt = new THREE.WebGLRenderTarget(GF.size, GF.size, { depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  GF.rt.texture.colorSpace = THREE.SRGBColorSpace;
+  GF.rt.texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  // allocate it now (with mip levels) and clear to transparent = "not baked"
+  const cc = new THREE.Color(); renderer.getClearColor(cc); const ca = renderer.getClearAlpha();
+  renderer.setRenderTarget(GF.rt); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false);
+  renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
+  GF.rt.texture.generateMipmaps = false;
+  gAtlasU.value = GF.rt.texture;
+}
+// debug: bake from any object instead of the Google scan (used to check the projection without a token)
+function googleTest(obj) {
+  GF.holder = obj; obj.visible = false; scene.add(obj);
+  createAtlas();
+  GF.view = new THREE.OrthographicCamera();
+  if (!tiles) tiles = { stats: {}, update() {}, getAttributions: () => [], loadProgress: 1 };
+  GF.aligned = true; GF.on = true; GF.idle = 1;
+  googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
+}
+// wall polygons: contiguous vertex ranges with one plane each (from walls_pid.bin)
+function googlePrepare(geo, pid, bid) {
+  const pos = geo.attributes.position.array, polys = [], byB = new Map();
+  let s = 0;
+  for (let v = 1; v <= pid.length; v++) {
+    if (v < pid.length && pid[v] === pid[s]) continue;
+    // plane from the polygon's biggest triangle
+    let nx = 0, nz = 0, best = 0;
+    for (let k = s; k + 2 < v; k += 3) {
+      const ax = pos[k * 3], ay = pos[k * 3 + 1], az = pos[k * 3 + 2];
+      const ux = pos[k * 3 + 3] - ax, uy = pos[k * 3 + 4] - ay, uz = pos[k * 3 + 5] - az, wx = pos[k * 3 + 6] - ax, wy = pos[k * 3 + 7] - ay, wz = pos[k * 3 + 8] - az;
+      const cx = uy * wz - uz * wy, cz = ux * wy - uy * wx, cy = uz * wx - ux * wz, a = Math.hypot(cx, cy, cz);
+      if (a > best) { best = a; const l = Math.hypot(cx, cz) || 1; nx = cx / l; nz = cz / l; }
+    }
+    if (best > 0.5 && (nx || nz)) {
+      // wall axes: right = cross(-n, up) = (nz, 0, -nx)·(-1)… computed so the camera below sees it the same way
+      const rx = -nz, rz = nx;
+      let s0 = 1e9, s1 = -1e9, y0 = 1e9, y1 = -1e9, d = 0;
+      for (let k = s; k < v; k++) {
+        const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2], q = x * rx + z * rz;
+        s0 = Math.min(s0, q); s1 = Math.max(s1, q); y0 = Math.min(y0, y); y1 = Math.max(y1, y); d += x * nx + z * nz;
+      }
+      d /= v - s;
+      if ((s1 - s0) * (y1 - y0) > 1.5) {
+        const p = { start: s, count: v - s, nx, nz, rx, rz, s0, s1, y0, y1, d, b: bid[s] };
+        polys.push(p);
+        if (!byB.has(p.b)) byB.set(p.b, []);
+        byB.get(p.b).push(p);
+      }
+    }
+    s = v;
+  }
+  GF.polys = polys; GF.byB = byB; GF.wallGeo = geo;
+  GF.bstate = new Uint8Array(LGL.list.length);    // 0 = not baked, 1 = baked
+  GF.auv = geo.attributes.auv;
+}
+function googleResetAtlas() {
+  GF.shelfX = GF.shelfY = GF.shelfH = 0; GF.bstate.fill(0); GF.resets++;
+  GF.auv.array.fill(0); GF.auv.clearUpdateRanges(); GF.auv.needsUpdate = true;
+}
+function atlasAlloc(w, h) {
+  if (GF.shelfX + w > GF.size) { GF.shelfY += GF.shelfH; GF.shelfX = 0; GF.shelfH = 0; }
+  if (GF.shelfY + h > GF.size) return null;
+  const r = { x: GF.shelfX, y: GF.shelfY, w, h };
+  GF.shelfX += w; GF.shelfH = Math.max(GF.shelfH, h);
+  return r;
+}
+// line the scan up vertically with the DGM: compare the lowest scan hit with the terrain on open roads
+const _ar = new THREE.Raycaster(), _av = new THREE.Vector3();
+function googleAlign(px, pz) {
+  const d = [];
+  for (const n of DRIVE) {
+    if (Math.abs(n.x - px) > 90 || Math.abs(n.z - pz) > 90) continue;
+    _ar.set(_av.set(n.x, terrH(n.x, n.z) + 120, n.z), DOWN); _ar.far = 260;
+    const hits = _ar.intersectObject(tiles.group, true);
+    if (hits.length) d.push(hits[hits.length - 1].point.y - terrH(n.x, n.z));
+    if (d.length > 60) break;
+  }
+  if (d.length < 8) return false;
+  d.sort((a, b) => a - b);
+  const med = d[d.length >> 1];
+  GF.holder.position.y -= med; GF.holder.updateMatrixWorld(true); GF.dy += med;
+  console.log('google align: shifted by', (-med).toFixed(2), 'm from', d.length, 'samples');
+  return Math.abs(med) < 0.3;
+}
+const _bc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 4);
+function bakePoly(p) {
+  const PX = GF.PX, w = p.s1 - p.s0, h = p.y1 - p.y0;
+  const k = Math.min(PX, 1024 / Math.max(w, h));                  // px per metre, big walls get fewer
+  const rw = Math.ceil(w * k) + 4, rh = Math.ceil(h * k) + 4;
+  let r = atlasAlloc(rw, rh);
+  if (!r) return false;
+  const cs = (p.s0 + p.s1) / 2, cy = (p.y0 + p.y1) / 2;
+  const cx = p.rx * cs + p.nx * p.d, cz = p.rz * cs + p.nz * p.d;
+  // camera 2 m in front of the wall, looking at it; sees ±2 m around the plane
+  const hw = w / 2 + 2 / k, hh = h / 2 + 2 / k;                   // include the 2 px gutter
+  _bc.left = -hw; _bc.right = hw; _bc.top = hh; _bc.bottom = -hh; _bc.near = 0; _bc.far = 4;
+  _bc.position.set(cx + p.nx * 2, cy, cz + p.nz * 2); _bc.up.set(0, 1, 0); _bc.lookAt(cx, cy, cz);
+  _bc.updateProjectionMatrix(); _bc.updateMatrixWorld();
+  GF.rt.viewport.set(r.x, r.y, r.w, r.h); GF.rt.scissor.set(r.x, r.y, r.w, r.h); GF.rt.scissorTest = true;
+  renderer.setRenderTarget(GF.rt); renderer.clear(true, true, false);
+  renderer.render(GF.holder, _bc);
+  // camera right = cross(forward, up) with forward = -n → (nz, 0, -nx)·… = -(r) here, so u runs along -r
+  const a = GF.auv.array, pos = GF.wallGeo.attributes.position.array, S = GF.size;
+  for (let v = p.start; v < p.start + p.count; v++) {
+    const q = pos[v * 3] * p.rx + pos[v * 3 + 2] * p.rz, y = pos[v * 3 + 1];
+    const u = 0.5 - (q - cs) / (2 * hw);
+    a[v * 3] = (r.x + u * r.w) / S; a[v * 3 + 1] = (r.y + ((y - cy) / (2 * hh) + 0.5) * r.h) / S; a[v * 3 + 2] = 1;
+  }
+  GF.auv.addUpdateRange(p.start * 3, p.count * 3); GF.auv.needsUpdate = true;
+  GF.done++;
+  return true;
+}
+function googleTick(dt) {
+  if (!GF.on || !GF.polys) return;
+  const P = playerPos();
+  // the LOD camera hovers over the player
+  GF.view.position.set(P.x, (P.y ?? 0) + 400, P.z); GF.view.lookAt(P.x, 0, P.z); GF.view.updateMatrixWorld();
+  const st = tiles.stats || {};
+  const busy = (st.downloading || 0) + (st.parsing || 0) > 0;
+  GF.idle = busy ? 0 : GF.idle + dt;
+  if (GF.idle < 0.6) return;                                       // let the area finish streaming first
+  if (!GF.aligned) {
+    if (++GF.alignTries > 6) GF.aligned = true;
+    else GF.aligned = googleAlign(P.x, P.z);
+    return;
+  }
+  // nearest unbaked buildings first, within the time budget
+  const t0 = performance.now();
+  const near = [];
+  for (const [b, list] of GF.byB) {
+    if (GF.bstate[b]) continue;
+    const c = LGL.list[b].c, d = Math.hypot(c[0] - P.x, c[1] - P.z);
+    if (d < GF.R_BAKE) near.push([d, b]);
+  }
+  if (!near.length) return;
+  near.sort((a, b) => a[0] - b[0]);
+  GF.holder.visible = true;
+  const ac = renderer.autoClear; renderer.autoClear = false;
+  const oldClear = renderer.getClearAlpha(); const cc = new THREE.Color(); renderer.getClearColor(cc);
+  renderer.setClearColor(0x000000, 0);
+  GF.rt.texture.generateMipmaps = false;
+  let full = false;
+  for (const [, b] of near) {
+    for (const p of GF.byB.get(b)) if (!bakePoly(p)) { full = true; break; }
+    if (full) break;
+    GF.bstate[b] = 1;
+    if (performance.now() - t0 > 5) break;
+  }
+  // one last tiny render with mipmaps on, so the atlas gets its mip chain once per batch
+  GF.rt.texture.generateMipmaps = true;
+  GF.rt.viewport.set(0, 0, 1, 1); GF.rt.scissor.set(0, 0, 1, 1);
+  renderer.setRenderTarget(GF.rt); renderer.render(new THREE.Scene(), _bc);
+  GF.rt.texture.generateMipmaps = false;
+  renderer.setRenderTarget(null); renderer.autoClear = ac; renderer.setClearColor(cc, oldClear);
+  GF.holder.visible = false;
+  GF.ms = GF.ms * 0.9 + (performance.now() - t0) * 0.1;
+  if (full) googleResetAtlas();                                    // atlas full: start over around the player
+}
+// wall material: baked Google texture where there is one, else colour + windows
+function wallMaterial() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: windowTexture(), side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.gAtlas = gAtlasU;
+    sh.vertexShader = 'attribute vec3 auv;\nvarying vec3 vAuv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vAuv = auv;');
+    sh.fragmentShader = 'uniform sampler2D gAtlas;\nvarying vec3 vAuv;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+  float gBaked = 0.0;
+  if (vAuv.z > 0.5) {
+    vec4 ga = texture2D(gAtlas, vAuv.xy);
+    if (ga.a > 0.5) { gBaked = 1.0; totalEmissiveRadiance += ga.rgb * 0.55; diffuseColor.rgb = ga.rgb * 0.35; }
+  }`);
+  };
+  return m;
+}
 
 // ---------------------------------------------------------------- geometry helpers
 class Acc {
@@ -1369,7 +1598,8 @@ const perf = { update: 0, render: 0, frame: 0 };
 function updateAttrib() {
   const list = tiles.getAttributions ? tiles.getAttributions([]) : [];
   const html = list.map((a) => (a.type === 'image' ? `<img src="${a.value}" alt="">` : a.type === 'html' ? a.value : String(a.value).replace(/</g, '&lt;'))).join(' · ');
-  $('attrib').innerHTML = (html || 'Google') + ' · Cesium ion';
+  $('attrib').innerHTML = 'Fassaden: ' + (html || 'Google') + ' · Cesium ion · Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Karte © OpenStreetMap';
+  if (GF.on) $('tileload').textContent = GF.aligned ? 'Fassaden werden geladen…' : 'Google-Fassaden werden ausgerichtet…';
   const loading = tiles.loadProgress !== undefined ? tiles.loadProgress < 0.98 : false;
   $('tileload').style.display = loading ? 'block' : 'none';
   if (tileErrors > 0 && !shownTileErr) {
@@ -1387,6 +1617,7 @@ function frame(t) {
   const t1 = performance.now();
   if (tiles) {
     camera.updateMatrixWorld();
+    if (started) googleTick(dt);
     tiles.update();
     if (++tileFrame % 30 === 1) updateAttrib();
   }
@@ -1403,6 +1634,7 @@ async function init(real, token) {
   await loadModels();
   if (REAL) {
     await setupLGL();
+    if (token) { await setupGoogle(token); googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid); }
     scene.fog = new THREE.Fog(SKY, 350, 1800);
     camera.far = 3000; camera.updateProjectionMatrix();
   }
@@ -1432,11 +1664,12 @@ async function init(real, token) {
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
   spawnTraffic(); spawnPeds();
   $('loading').style.display = 'none';
-  window.__game = { terrH, LGL, scene, camera, cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { GF, googleTest, googleTick, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(frame);
 }
 async function startGame(real) {
-  const token = '';
+  const token = $('tok').value.trim();
+  if (token) try { localStorage.setItem('cesiumIonToken', token); } catch (e) {}
   $('start').style.display = 'none'; initAudio();
   try { await init(real, token); } catch (e) { console.error(e); $('loading').textContent = 'Fehler beim Laden: ' + e.message; return; }
   started = true;
@@ -1444,6 +1677,8 @@ async function startGame(real) {
   showMsg('Willkommen in Sindelfingen', 2200);
   missionCooldown = 4;
 }
+try { $('tok').value = localStorage.getItem('cesiumIonToken') || ''; } catch (e) {}
+$('tok').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') startGame(true); });
 $('go3d').addEventListener('click', () => startGame(true));
 </script>
 </body>

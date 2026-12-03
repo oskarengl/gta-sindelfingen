@@ -132,9 +132,27 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const SKY = new THREE.Color(0xa8cbe9);
+const SKY = new THREE.Color(0xc9d8e6); // horizon haze; also the fog colour, so the city fades into the sky
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 180, 700);
+// sky dome: haze at the horizon, deep blue above, a sun with a warm glow. Follows the camera.
+const SUN_DIR = new THREE.Vector3(-170, 260, 120).normalize();
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+  uniforms: { uSun: { value: SUN_DIR } },
+  vertexShader: `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `varying vec3 vDir; uniform vec3 uSun;
+    void main() {
+      vec3 d = normalize(vDir); float h = d.y;
+      vec3 zen = vec3(0.24, 0.46, 0.80), mid = vec3(0.50, 0.68, 0.90), hor = vec3(0.788, 0.847, 0.902), gnd = vec3(0.70, 0.72, 0.72);
+      vec3 c = h > 0.0 ? mix(mix(hor, mid, smoothstep(0.0, 0.12, h)), zen, smoothstep(0.08, 0.7, h)) : mix(hor, gnd, smoothstep(0.0, -0.2, h));
+      float s = max(dot(d, uSun), 0.0);
+      c += vec3(1.0, 0.85, 0.6) * (pow(s, 8.0) * 0.18 + pow(s, 64.0) * 0.25) + vec3(1.0, 0.97, 0.9) * smoothstep(0.9993, 0.9997, s);
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+}));
+skyDome.renderOrder = -1000; skyDome.frustumCulled = false;
+scene.add(skyDome);
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.3, 2500);
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (tiles) tiles.setResolutionFromRenderer(camera, renderer); });
 
@@ -160,7 +178,10 @@ async function setupTiles(token) {
   const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
   tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }));
   tiles.registerPlugin(new ReorientationPlugin({ lat: CITY.origin[0] * D2R, lon: CITY.origin[1] * D2R, height: GROUND_H, up: '+y', recenter: true }));
-  if (TileFlatteningPlugin) {
+  // road flattening is OFF by default: in play-testing it smeared tree/wall textures into vertical "curtains"
+  // and dark smudges on the road (the scan is one draped surface; pressing it down can't reveal a road under trees).
+  // ?flat turns it on for experiments.
+  if (TileFlatteningPlugin && new URLSearchParams(location.search).has('flat')) {
     flatten = new TileFlatteningPlugin();
     tiles.registerPlugin(flatten);
     // after a tile is flattened, its bounds and BVH must follow the moved vertices (ground raycasts use them)
@@ -177,7 +198,7 @@ async function setupTiles(token) {
       FL.ms += performance.now() - t0; FL.tilesDone++;
     };
   }
-  tiles.errorTarget = 2;
+  tiles.errorTarget = 1; // was 2: more detail near the camera
   // street level needs the deepest tiles: give the cache room (defaults are 0.3/0.4 GB) and load in parallel
   tiles.lruCache.minBytesSize = 1.2 * 2 ** 30;
   tiles.lruCache.maxBytesSize = 2.0 * 2 ** 30;
@@ -192,6 +213,7 @@ async function setupTiles(token) {
       o.geometry.computeBoundsTree();
       const m = o.material;
       o.material = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || 0xcccccc) });
+      o.material.onBeforeCompile = tileShader; o.material.customProgramCacheKey = () => 'tile';
       if (o.material.map) {
         o.material.map.colorSpace = THREE.SRGBColorSpace;
         o.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy(); // roads seen at a flat angle stay sharp
@@ -206,6 +228,43 @@ async function setupTiles(token) {
   holder.add(tiles.group); scene.add(holder); holder.updateMatrixWorld(true);
 }
 let tileErrors = 0;
+// Scan look tweaks, shared by every tile material:
+//  - colour grading: the scan is flat and blue-grey; add contrast, saturation and a little warmth
+//  - see-through camera: anything between the camera and the player (trees, walls) is dithered away,
+//    only above the line of sight, so the road under the car stays
+const TILE_U = {
+  uGrade: { value: new THREE.Vector4(1.18, 1.12, 1.04, 0.05) }, // saturation, contrast, brightness, warmth
+  uPlayer: { value: new THREE.Vector3() },
+  uSee: { value: 0 },
+};
+function tileShader(sh) {
+  Object.assign(sh.uniforms, TILE_U);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 vWP; uniform vec4 uGrade; uniform vec3 uPlayer; uniform float uSee;`)
+    .replace('void main() {', `void main() {
+      if (uSee > 0.5) {
+        vec3 ab = uPlayer - cameraPosition; float L2 = dot(ab, ab);
+        float t = clamp(dot(vWP - cameraPosition, ab) / L2, 0.0, 1.0);
+        vec3 q = cameraPosition + ab * t;
+        float R = mix(2.6, 1.0, t), d = distance(vWP, q);
+        if (t < 0.9 && vWP.y > q.y - 0.9 && d < R) {
+          vec2 g = mod(floor(gl_FragCoord.xy), 4.0);
+          float bayer = (mod(g.x + g.y * 2.0, 4.0) * 4.0 + mod(g.y, 2.0) * 2.0 + mod(g.x, 2.0) + 0.5) / 16.0;
+          if (smoothstep(R, R * 0.6, d) * smoothstep(0.9, 0.75, t) > bayer) discard;
+        }
+      }`)
+    .replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 c = pow(max(diffuseColor.rgb, 0.0), vec3(1.0 / 2.2)); // grade in sRGB-ish space
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(vec3(l), c, uGrade.x);
+        c = (c - 0.5) * uGrade.y + 0.5;
+        c *= uGrade.z * vec3(1.0 + uGrade.w, 1.0 + uGrade.w * 0.3, 1.0 - uGrade.w);
+        diffuseColor.rgb = pow(clamp(c, 0.0, 1.0), vec3(2.2));
+      }`);
+}
 const groundRay = new THREE.Raycaster(); groundRay.firstHitOnly = true;
 const DOWN = new THREE.Vector3(0, -1, 0), _gv = new THREE.Vector3(), _cv = new THREE.Vector3();
 // height of the scanned ground below (x, fromY, z); null if no tile is loaded there
@@ -1388,13 +1447,6 @@ function update(dt) {
     let cy = by + hgt;
     if (REAL) {
       const g = groundAt(cx, cz, cy + 20); if (g !== null && g + 1.4 > cy) cy = g + 1.4;
-      // don't let the camera sink into scanned blobs between it and the player: pull it in front of them
-      const lx = P.x, ly = by + 1.6, lz = P.z, dx = cx - lx, dy = cy - ly, dz = cz - lz, dl = Math.hypot(dx, dy, dz);
-      if (dl > 1.5) {
-        groundRay.set(_gv.set(lx, ly, lz), _cv.set(dx / dl, dy / dl, dz / dl)); groundRay.far = dl + 0.4;
-        const hit = groundRay.intersectObject(tiles.group, true)[0];
-        if (hit) { const k = Math.max(1.2, hit.distance - 0.5) / dl; cx = lx + dx * k; cy = ly + dy * k; cz = lz + dz * k; }
-      }
     }
     camPos.set(cx, cy, cz);
     camLook.set(P.x + Math.sin(camYaw) * 3, by + (player.mode === 'car' ? 1.2 : 1.5), P.z + Math.cos(camYaw) * 3);
@@ -1408,6 +1460,10 @@ function update(dt) {
   camera.position.lerp(camPos, camMode === 0 ? Math.min(1, dt * 12) : 1);
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.4; camera.position.y += rand(-1, 1) * shake * 0.3; shake = Math.max(0, shake - dt * 2.5); }
   camera.lookAt(camLook);
+  skyDome.position.copy(camera.position); skyDome.scale.setScalar(camera.far * 0.9);
+  // see-through: everything between camera and player gets dithered away (photoreal, chase camera)
+  TILE_U.uSee.value = REAL && camMode === 0 ? 1 : 0;
+  TILE_U.uPlayer.value.set(P.x, (P.y ?? 0) + (player.mode === 'car' ? 1.2 : 1.3), P.z);
 
   sun.position.copy(SUN_OFF).add(new THREE.Vector3(P.x, 0, P.z));
   sun.target.position.set(P.x, 0, P.z);
@@ -1511,7 +1567,7 @@ async function init(real, token) {
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
   spawnTraffic(); spawnPeds();
   $('loading').style.display = 'none';
-  window.__game = { cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission, FL };
+  window.__game = { cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission, FL, THREE, scene, camera, tileShader, TILE_U };
   requestAnimationFrame(frame);
 }
 let savedToken = '';
