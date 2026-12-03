@@ -13,7 +13,9 @@
   canvas#c { display: block; width: 100vw; height: 100vh; }
   .hud { position: fixed; pointer-events: none; text-shadow: var(--shadow); }
   #money { top: 18px; right: 24px; font-family: Anton, Impact, sans-serif; font-size: 44px; color: #8ee07a; letter-spacing: 1px; }
-  #mission { top: 78px; right: 24px; text-align: right; font-weight: 800; font-size: 18px; max-width: 46vw; }
+  #wanted { top: 74px; right: 26px; font-size: 30px; letter-spacing: 2px; color: rgba(255,255,255,.28); display: none; text-shadow: 0 2px 4px #000; }
+  #wanted b { color: #fff; font-weight: 400; }
+  #mission { top: 118px; right: 24px; text-align: right; font-weight: 800; font-size: 18px; max-width: 46vw; }
   #mission .t { font-family: Anton, Impact, sans-serif; font-size: 30px; font-weight: 400; color: #ffd84a; }
   #mission .d { font-weight: 600; font-size: 14px; opacity: .9; }
   #speed { bottom: 22px; right: 26px; text-align: right; font-family: Anton, Impact, sans-serif; font-size: 52px; line-height: 1; }
@@ -62,6 +64,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="money" class="hud">$0</div>
+<div id="wanted" class="hud"></div>
 <div id="mission" class="hud"></div>
 <div id="street" class="hud"></div>
 <div id="speed" class="hud">0<small>km/h</small></div>
@@ -1026,7 +1029,7 @@ function makeCarMesh(type) {
     wheels.push({ o, base, sign, front: o.name.includes('front') });
   });
   g.userData.wheels = wheels;
-  g.userData.len = (box.max.z - box.min.z);
+  g.userData.len = (box.max.z - box.min.z); g.userData.top = box.max.y - box.min.y;
   g.add(blob((box.max.x - box.min.x) * 1.25, (box.max.z - box.min.z) * 1.15));
   return g;
 }
@@ -1131,9 +1134,15 @@ function carCarCollisions() {
         a.x += dx * push; a.z += dz * push; b.x -= dx * push; b.z -= dz * push;
         const vn = (a.vx - b.vx) * dx + (a.vz - b.vz) * dz;
         if (vn < 0) {
+          const spA = Math.hypot(a.vx, a.vz), spB = Math.hypot(b.vx, b.vz); // speeds before the bump (who rammed whom)
           const j = (-(1.35) * vn) / 2;
           a.vx += j * dx; a.vz += j * dz; b.vx -= j * dx; b.vz -= j * dz;
-          if ((a.driver === 'player' || b.driver === 'player') && -vn > 4) crashFx(-vn);
+          if ((a.driver === 'player' || b.driver === 'player') && -vn > 4) {
+            crashFx(-vn);
+            const o = a.driver === 'player' ? b : a, now = performance.now();
+            const mySp = a.driver === 'player' ? spA : spB, oSp = a.driver === 'player' ? spB : spA;
+            if (now - POL.lastHit > 1500 && mySp > oSp + 2 && (o.cop || o.type === 'police' || -vn > 9)) { POL.lastHit = now; crime(o.cop || o.type === 'police' ? 1 : 0.5, o.x, o.z); }
+          }
           if (a.ai) a.ai.angry = 3; if (b.ai) b.ai.angry = 3;
         }
       }
@@ -1361,7 +1370,7 @@ function updatePed(p, dt) {
     if (Math.abs(along) < 2.4 && Math.abs(lat) < 1.25) {
       if (sp > 3) {
         p.down = 5; p.vx = c.vx * 0.9 + rand(-1, 1); p.vz = c.vz * 0.9 + rand(-1, 1); p.vy = 2 + sp * 0.18; p.h = Math.atan2(-c.vx, -c.vz);
-        if (c.driver === 'player') { thud(sp); for (const o of peds) if (o !== p && Math.hypot(o.x - p.x, o.z - p.z) < 30) o.flee = 10; }
+        if (c.driver === 'player') { crime(1, p.x, p.z); thud(sp); for (const o of peds) if (o !== p && Math.hypot(o.x - p.x, o.z - p.z) < 30) o.flee = 10; }
       } else { const s = Math.sign(lat) || 1; p.x += -fz * s * 0.1; p.z += fx * s * 0.1; }
     }
   }
@@ -1380,6 +1389,180 @@ function spawnParked() {
     if (collide(x, z, 1.4).hit || cars.some((c) => Math.hypot(c.x - x, c.z - z) < 6)) continue;
     makeCar(x, z, Math.atan2(ux, uz)); made++;
   }
+}
+
+// ---------------------------------------------------------------- police / wanted level
+// Crimes raise POL.heat (0..5 stars). Cop cars spawn out of sight and chase along the road graph (one Dijkstra from the
+// player's road node gives every cop the way), straight at you when they can see you. Unseen for a while -> stars drop.
+// Stand still next to a cop for 2.5 s -> busted. Siren = German "tatü-tata" (440/585 Hz), blue flashing light bar.
+let COPNET = null;
+const POL = { heat: 0, stars: 0, unseen: 0, seen: false, bust: 0, dist: null, distT: 0, und: null, lastHit: 0, sirenOsc: null, sirenGain: null };
+const COPS_FOR = [0, 1, 2, 3, 5, 6];
+const LIGHT_BLUE = new THREE.MeshBasicMaterial({ color: 0x2a6bff, fog: false }), LIGHT_OFF = new THREE.MeshBasicMaterial({ color: 0x1a2340 });
+const LIGHT_BOX = new THREE.BoxGeometry(0.42, 0.16, 0.3);
+function addLightbar(c) {
+  if (c.mesh.userData.bar) return;
+  const top = c.mesh.userData.top || 1.6;
+  const bar = new THREE.Group();
+  for (const x of [-0.26, 0.26]) { const m = new THREE.Mesh(LIGHT_BOX, LIGHT_OFF); m.position.set(x, top + 0.06, -0.1); bar.add(m); }
+  c.mesh.add(bar); c.mesh.userData.bar = bar;
+}
+function copsList() { return cars.filter((c) => c.cop); }
+function nearestDrive(x, z) { let b = -1, bd = 1e18; for (let i = 0; i < COPNET.length; i++) { const n = COPNET[i]; if (!POL.und[i].length) continue; const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; b = i; } } return b; }
+function buildUndirected() {
+  // cops may also use pedestrian zones, service roads and one-way streets the wrong way
+  COPNET = buildGraph((r) => r.d || ['pedestrian', 'living_street', 'service', 'unclassified'].includes(r.t));
+  POL.und = COPNET.map(() => []);
+  COPNET.forEach((n, i) => n.adj.forEach((j) => { if (!POL.und[i].includes(j)) POL.und[i].push(j); if (!POL.und[j].includes(i)) POL.und[j].push(i); }));
+  // keep only the biggest connected part (OSM ways that don't share a node make little islands)
+  const comp = new Int32Array(COPNET.length).fill(-1), size = [];
+  for (let s0 = 0; s0 < COPNET.length; s0++) {
+    if (comp[s0] >= 0) continue;
+    const id = size.length, st = [s0]; comp[s0] = id; let n = 0;
+    while (st.length) { const i = st.pop(); n++; for (const j of POL.und[i]) if (comp[j] < 0) { comp[j] = id; st.push(j); } }
+    size.push(n);
+  }
+  const big = size.indexOf(Math.max(...size));
+  for (let i = 0; i < COPNET.length; i++) if (comp[i] !== big) POL.und[i] = [];
+}
+// road distance from every node to the player's node (cops ignore one-way streets)
+function copDijkstra(src) {
+  const N = COPNET.length, dist = POL.dist && POL.dist.length === N ? POL.dist : new Float64Array(N); // Float64: a float32 round-down made "d > dist[i]" skip nodes
+  dist.fill(Infinity); dist[src] = 0;
+  const heap = [[0, src]];
+  const push = (e) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  while (heap.length) {
+    const [d, i] = pop(); if (d > dist[i]) continue;
+    const a = COPNET[i];
+    for (const j of POL.und[i]) { const b = COPNET[j], nd = d + Math.hypot(b.x - a.x, b.z - a.z); if (nd < dist[j]) { dist[j] = nd; push([nd, j]); } }
+  }
+  POL.dist = dist;
+}
+function crime(amount, x, z) {
+  if (!DRIVE) return;
+  if (!POL.und) buildUndirected();
+  const before = POL.stars;
+  POL.heat = Math.min(5, POL.heat + amount);
+  POL.stars = Math.min(5, Math.ceil(POL.heat - 1e-6));
+  POL.unseen = 0;
+  if (POL.stars > before) { showMsg('★'.repeat(POL.stars) + ' Polizei!', 1600, '#7fb2ff'); beep(520, 0.12, 'square', 0.05); }
+  // police cars in normal traffic nearby join the chase
+  for (const c of cars) if (c.type === 'police' && c.ai && Math.hypot(c.x - x, c.z - z) < 90) makeCop(c);
+}
+function makeCop(c) {
+  c.ai = null; c.driver = 'npc';
+  c.cop = { node: nearestDrive(c.x, c.z), rev: 0, max: rand(19, 23), lastSeen: 0 };
+  addLightbar(c);
+}
+function spawnCop() {
+  const P = playerPos();
+  for (let tries = 0; tries < 40; tries++) {
+    const id = Math.floor(Math.random() * COPNET.length), n = COPNET[id];
+    if (!POL.und[id].length) continue;
+    const d = Math.hypot(n.x - P.x, n.z - P.z);
+    if (d < 110 || d > 230 || rayWall(P.x, P.z, n.x, n.z) >= 1 && d < 160) continue; // out of sight (or far)
+    if (cars.some((c) => Math.hypot(c.x - n.x, c.z - n.z) < 8)) continue;
+    // face along the road towards the player
+    let h = 0, best = Infinity;
+    for (const j of POL.und[id]) { const dj = POL.dist ? POL.dist[j] : 0; if (dj < best) { best = dj; h = Math.atan2(COPNET[j].x - n.x, COPNET[j].z - n.z); } }
+    const c = makeCar(n.x, n.z, h, 'police');
+    makeCop(c); c.cop.node = id;
+    return c;
+  }
+  return null;
+}
+function copsLeave() {
+  for (const c of copsList()) {
+    c.cop = null;
+    let n = 0, bd = 1e18; for (let i = 0; i < DRIVE.length; i++) { const d = (DRIVE[i].x - c.x) ** 2 + (DRIVE[i].z - c.z) ** 2; if (d < bd && DRIVE[i].adj.length) { bd = d; n = i; } }
+    const node = DRIVE[n];
+    if (node.adj.length) c.ai = { from: n, to: node.adj[0], oneway: node.oneway[0], max: rand(9, 12), angry: 0 };
+    if (c.mesh.userData.bar) c.mesh.userData.bar.visible = false;
+  }
+}
+function copInput(c, dt) {
+  const k = c.cop, P = playerPos(), py = P;
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = -fz, rz = fx;
+  const dP = Math.hypot(P.x - c.x, P.z - c.z);
+  let tx, tz;
+  const sees = dP < 45 && rayWall(c.x, c.z, P.x, P.z) >= 1;
+  if (sees) {
+    const vx = player.mode === 'car' ? P.vx : 0, vz = player.mode === 'car' ? P.vz : 0, lead = Math.min(1.2, dP / 25);
+    tx = P.x + vx * lead; tz = P.z + vz * lead;
+  } else {
+    let n = COPNET[k.node];
+    if (!n || Math.hypot(n.x - c.x, n.z - c.z) < 6 || Math.hypot(n.x - c.x, n.z - c.z) > 60) {
+      if (!n || Math.hypot(n.x - c.x, n.z - c.z) > 60) k.node = nearestDrive(c.x, c.z);
+      else { let best = POL.dist ? POL.dist[k.node] : 0, nx = k.node; for (const j of POL.und[k.node]) if (POL.dist && POL.dist[j] < best) { best = POL.dist[j]; nx = j; } k.node = nx; }
+      n = COPNET[k.node];
+    }
+    tx = n.x; tz = n.z;
+    if (POL.dist && (POL.dist[k.node] === Infinity || POL.dist[k.node] === 0) && Math.hypot(n.x - c.x, n.z - c.z) < 12) { tx = P.x; tz = P.z; }
+  }
+  const ex = tx - c.x, ez = tz - c.z;
+  const err = Math.atan2(ex * rx + ez * rz, ex * fx + ez * fz);
+  let target = k.max * (Math.abs(err) > 0.6 ? 0.45 : Math.abs(err) > 0.3 ? 0.7 : 1);
+  const pSp = player.mode === 'car' ? Math.abs(P.vf) : 0;
+  if (sees && dP < 14) target = Math.min(target, pSp + dP * 0.8);
+  if (sees && dP < 8 && pSp < 3) return { throttle: clamp(-c.vf, -1, 1), steer: 0, hb: 1 }; // pull up next to you
+  // stuck against something: back up for a moment
+  c.stuck = c.vf < 0.8 && target > 3 ? c.stuck + dt : 0;
+  if (c.stuck > 1.4) { k.rev = 1.3; c.stuck = 0; }
+  if (k.rev > 0) { k.rev -= dt; return { throttle: -1, steer: clamp(-err * 2, -1, 1), hb: 0 }; }
+  return { throttle: clamp((target - c.vf) * 0.5, -1, 1), steer: clamp(err * 2.4, -1, 1), hb: Math.abs(err) > 1.2 && c.vf > 9 ? 1 : 0 };
+}
+function updatePolice(dt) {
+  if (!POL.und) buildUndirected();
+  const P = playerPos(), now = performance.now() / 1000;
+  const cops = copsList();
+  // flashing light bars
+  const ph = Math.floor(now * 6) % 2;
+  for (const c of cops) { const b = c.mesh.userData.bar; if (b) { b.visible = true; b.children[0].material = ph ? LIGHT_BLUE : LIGHT_OFF; b.children[1].material = ph ? LIGHT_OFF : LIGHT_BLUE; } }
+  if (POL.stars > 0) {
+    POL.distT -= dt;
+    if (POL.distT <= 0) { POL.distT = 0.8; const n = nearestDrive(P.x, P.z); if (n >= 0) copDijkstra(n); }
+    // keep enough cops around, drop the ones left far behind
+    for (const c of cops) if (Math.hypot(c.x - P.x, c.z - P.z) > 380) removeCar(c);
+    if (copsList().length < COPS_FOR[POL.stars] && Math.random() < dt * 0.8) spawnCop();
+    // seen?
+    POL.seen = copsList().some((c) => { const d = Math.hypot(c.x - P.x, c.z - P.z); return d < 90 && rayWall(c.x, c.z, P.x, P.z) >= 1; });
+    if (POL.seen) POL.unseen = 0; else POL.unseen += dt;
+    if (POL.unseen > 9 + POL.stars * 2.5) {
+      POL.unseen = 0; POL.stars--; POL.heat = POL.stars;
+      if (POL.stars === 0) { copsLeave(); showMsg('Abgehängt!', 1800, '#8ee07a'); beep(660, 0.1); setTimeout(() => beep(990, 0.16), 110); }
+    }
+    // busted: slow (or on foot) with a cop right next to you
+    const slow = player.mode === 'foot' || Math.abs(P.vf) < 1.6;
+    const near = copsList().some((c) => Math.hypot(c.x - P.x, c.z - P.z) < (player.mode === 'foot' ? 6 : 9.5) && Math.abs(c.vf) < 6);
+    POL.bust = slow && near ? POL.bust + dt : Math.max(0, POL.bust - dt * 2);
+    if (POL.bust > 2.5) {
+      const fine = Math.min(cash, 150 * POL.stars);
+      cash -= fine; POL.bust = 0; POL.stars = 0; POL.heat = 0; POL.unseen = 0;
+      copsLeave();
+      showMsg('VERHAFTET!  −$' + fine, 2600, '#7fb2ff'); noise(0.3, 0.2, 600);
+      if (player.mode === 'car') { player.car.vx = player.car.vz = 0; }
+    }
+  } else POL.seen = false;
+  // siren sound from the nearest chasing cop
+  if (actx) {
+    if (!POL.sirenOsc) {
+      POL.sirenOsc = actx.createOscillator(); POL.sirenOsc.type = 'triangle';
+      POL.sirenGain = actx.createGain(); POL.sirenGain.gain.value = 0;
+      POL.sirenOsc.connect(POL.sirenGain).connect(actx.destination); POL.sirenOsc.start();
+    }
+    let dmin = Infinity; for (const c of copsList()) dmin = Math.min(dmin, Math.hypot(c.x - P.x, c.z - P.z));
+    const vol = dmin < 200 ? 0.045 * (1 - dmin / 200) ** 1.5 : 0;
+    POL.sirenOsc.frequency.setTargetAtTime(Math.floor(now / 0.62) % 2 ? 585 : 440, actx.currentTime, 0.01);
+    POL.sirenGain.gain.setTargetAtTime(vol, actx.currentTime, 0.2);
+  }
+  // HUD
+  const w = $('wanted');
+  if (POL.stars > 0) {
+    const blink = !POL.seen && Math.floor(now * 3) % 2;
+    w.innerHTML = '<b>' + '★'.repeat(POL.stars) + '</b>' + '★'.repeat(5 - POL.stars);
+    w.style.opacity = blink ? 0.35 : 1; w.style.display = 'block';
+  } else w.style.display = 'none';
 }
 
 // ---------------------------------------------------------------- audio
@@ -1463,6 +1646,15 @@ function drawMinimap(px, pz, yaw) {
     mm.fillStyle = '#ffd84a'; mm.strokeStyle = '#000'; mm.lineWidth = 3;
     mm.beginPath(); mm.arc(half + sx, half + sy, 11, 0, Math.PI * 2); mm.fill(); mm.stroke();
   }
+  // police
+  const blinkC = Math.floor(performance.now() / 170) % 2;
+  for (const c of cars) if (c.cop) {
+    const dx = c.x - px, dz = c.z - pz, a = -Math.PI / 2 - ang, co = Math.cos(a), si = Math.sin(a);
+    let sx = (dx * co - dz * si) * zoom, sy = (dx * si + dz * co) * zoom; const L = Math.hypot(sx, sy), maxL = half - 12;
+    if (L > maxL) { sx *= maxL / L; sy *= maxL / L; }
+    mm.fillStyle = blinkC ? '#2a6bff' : '#ff3b30'; mm.strokeStyle = '#000'; mm.lineWidth = 2;
+    mm.beginPath(); mm.arc(half + sx, half + sy, 8, 0, Math.PI * 2); mm.fill(); mm.stroke();
+  }
   // player arrow
   mm.save(); mm.translate(half, half);
   mm.fillStyle = '#fff'; mm.strokeStyle = '#000'; mm.lineWidth = 3;
@@ -1520,7 +1712,9 @@ function enterExit() {
       // driver gets out and runs
       const p = makePed(best.x + Math.cos(best.h) * 2, best.z - Math.sin(best.h) * 2);
       const n = nearestWalk(p.x, p.z); p.from = n; p.to = WALK[n].adj.length ? WALK[n].adj[0] : n; p.flee = 12;
-      best.ai = null; showMsg('Auto geklaut!', 1500, '#ff6b5b');
+      best.ai = null; showMsg('Auto geklaut!', 1500, '#ff6b5b'); crime(1, best.x, best.z);
+    } else if (best.cop) {
+      best.cop = null; if (best.mesh.userData.bar) best.mesh.userData.bar.visible = false; crime(2, best.x, best.z);
     }
     best.driver = 'player'; player.car = best; player.mode = 'car'; player.mesh.visible = false;
   }
@@ -1555,9 +1749,9 @@ function update(dt) {
   const inp = playerInput();
   // cars
   for (const c of [...cars]) {
-    const i = c.driver === 'player' ? inp : c.ai ? aiInput(c, dt) : IN0;
+    const i = c.driver === 'player' ? inp : c.cop ? copInput(c, dt) : c.ai ? aiInput(c, dt) : IN0;
     const sp = Math.hypot(c.vx, c.vz);
-    if (c.driver !== 'player' && !c.ai && sp < 0.05) { if (c.yUnknown) carGround(c, dt); syncCar(c, dt); continue; }
+    if (c.driver !== 'player' && !c.ai && !c.cop && sp < 0.05) { if (c.yUnknown) carGround(c, dt); syncCar(c, dt); continue; }
     const steps = Math.max(1, Math.ceil((sp * dt) / 0.35));
     let crash = 0;
     for (let s = 0; s < steps; s++) crash = Math.max(crash, carPhysics(c, i, dt / steps));
@@ -1592,6 +1786,7 @@ function update(dt) {
   const P = playerPos();
   const yawSrc = player.mode === 'car' ? P.h : player.h;
   updateMission(dt, P.x, P.z);
+  updatePolice(dt);
 
   // camera
   const speed = player.mode === 'car' ? Math.abs(P.vf) : 0;
@@ -1728,7 +1923,7 @@ async function init(real, token) {
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
   spawnTraffic(); spawnPeds();
   $('loading').style.display = 'none';
-  window.__game = { cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, tick: (dt, n = 1) => { for (let i = 0; i < n; i++) { update(dt); if (tiles) { camera.updateMatrixWorld(); if (tiles.errorTarget !== TILE_ERROR) tiles.errorTarget = TILE_ERROR; tiles.update(); if (++tileFrame % 30 === 1) updateAttrib(); } renderer.render(scene, camera); } }, get tiles() { return tiles; }, mission: () => mission, roads: { prepare: flatPrepare, tick: flatTick, RM, roadY }, FL, THREE, scene, camera, tileShader, TILE_U };
+  window.__game = { cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, tick: (dt, n = 1) => { for (let i = 0; i < n; i++) { update(dt); if (tiles) { camera.updateMatrixWorld(); if (tiles.errorTarget !== TILE_ERROR) tiles.errorTarget = TILE_ERROR; tiles.update(); if (++tileFrame % 30 === 1) updateAttrib(); } renderer.render(scene, camera); } }, get tiles() { return tiles; }, mission: () => mission, roads: { prepare: flatPrepare, tick: flatTick, RM, roadY }, FL, POL, crime, THREE, scene, camera, tileShader, TILE_U };
   requestAnimationFrame(frame);
 }
 let savedToken = '';
