@@ -1838,6 +1838,10 @@ const PALS = {
   darkred: { beam: '#5a2a20', edge: '#331610', plaster: '#eeebe4', fills: ['#eeebe4'] },
   grey: { beam: '#5d5a55', edge: '#3a3835', plaster: '#ecebe6', fills: ['#ecebe6'] },
   ochre: { beam: '#6b3f26', edge: '#3c2214', plaster: '#e9cf94', fills: ['#e9cf94', '#e2c587'] },
+  darkbrown: { beam: '#3f2a1e', edge: '#24170f', plaster: '#f0ede5', fills: ['#f0ede5', '#ece9e0'] },
+  blue: { beam: '#5d6a80', edge: '#3a4352', plaster: '#f0f0ec', fills: ['#f0f0ec'] },
+  yellow: { beam: '#d4a234', edge: '#93701f', plaster: '#f2efe6', fills: ['#f2efe6'] },
+  black: { beam: '#2e2c2a', edge: '#151413', plaster: '#f1f0eb', fills: ['#f1f0eb'] },
 };
 // generic old-town house on its LoD2 shape: o = { pal, base: 'plaster'|'stone'|'rubble'|'timber', gf, fh, n (timber storeys),
 // timber: 'all'|'upper'|'gable'|'none', col (plaster), shutter, frame, win: [w, h], bay, door: {u, w, h, arch, col}, roof }
@@ -1864,6 +1868,22 @@ function oldTown() {
   fw([-238.5, -45.9], { name: 'Hintere Gasse 8', pal: 'red', timber: 'upper', base: 'stone', baseH: 1.4, gf: 2.8, frame: '#f2efe8' });
   fw([-266.5, -33.7], { name: 'Haus am Hexensprung', pal: 'darkred', timber: 'all', plinth: 0.8, win: [0.75, 1.05], bay: 2.6 });
   fw([-271.2, -54.9], { name: 'Hintere Gasse 12', pal: 'brown', timber: 'all', roof: { kind: 'tiles', tint: '#ffd9b0' }, plinth: 0.3 });
+  // photos 314, 396, 321, "Hintere Gasse 41 (Sindelfingen)", 303, 355, 471
+  fw([-276.6, -123.9], { name: 'Hintere Gasse 31', pal: 'darkbrown', timber: 'all', shutter: '#3c5e3f', plinth: 0.4, dormers: { w: 1.2, h: 1.1, bay: 4, col: '#efe9dc', roofCol: '#8a3f2a' }, door: { u: 0.45, w: 1.1, h: 2.2, col: '#9a6a34' } });
+  fw([-273.1, -131.5], { name: 'Hintere Gasse 33', pal: 'darkbrown', timber: 'all', shutter: '#4a7a45', plinth: 0.4, dormers: { w: 1.2, h: 1.1, bay: 4, col: '#efe9dc', roofCol: '#8a3f2a' }, door: { u: 0.35, w: 1.0, h: 2.2, col: '#7a4e2a' } });
+  fw([-273.3, -145.8], { name: 'Spital (Hintere Gasse 35)', pal: 'darkbrown', timber: 'all', plinth: 0.3, door: { u: 0.6, w: 1.6, h: 2.6, col: '#2f6b4a' } });
+  fw([-210.7, -117.4], { name: 'Hintere Gasse 40', pal: 'blue', timber: 'all', frame: '#5d6a80', plinth: 0.9, door: { u: 0.45, w: 1.0, h: 2.1, col: '#6b7488' } });
+  fw([-223.5, -141.0], { name: 'Hintere Gasse 41', pal: 'darkbrown', timber: 'upper', col: '#efe4c8', infill: '#efe4c8', shutter: '#8a5a86', door: { u: 0.4, w: 1.0, h: 2.3, arch: 'round', col: '#4a3222' } });
+  fw([-260.9, -21.7], { name: 'Martinsgasse 1', pal: 'darkbrown', timber: 'upper', shutter: '#8f3a2c' });
+  fw([-296.9, -32.7], { name: 'Martinsgasse 4', pal: 'black', timber: 'upper', col: '#f1f0eb' });
+  fw([-279.4, -14.3], { name: 'Martinsgasse 5', pal: 'yellow', timber: 'upper', shutter: '#2f6a3a' });
+  // Lange Straße (photos 362, 350, "Amtshaus Lange Straße 11", "Lange Straße 17"), Stiftshof
+  fw([-210.1, 0.1], { name: 'Amtshaus (Lange Straße 11)', timber: 'none', col: '#e6c2b6', shutter: '#8d9296', win: [0.95, 1.4], bay: 2.2, fh: 3.0, gf: 3.2, roof: { kind: 'dark' }, dormers: { w: 1.0, h: 1.0, bay: 3.5, col: '#e6c2b6', roofCol: '#4a3a33' }, door: { u: 0.3, w: 1.6, h: 2.6, col: '#5a4030' } });
+  fw([-184.0, -50.9], { name: 'Lange Straße 17', pal: 'black', timber: 'upper', shutter: '#3a3a3a', gf: 3.0, fh: 2.8 });
+  fw([-224.6, 19.5], { name: 'Lange Straße 5', pal: 'darkbrown', timber: 'upper', shutter: '#8e3328' });
+  fw([-239.7, 5.9], { name: 'Lange Straße 5/1', pal: 'black', timber: 'all', plinth: 0.5 });
+  fw([-182.6, -10.6], { name: 'Lange Straße 18', timber: 'none', col: '#ece3c6', shutter: '#355f3e', win: [0.95, 1.3] });
+  fw([-85, -179], { name: 'Stiftshof', timber: 'none', col: '#f0e6c8', win: [1.0, 1.35], fh: 3.0, gf: 3.2, roof: { kind: 'tiles' }, dormers: { w: 0.9, h: 1.0, bay: 3.2, col: '#f0e6c8', roofCol: '#a24a2c' } });
   fw([-298.0, -95.9], { name: 'Hintere Gasse 23', timber: 'none', col: '#efe7d6', shutter: '#3d6b45', win: [0.95, 1.3], roof: { kind: 'tiles' } });
   // Firstsäulenhaus, Lange Straße 48: one of the oldest houses (15th c.), white plaster, dark oak frame from the ground up,
   // steep gable to the street, few small windows
@@ -1931,6 +1951,11 @@ function buildRestyled() {
   for (let k = 0; k < 9; k++) ribbons.push({ kind: 'ribbon', y: 4.0 + k * 3.45, h: 1.6, minL: 8, margin: 0.7, blinds: true });
   const fins = []; for (let k = 0; k < 9; k++) fins.push({ when: (W) => W.L >= 8, y: 3.9 + k * 3.45, h: 0.14, d: 0.22, col: '#d4cdbd' });
   oldTown();
+  // ---- Stadtbibliothek (1970s, Rathausplatz 4): light concrete, deep solid fascia on top, dark glass ribbons, balcony slab
+  restyle([115, 83], { name: 'Stadtbibliothek', seed: 1974, wall: { kind: 'concrete', col: '#d3d0c8' },
+    rows: [{ kind: 'ribbon', y: 0.4, h: 2.7, minL: 6, margin: 0.5, mull: 1.8 }, { kind: 'ribbon', y: 4.7, h: 2.5, minL: 6, margin: 0.4, mull: 1.5 }],
+    ledges: [{ y: 4.3, h: 0.45, d: 1.1, col: '#d9d6ce', when: (W) => W.L > 6 }, { y: 'top', any: true, h: 0.5, d: 0.45, col: '#dcd9d2' }],
+    zones: [{ y0: 7.6, y1: 'top', mat: { kind: 'concrete', col: '#dcd9d1' } }], roof: { kind: 'gravel' } });
   restyle([150, -10], { seed: 1970, wall: { kind: 'concrete', col: '#cbc4b3' }, rows: ribbons, ledges: [...fins, { y: 'top', h: 0.6, d: 0.12, col: '#d9d3c4' }], roof: { kind: 'gravel' } });
 }
 
