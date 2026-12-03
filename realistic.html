@@ -233,7 +233,7 @@ let tileErrors = 0;
 //  - see-through camera: anything between the camera and the player (trees, walls) is dithered away,
 //    only above the line of sight, so the road under the car stays
 const TILE_U = {
-  uGrade: { value: new THREE.Vector4(1.18, 1.12, 1.04, 0.05) }, // saturation, contrast, brightness, warmth
+  uGrade: { value: new THREE.Vector4(1.08, 1.0, 1.03, 0.04) }, // saturation, contrast, brightness, warmth (user: 1.18/1.12 had too much contrast)
   uPlayer: { value: new THREE.Vector3() },
   uSee: { value: 0 },
 };
