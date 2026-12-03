@@ -243,7 +243,7 @@ async function setupLGL() {
     g.setAttribute('auv', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.computeVertexNormals(); g.computeBoundingSphere();
     LGL.wallGeo = g; LGL.wallPid = new Uint32Array(wpid); LGL.wallBid = bid;
-    const m = new THREE.Mesh(g, wallMaterial());
+    const m = new THREE.Mesh(g, wallMaterial()); LGL.wallMesh = m; LGL.roofMeshes = [];
     m.castShadow = true; m.receiveShadow = true; scene.add(m);
   }
   // roofs: textured from the aerial photo they were measured against
@@ -263,7 +263,7 @@ async function setupLGL() {
       g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
       g.computeVertexNormals(); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: photos[q], side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: photos[q], side: THREE.DoubleSide })); LGL.roofMeshes.push(m);
       m.castShadow = true; m.receiveShadow = true; scene.add(m);
     });
   }
@@ -358,20 +358,32 @@ function spawnY(x, z) { return REAL ? terrH(x, z) : 0; }
 // Holes are filled from the surrounding pixels (mip pull-push in the wall shader). Atlas lives only in GPU memory.
 let tileErrors = 0;
 const GF = {
-  on: false, scene: new THREE.Scene(), holder: null, view: null, rt: null, size: 0, PX: 12, GUT: 6, RANGE: 10,
+  on: false, scene: new THREE.Scene(), holder: null, view: null, rt: null, size: 0, PX: 12, GUT: 6, RANGE: 10, ERR: 4,
   R_TILES: 150, R_BAKE: 120, aligned: false, alignT: 0, dy: 0, idle: 0,
   shelfX: 0, shelfY: 0, shelfH: 0, resets: 0, polys: null, byB: null, wallGeo: null, auv: null, bstate: null, done: 0, ms: 0,
 };
 // shared by every tile material: the wall plane (n.xyz, -d) and the search range
-const gPlaneU = { value: new THREE.Vector4(1, 0, 0, 0) }, gRangeU = { value: 10 };
+// known tree crowns near the wall being baked (x, z, radius, crown base y), from the nDOM trees
+const GT_MAX = 24;
+const gTreesU = { value: Array.from({ length: GT_MAX }, () => new THREE.Vector4(0, 0, 0, 1e9)) }, gTreeNU = { value: 0 };
+const gPlaneU = { value: new THREE.Vector4(1, 0, 0, 0) }, gRangeU = { value: 10 }, gBakeU = { value: 1 };
 function tileBakeMaterial(m) {
   const mat = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || 0xcccccc), side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.gPlane = gPlaneU; sh.uniforms.gRange = gRangeU;
+    sh.uniforms.gPlane = gPlaneU; sh.uniforms.gRange = gRangeU; sh.uniforms.gBake = gBakeU; sh.uniforms.gTrees = gTreesU; sh.uniforms.gTreeN = gTreeNU;
     sh.vertexShader = 'varying vec3 vGWorld;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform vec4 gPlane;\nuniform float gRange;\nvarying vec3 vGWorld;\n' + sh.fragmentShader.replace(/}\s*$/, `  float gd = abs(dot(vGWorld, gPlane.xyz) + gPlane.w);
-  if (gd > gRange) discard;
-  gl_FragDepth = gd / gRange;
+    sh.fragmentShader = `uniform vec4 gPlane;\nuniform float gRange;\nuniform float gBake;\nuniform vec4 gTrees[${GT_MAX}];\nuniform int gTreeN;\nvarying vec3 vGWorld;\n` + sh.fragmentShader.replace(/}\s*$/, `  if (gBake > 0.5) {
+    float gs = dot(vGWorld, gPlane.xyz) + gPlane.w;            // + = in front of the wall
+    if (gs > 1.5 || gs < -5.0) discard;                        // aligned scan: facade within 1.5 m in front (trees further out drop), 5 m behind
+    for (int i = 0; i < ${GT_MAX}; i++) {                      // inside a known tree crown → not facade
+      if (i >= gTreeN) break;
+      vec4 t = gTrees[i];
+      if (vGWorld.y > t.w && distance(vGWorld.xz, t.xy) < t.z) discard;
+    }
+    vec3 gN = normalize(cross(dFdx(vGWorld), dFdy(vGWorld)));
+    if (abs(dot(gN, gPlane.xyz)) < 0.55) discard;              // only facade-like surfaces: no roofs, ground, side walls
+    gl_FragDepth = abs(gs) / gRange;
+  } else gl_FragDepth = gl_FragCoord.z;
 }`);
   };
   mat.customProgramCacheKey = () => 'gbake';
@@ -389,16 +401,15 @@ async function setupGoogle(token) {
   tiles.errorTarget = 2;
   tiles.lruCache.minBytesSize = 1.0 * 2 ** 30; tiles.lruCache.maxBytesSize = 1.6 * 2 ** 30;
   tiles.lruCache.minSize = 12000; tiles.lruCache.maxSize = 20000;
-  tiles.downloadQueue.maxJobs = 32; tiles.parseQueue.maxJobs = 6;
+  tiles.downloadQueue.maxJobs = 32; tiles.parseQueue.maxJobs = 16;
   // LOD: the game camera (detail where you look) + a top-down view over the bake area (so walls behind you load too)
   GF.view = new THREE.OrthographicCamera(-GF.R_TILES, GF.R_TILES, GF.R_TILES, -GF.R_TILES, 1, 900);
   GF.view.up.set(0, 0, -1);
   tiles.setCamera(camera); tiles.setResolutionFromRenderer(camera, renderer);
-  tiles.setCamera(GF.view); tiles.setResolution(GF.view, 2048, 2048);
+  tiles.setCamera(GF.view); tiles.setResolution(GF.view, 4096, 4096);
   tiles.addEventListener('load-model', ({ scene: s }) => {
     s.traverse((o) => {
-      if (!o.isMesh) return;
-      o.geometry.computeBoundsTree();
+      if (!o.isMesh) return;                       // (no BVH: it slowed loading a lot; the few alignment rays are fine without)
       const m = o.material;
       o.material = tileBakeMaterial(m);
       if (o.material.map) { o.material.map.colorSpace = THREE.SRGBColorSpace; o.material.map.anisotropy = 4; o.material.map.needsUpdate = true; }
@@ -407,7 +418,10 @@ async function setupGoogle(token) {
   });
   tiles.addEventListener('load-error', (e) => { console.warn('tile error', e.error || e); tileErrors++; });
   // plugin frame: x = west, z = north → game frame x = east, z = south; UTM metres are 0.9996 × true metres
-  const holder = new THREE.Group(); holder.rotation.y = Math.PI; holder.scale.set(0.9996, 1, 0.9996);
+  const holder = new THREE.Group(); holder.rotation.y = Math.PI; holder.scale.setScalar(0.9996);
+  // start from the offset measured in central Sindelfingen on 2026-12-03 (scan vs. LGL); googleAlign/XY refine it
+  GF.dx = 2.67; GF.dy = 2.88; GF.dz = 5.11;
+  holder.position.set(-GF.dx, -GF.dy, -GF.dz);
   holder.add(tiles.group); GF.scene.add(holder); GF.scene.updateMatrixWorld(true);
   GF.holder = holder;
   createAtlas();
@@ -467,6 +481,14 @@ function googlePrepare(geo, pid, bid) {
     s = v;
   }
   GF.polys = polys; GF.byB = byB; GF.wallGeo = geo;
+  // tree grid (10 m cells) for the crown mask
+  GF.tgrid = new Map();
+  const T = LGL.trees;
+  for (let i = 0; i < T.length; i += 5) {
+    const k = ckey(Math.floor(T[i] / 10), Math.floor(T[i + 2] / 10));
+    if (!GF.tgrid.has(k)) GF.tgrid.set(k, []);
+    GF.tgrid.get(k).push(i);
+  }
   GF.bstate = new Uint8Array(LGL.list.length);    // 0 = not baked, 1 = baked while tiles were still loading, 2 = baked with the area loaded
   GF.auv = geo.attributes.auv;
 }
@@ -493,12 +515,56 @@ function googleAlign(px, pz) {
     if (hits.length) d.push(hits[hits.length - 1].point.y - terrH(n.x, n.z));
     if (d.length > 60) break;
   }
-  if (d.length < 8) return false;
+  if (d.length < 15) return false;
   d.sort((a, b) => a - b);
   const med = d[d.length >> 1];
+  // the geoid guess is good to a few metres: a bigger jump means coarse tiles or no road surface yet → ignore
+  if (Math.abs(GF.dy + med) > 8) { console.log('google align: ignored implausible', med.toFixed(2)); return false; }
   GF.holder.position.y -= med; GF.scene.updateMatrixWorld(true); GF.dy += med;
   console.log('google align: shifted by', (-med).toFixed(2), 'm from', d.length, 'samples');
   return Math.abs(med) < 0.3;
+}
+// line the scan up sideways: for many LoD2 walls, measure how far the scan facade lies in front of / behind
+// the wall (ray along the wall normal, facade-like hits only) and solve the best translation (least squares, trimmed)
+const _an = new THREE.Vector3(), _nm = new THREE.Matrix3(), _hn = new THREE.Vector3();
+function googleAlignXY(px, pz) {
+  const rows = [];
+  for (const p of GF.polys) {
+    const c = LGL.list[p.b].c;
+    if (Math.abs(c[0] - px) > 110 || Math.abs(c[1] - pz) > 110) continue;
+    const w = p.s1 - p.s0, h = p.y1 - p.y0;
+    if (w < 4 || h < 4) continue;
+    for (const f of [0.25, 0.5, 0.75]) {
+      const q = p.s0 + w * f, y = p.y0 + h * 0.45;
+      const x = p.rx * q + p.nx * p.d, z = p.rz * q + p.nz * p.d;
+      _ar.set(_av.set(x + p.nx * 4, y, z + p.nz * 4), _an.set(-p.nx, 0, -p.nz)); _ar.far = 10;
+      for (const hit of _ar.intersectObject(GF.holder, true)) {
+        if (!hit.face) continue;
+        _nm.getNormalMatrix(hit.object.matrixWorld);
+        _hn.copy(hit.face.normal).applyMatrix3(_nm).normalize();
+        if (Math.abs(_hn.x * p.nx + _hn.z * p.nz) < 0.7) continue;
+        rows.push([p.nx, p.nz, 4 - hit.distance]);               // scan facade is (4 - dist) m outside the wall
+        break;
+      }
+    }
+    if (rows.length > 600) break;
+  }
+  if (rows.length < 30) return null;
+  let dx = 0, dz = 0, use = rows;
+  for (let it = 0; it < 4; it++) {
+    let a = 0, b = 0, c = 0, e = 0, f = 0;
+    for (const [nx, nz, s] of use) { a += nx * nx; b += nx * nz; c += nz * nz; e += nx * s; f += nz * s; }
+    const det = a * c - b * b; if (Math.abs(det) < 1e-6) return null;
+    dx = (c * e - b * f) / det; dz = (a * f - b * e) / det;
+    const lim = it < 2 ? 2.5 : 1.2;
+    use = rows.filter(([nx, nz, s]) => Math.abs(s - (nx * dx + nz * dz)) < lim);
+  }
+  if (Math.hypot((GF.dx || 0) + dx, (GF.dz || 0) + dz) > 15 || use.length < rows.length * 0.3) { console.log('google align xy: ignored', dx.toFixed(2), dz.toFixed(2)); return null; }
+  // the scan is offset by (dx, dz) from the LoD2 walls → move it back
+  GF.holder.position.x -= dx; GF.holder.position.z -= dz; GF.scene.updateMatrixWorld(true);
+  GF.dx = (GF.dx || 0) + dx; GF.dz = (GF.dz || 0) + dz;
+  console.log('google align xy: moved by', (-dx).toFixed(2), (-dz).toFixed(2), 'm from', use.length, '/', rows.length, 'walls');
+  return Math.hypot(dx, dz);
 }
 const _bc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 20);
 function bakePoly(p) {
@@ -519,6 +585,25 @@ function bakePoly(p) {
   _bc.position.set(cx + p.nx * GF.RANGE, cy, cz + p.nz * GF.RANGE); _bc.up.set(0, 1, 0); _bc.lookAt(cx, cy, cz);
   _bc.updateProjectionMatrix(); _bc.updateMatrixWorld();
   gPlaneU.value.set(p.nx, 0, p.nz, -p.d); gRangeU.value = GF.RANGE;
+  // trees whose crown comes within 1.5 m of this wall (in front of it), nearest first
+  if (GF.tgrid) {
+    const T = LGL.trees, list = [];
+    const xa = p.rx * p.s0 + p.nx * p.d, za = p.rz * p.s0 + p.nz * p.d, xb = p.rx * p.s1 + p.nx * p.d, zb = p.rz * p.s1 + p.nz * p.d;
+    for (let ix = Math.floor((Math.min(xa, xb) - 12) / 10); ix <= Math.floor((Math.max(xa, xb) + 12) / 10); ix++)
+      for (let iz = Math.floor((Math.min(za, zb) - 12) / 10); iz <= Math.floor((Math.max(za, zb) + 12) / 10); iz++)
+        for (const i of GF.tgrid.get(ckey(ix, iz)) || []) {
+          const x = T[i], z = T[i + 2], r = T[i + 4] * 1.15 + 0.5;
+          const off = (x * p.nx + z * p.nz) - p.d, along = x * p.rx + z * p.rz;
+          if (off < -r || off - r > 1.5 || along < p.s0 - r || along > p.s1 + r) continue;
+          if (off < 0.3) continue;                                // trunk at/behind the wall line: probably a facade-hugging tree, keep the facade
+          const gy = T[i + 1], h = T[i + 3];
+          list.push([off, x, z, r, gy + Math.max(2.2, h * 0.3)]);
+        }
+    list.sort((a, b) => a[0] - b[0]);
+    const n = Math.min(GT_MAX, list.length);
+    for (let k = 0; k < n; k++) gTreesU.value[k].set(list[k][1], list[k][2], list[k][3], list[k][4]);
+    gTreeNU.value = n;
+  }
   GF.rt.viewport.set(r.x, r.y, r.w, r.h); GF.rt.scissor.set(r.x, r.y, r.w, r.h); GF.rt.scissorTest = true;
   renderer.setRenderTarget(GF.rt); renderer.clear(true, true, false);
   renderer.render(GF.scene, _bc);
@@ -527,7 +612,7 @@ function bakePoly(p) {
   for (let v = p.start; v < p.start + p.count; v++) {
     const q = pos[v * 3] * p.rx + pos[v * 3 + 2] * p.rz, y = pos[v * 3 + 1];
     const u = 0.5 - (q - cs) / (2 * hw);
-    a[v * 3] = (r.x + u * r.w) / S; a[v * 3 + 1] = (r.y + ((y - cy) / (2 * hh) + 0.5) * r.h) / S; a[v * 3 + 2] = 1;
+    a[v * 3] = (r.x + u * r.w) / S; a[v * 3 + 1] = (r.y + ((y - cy) / (2 * hh) + 0.5) * r.h) / S; a[v * 3 + 2] = r.h / (2 * hh) / S;  // >0 = baked; also atlas-v per metre (for copying from floors above)
   }
   GF.auv.addUpdateRange(p.start * 3, p.count * 3); GF.auv.needsUpdate = true;
   GF.done++;
@@ -536,15 +621,27 @@ function bakePoly(p) {
 function googleTick(dt) {
   if (!GF.on || !GF.polys) return;
   const P = playerPos();
+  // the Google plugin applies its "recommended" errorTarget (20 = coarse) after loading: keep ours
+  if (tiles.errorTarget !== GF.ERR) tiles.errorTarget = GF.ERR;
   GF.view.position.set(P.x, (P.y ?? 0) + 400, P.z); GF.view.lookAt(P.x, 0, P.z); GF.view.updateMatrixWorld();
   GF.scene.updateMatrixWorld();
   const st = tiles.stats || {};
   const busy = (st.downloading || 0) + (st.parsing || 0) > 0;
   GF.idle = busy ? 0 : GF.idle + dt;
-  if (!GF.aligned) {                                              // try once a second until it settles
-    if ((GF.alignT += dt) < 1) return;
+  // refine the starting offset once the area has fully loaded (baking goes on meanwhile with the current offset)
+  if (!GF.aligned && (GF.alignT += dt) >= 1 && GF.idle >= 0.8) {
     GF.alignT = 0; GF.alignTries = (GF.alignTries || 0) + 1;
-    GF.aligned = googleAlign(P.x, P.z) || GF.alignTries > 8;
+    const before = GF.dy;
+    GF.aligned = googleAlign(P.x, P.z) || GF.alignTries > 12;
+    if (Math.abs(GF.dy - before) > 0.3) googleResetAtlas();        // moved noticeably: repaint
+    return;
+  }
+  // sideways alignment once the area has fully loaded (repeat until it settles)
+  if (GF.aligned && (GF.xyTries || 0) < 8 && GF.idle > 1) {
+    GF.xyTries = (GF.xyTries || 0) + 1;
+    const m = googleAlignXY(P.x, P.z);
+    if (m !== null && m > 0.15) googleResetAtlas();               // repaint with the corrected position
+    if (m !== null && m <= 0.15) GF.xyTries = 8;
     return;
   }
   // first pass: everything unbaked, nearest first, with whatever is loaded. Second pass (area loaded): bake again.
@@ -586,13 +683,22 @@ function wallMaterial() {
     sh.uniforms.gAtlas = gAtlasU;
     sh.vertexShader = 'attribute vec3 auv;\nvarying vec3 vAuv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vAuv = auv;');
     sh.fragmentShader = 'uniform sampler2D gAtlas;\nvarying vec3 vAuv;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
-  if (vAuv.z > 0.5) {
+  if (vAuv.z > 0.0) {
     vec4 ga = texture2D(gAtlas, vAuv.xy);
+    // facades repeat floor by floor: fill a gap from the same spot 1-4 floors higher first
+    if (ga.a < 0.6) for (int i = 1; i <= 4; i++) { vec4 c = texture2D(gAtlas, vAuv.xy + vec2(0.0, float(i) * 3.1 * vAuv.z)); if (c.a > 0.6) { ga = c; break; } }
     // pull-push: empty pixels are (0,0,0,0), so a coarser mip level divided by its alpha is the average of the filled neighbours
     if (ga.a < 0.6) { vec4 c = textureLod(gAtlas, vAuv.xy, 2.0); if (c.a < 0.08) c = textureLod(gAtlas, vAuv.xy, 4.0); if (c.a < 0.08) c = textureLod(gAtlas, vAuv.xy, 6.0);
                       ga = c.a > 0.02 ? vec4(c.rgb / c.a, 1.0) : vec4(0.0); }
     // the scan already contains its light: show it almost unlit
-    if (ga.a > 0.5) { totalEmissiveRadiance += ga.rgb * 0.85; diffuseColor.rgb = ga.rgb * 0.18; }
+    if (ga.a > 0.5) {
+      // grade: shaded facades come out blue-grey in the scan -> warm white balance, a bit more saturation and light
+      vec3 c = pow(max(ga.rgb, 0.0), vec3(1.0 / 2.2));
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l), c, 1.1) * vec3(1.10, 1.03, 0.90) * 1.06;
+      ga.rgb = pow(clamp(c, 0.0, 1.0), vec3(2.2));
+      totalEmissiveRadiance += ga.rgb * 0.85; diffuseColor.rgb = ga.rgb * 0.18;
+    }
   }`);
   };
   m.customProgramCacheKey = () => 'gwall2';
@@ -1464,6 +1570,7 @@ addEventListener('keydown', (e) => {
   initAudio();
   if (e.code === 'KeyF') enterExit();
   if (e.code === 'KeyV') camMode = (camMode + 1) % 2;
+  if (e.code === 'KeyG' && GF.on) { GF.show = !GF.show; showMsg(GF.show ? 'Google-Scan (zum Vergleich)' : 'Saubere Stadt', 1200); }
   if (e.code === 'KeyM') { bigMap = !bigMap; $('bigmap').style.display = bigMap ? 'block' : 'none'; }
   if (e.code === 'KeyH') horn(true);
   if (e.code === 'KeyR') resetToRoad();
@@ -1647,7 +1754,14 @@ function frame(t) {
     tiles.update();
     if (++tileFrame % 30 === 1) updateAttrib();
   }
-  renderer.render(scene, camera);
+  if (GF.show) {                                   // compare: raw Google scan instead of our buildings
+    LGL.wallMesh.visible = false; for (const r of LGL.roofMeshes) r.visible = false;
+    renderer.render(scene, camera);
+    const ac = renderer.autoClear; renderer.autoClear = false; gBakeU.value = 0;
+    renderer.render(GF.scene, camera);
+    gBakeU.value = 1; renderer.autoClear = ac;
+    LGL.wallMesh.visible = true; for (const r of LGL.roofMeshes) r.visible = true;
+  } else renderer.render(scene, camera);
   perf.update = perf.update * 0.9 + (t1 - t0) * 0.1; perf.render = perf.render * 0.9 + (performance.now() - t1) * 0.1; perf.frame = perf.frame * 0.9 + dt * 1000 * 0.1;
   requestAnimationFrame(frame);
 }
@@ -1690,7 +1804,7 @@ async function init(real, token) {
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
   spawnTraffic(); spawnPeds();
   $('loading').style.display = 'none';
-  window.__game = { GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(frame);
 }
 async function startGame(real) {
