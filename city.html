@@ -367,8 +367,10 @@ function buildLGLRoads() {
     const p = acc.p; acc.uv = [];
     for (let k = 0; k < p.length; k += 3) { p[k + 1] += terrH(p[k], p[k + 2]); acc.uv.push(p[k] / S, p[k + 2] / S); }
     if (!p.length) continue;
-    const m = acc.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f }), { receive: true });
-    m.castShadow = false;
+    // ground decals don't write depth: overlaps (junctions, footway next to kerb) resolve by draw order, so nothing flickers.
+    // They still test depth, so cars, people and buildings in front cover them.
+    const m = acc.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), { receive: true });
+    m.castShadow = false; m.renderOrder = 10 - f;
   }
 }
 // flat triangle split until no edge is longer than 4 m, so big squares can follow the terrain
@@ -452,7 +454,7 @@ function spawnY(x, z) { return REAL ? terrH(x, z) : 0; }
 // Holes are filled from the surrounding pixels (mip pull-push in the wall shader). Atlas lives only in GPU memory.
 let tileErrors = 0;
 const GF = {
-  on: false, scene: new THREE.Scene(), holder: null, view: null, rt: null, size: 0, PX: 12, GUT: 6, RANGE: 10, ERR: 4,
+  on: false, only: null, scene: new THREE.Scene(), holder: null, view: null, rt: null, size: 0, PX: 12, GUT: 6, RANGE: 10, ERR: 4,
   R_TILES: 150, R_BAKE: 120, aligned: false, alignT: 0, dy: 0, idle: 0,
   shelfX: 0, shelfY: 0, shelfH: 0, resets: 0, polys: null, byB: null, wallGeo: null, auv: null, bstate: null, done: 0, ms: 0,
 };
@@ -545,8 +547,21 @@ function googleTest(obj) {
   googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
 }
 // wall polygons: contiguous vertex ranges with one plane each (from walls_pid.bin)
+// buildings that look better with the Google scan than generated: public buildings, churches, museums, town halls,
+// and the old-town houses around the Marktplatz
+function googleSet() {
+  const set = new Set(), CORE = [30, 50];
+  LGL.list.forEach((b, i) => {
+    const code = +(b.f || '').split('_')[1] || 0, kind = LGL.kinds[i];
+    const pub = (b.f || '').startsWith('31001_3') && code < 3100 && ![3021, 3065].includes(code);
+    const core = Math.hypot(b.c[0] - CORE[0], b.c[1] - CORE[1]) < 200 && kind !== 'shed';
+    if (pub || core) set.add(i);
+  });
+  return set;
+}
 function googlePrepare(geo, pid, bid) {
-  const { polys, byB } = wallPolys(geo, pid, bid);
+  let { polys, byB } = wallPolys(geo, pid, bid);
+  if (GF.only) { polys = polys.filter((p) => GF.only.has(p.b)); byB = new Map([...byB].filter(([b]) => GF.only.has(b))); }
   GF.polys = polys; GF.byB = byB; GF.wallGeo = geo;
   // tree grid (10 m cells) for the crown mask
   GF.tgrid = new Map();
@@ -776,7 +791,7 @@ function wallMaterial() {
 // Every LoD2 wall polygon gets windows in floor rows, doors and shop fronts on the street side, shutters, cornices
 // and a stone plinth. Windows are only placed where they fit inside the wall polygon (so gables get attic windows).
 // Modules are instanced per 160 m block: detailed near the camera, flat dark openings further away.
-const FAC = { on: !GOOGLE_MODE && !QS.has('nofacades'), blocks: [], NEAR: 260, count: 0 };
+const FAC = { on: !GOOGLE_MODE && !QS.has('nofacades'), blocks: [], NEAR: 260, count: 0, skip: null };
 function wallPolys(geo, pid, bid) {
   const pos = geo.attributes.position.array, polys = [], byB = new Map();
   let s = 0;
@@ -918,7 +933,7 @@ function buildFacades() {
   const DOORC = ['#5a3b27', '#3d3f44', '#7a5233', '#6b2f2a', '#2f4a5c'].map((h) => new THREE.Color(h));
   let nWin = 0;
   for (const p of polys) {
-    const b = list[p.b], kind = kinds[p.b]; if (kind === 'shed') continue;
+    const b = list[p.b], kind = kinds[p.b]; if (kind === 'shed' || (FAC.skip && FAC.skip.has(p.b))) continue;
     const st = FAC_STYLE[kind], hb = (k) => hash(p.b * 7.31 + k);
     // outward: away from the building's centre
     const sm = (p.s0 + p.s1) / 2, mx = p.rx * sm + p.nx * p.d, mz = p.rz * sm + p.nz * p.d;
@@ -2140,7 +2155,11 @@ async function init(real, token) {
   await loadModels();
   if (REAL) {
     await setupLGL();
-    if (token && GOOGLE_MODE) { await setupGoogle(token); googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid); }
+    if (token) {
+      // with a token: landmarks and the old town get the real Google facade, the rest keeps the generated 3D facades
+      if (!GOOGLE_MODE) FAC.skip = GF.only = googleSet();
+      await setupGoogle(token); googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
+    }
     if (FAC.on) buildFacades();
     scene.fog = new THREE.Fog(SKY, 350, 1800);
     camera.far = 3000; camera.updateProjectionMatrix();
@@ -2185,7 +2204,7 @@ async function startGame(real) {
   missionCooldown = 4;
 }
 try { $('tok').value = localStorage.getItem('cesiumIonToken') || ''; } catch (e) {}
-if (!GOOGLE_MODE) { $('tok').style.display = 'none'; document.querySelector('label[for=tok]').style.display = 'none'; }
+if (!GOOGLE_MODE) document.querySelector('label[for=tok]').textContent = 'Optional: Cesium-ion-Token für echte Google-Fassaden an Rathäusern, Kirchen und in der Altstadt (bleibt nur in diesem Browser)';
 $('tok').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') startGame(true); });
 $('go3d').addEventListener('click', () => startGame(true));
 </script>
