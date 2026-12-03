@@ -256,7 +256,7 @@ function tileShader(sh) {
         if (ruv.x > 0.0 && ruv.x < 1.0 && ruv.y > 0.0 && ruv.y < 1.0) { vec4 rt = texture2D(uRoadMap, ruv);
           if (rt.b > 0.5) { float rh = (floor(rt.r * 255.0 + 0.5) * 256.0 + floor(rt.g * 255.0 + 0.5)) / 50.0 - 300.0;
             float sd = (texture2D(uRoadSdf, ruv).r * 255.0 - 128.0) / 40.0; // metres inside the asphalt edge (smooth, filtered)
-            if (sd > 0.05 && vWP.y > rh + 0.12) discard; } } // = FL.CUT / FL.EDGE: only inside our asphalt, so asphalt is always behind
+            if (sd > 0.05 && vWP.y > rh - 0.3) discard; } } // = FL.CUT / FL.EDGE: only inside our asphalt, so asphalt is always behind
       }
       if (uSee > 0.5) {
         vec3 ab = uPlayer - cameraPosition; float L2 = dot(ab, ab);
@@ -323,7 +323,7 @@ function spawnY(x, z) {
 //  - cars and people stand on the asphalt (groundAt reads the road height map first).
 // (?flat additionally turns on the old TileFlatteningPlugin experiment, which looked worse.)
 let flatten = null;
-const FL = { CS: 150, STEP: 4, SLOPE: 0.1, SKIRT: 2.5, R: 220, LIFT: 0.06, CUT: 0.12, EDGE: 0.05, nodes: [], edges: [], cells: new Map(), busy: null, timer: 0, wait: 0, built: 0, ms: 0, tilesDone: 0, on: true, ready: false };
+const FL = { CS: 150, STEP: 4, SLOPE: 0.1, SKIRT: 2.5, R: 220, LIFT: 0.06, CUT: -0.3, EDGE: 0.05, nodes: [], edges: [], cells: new Map(), busy: null, timer: 0, wait: 0, built: 0, ms: 0, tilesDone: 0, on: true, ready: false };
 const RM = { x0: 0, z0: 0, res: 1, W: 0, H: 0, ground: null, cut: null, tex: null, sdf: null, sdfTex: null };
 const flatMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 function asphaltTexture(kind) { // kind 0 plain, 1 edge lines, 2 edge lines + dashed centre line. u across the road, v = 8 m along
@@ -628,16 +628,19 @@ function flatTick(dt) {
   if ((FL.timer -= dt) > 0) return;
   FL.timer = 0.3;
   const P = playerPos();
+  const idle = !tiles || tiles.loadProgress === undefined || tiles.loadProgress >= 0.95;
   let best = null, bd = Infinity;
   for (const c of FL.cells.values()) {
     const d = Math.hypot(c.x - P.x, c.z - P.z);
-    if ((c.state === 0 && d < FL.R) || (c.state === 2 && c.far && d < 90)) if (d < bd) { bd = d; best = c; }
+    if ((c.state === 0 && d < FL.R) || (c.state === 2 && (c.far && d < 90 || c.stale && d < FL.R && idle))) if (d < bd) { bd = d; best = c; }
   }
   if (!best) return;
   // wait for the tiles there to finish streaming (or give up waiting after a few seconds)
-  if (tiles && tiles.loadProgress !== undefined && tiles.loadProgress < 0.95 && (FL.wait += 0.3) < 3) return;
+  if (!idle && (FL.wait += 0.3) < 3) return;
   FL.wait = 0;
   best.far = bd > 120;
+  // built while tiles were still streaming (coarse tiles can sit metres off, seen: asphalt 20 m above the city): rebuild once idle
+  best.stale = !idle;
   const todo = [...best.nodes], M = FL.CS / 2 + 24;
   for (let i = 0; i < FL.nodes.length; i++) {
     const n = FL.nodes[i];
