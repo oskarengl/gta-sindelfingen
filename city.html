@@ -1407,6 +1407,441 @@ function buildLandmarks() {
     gable: [{ y: 6.9, n: 0 }], northGable: [] });
 }
 
+// ---------------------------------------------------------------- restyled landmarks: official LoD2 shape, own facade
+// For buildings whose shape LoD2 already gets right (churches, town halls, big blocks) but whose generic facade looks
+// wrong. The building's wall polygons are copied into one mesh with a painted atlas (stone / plaster / concrete,
+// windows by rows), its roof triangles get a tile / slate / gravel skin, plus ledges, sills, dormers, clocks, doors.
+let _polysByB = null;
+const polysOf = (bi) => { if (!_polysByB) _polysByB = wallPolys(LGL.wallGeo, LGL.wallPid, LGL.wallBid).byB; return _polysByB.get(bi) || []; };
+function findBuilding(ref) {
+  if (typeof ref === 'string') return LGL.list.findIndex((b) => b.id === ref);
+  const [x, z] = ref;                                   // a point inside the footprint
+  return LGL.list.findIndex((b) => b.fp && b.fp.some((ring) => pointInPoly(x, z, ring)));
+}
+// --- painters (canvas in metres, y up)
+function paintNoise(g, w, h, R, rgb, n, a, smax = 2.5) {
+  for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rgb},${(a * R()).toFixed(3)})`; const s = 0.2 + R() * smax; g.fillRect(R() * w - s / 2, R() * h, s, s * (0.25 + R() * 0.8)); }
+}
+function paintAshlar(g, x0, y0, x1, y1, R, cols, mortar, ch = [0.3, 0.48], cl = [0.45, 1.25]) {
+  box2(g, x0, y0, x1, y1, mortar);
+  for (let y = y0; y < y1;) {
+    const rh = ch[0] + R() * (ch[1] - ch[0]);
+    for (let x = x0 - R() * 0.9; x < x1;) { const rw = cl[0] + R() * (cl[1] - cl[0]); g.fillStyle = cols[Math.floor(R() * cols.length)]; g.fillRect(x + 0.018, y + 0.018, rw - 0.036, rh - 0.036); x += rw; }
+    y += rh;
+  }
+}
+function archPath(g, x0, x1, y, top, arch, pad = 0) {
+  const cx = (x0 + x1) / 2, w = x1 - x0, ar = arch === 'round' ? w / 2 : arch === 'seg' ? w * 0.16 : 0;
+  g.beginPath(); g.moveTo(x0 - pad, y - pad); g.lineTo(x1 + pad, y - pad);
+  if (arch === 'round') { g.lineTo(x1 + pad, top - ar); g.arc(cx, top - ar, ar + pad, 0, Math.PI, false); }
+  else if (arch === 'seg') { g.lineTo(x1 + pad, top - ar); g.quadraticCurveTo(cx, top + ar + pad * 1.5, x0 - pad, top - ar); }
+  else if (arch === 'pointed') { g.lineTo(x1 + pad, top - w * 0.6); g.quadraticCurveTo(x1 + pad, top - w * 0.1, cx, top + pad); g.quadraticCurveTo(x0 - pad, top - w * 0.1, x0 - pad, top - w * 0.6); }
+  else { g.lineTo(x1 + pad, top + pad); g.lineTo(x0 - pad, top + pad); }
+  g.closePath();
+}
+function paintWindow(g, cx, y, w, h, o) {
+  const x0 = cx - w / 2, x1 = cx + w / 2, top = y + h, arch = o.arch || null;
+  if (o.surround) { g.fillStyle = o.surround; archPath(g, x0, x1, y, top, arch, o.sw || 0.14); g.fill(); }
+  if (o.key && arch === 'round') { g.fillStyle = o.surround || '#e8e0cc'; g.beginPath(); g.moveTo(cx - 0.14, top + 0.16); g.lineTo(cx + 0.14, top + 0.16); g.lineTo(cx + 0.09, top - 0.14); g.lineTo(cx - 0.09, top - 0.14); g.fill(); }
+  g.fillStyle = o.reveal || '#3a342e'; archPath(g, x0, x1, y, top, arch); g.fill();
+  if (o.dark) { g.fillStyle = o.dark; archPath(g, x0 + 0.06, x1 - 0.06, y + 0.06, top - 0.06, arch); g.fill(); return; }
+  const gr = g.createLinearGradient(0, y, 0, top); gr.addColorStop(0, o.glass0 || '#1f2a33'); gr.addColorStop(0.55, o.glass1 || '#3b4b58'); gr.addColorStop(1, o.glass2 || '#6f8291');
+  g.fillStyle = gr; archPath(g, x0 + 0.07, x1 - 0.07, y + 0.07, top - 0.07, arch); g.fill();
+  const fc = o.frame || '#f1eee6'; g.strokeStyle = fc; g.lineWidth = 0.055; archPath(g, x0 + 0.07, x1 - 0.07, y + 0.07, top - 0.07, arch); g.stroke();
+  const spring = arch === 'round' ? top - w / 2 : top - (arch ? w * 0.16 : 0);
+  g.beginPath();
+  if (w > 0.75) { g.moveTo(cx, y + 0.07); g.lineTo(cx, arch === 'round' ? top - 0.07 : spring); }
+  const tr = arch === 'round' ? spring : y + h * 0.7; if (h > 1.3) { g.moveTo(x0 + 0.07, tr); g.lineTo(x1 - 0.07, tr); }
+  if (o.panes) for (let k = 1; k < o.panes; k++) { const yy = y + (tr - y) * k / o.panes; g.moveTo(x0 + 0.07, yy); g.lineTo(x1 - 0.07, yy); }
+  g.stroke();
+  if (o.sill !== false) box2(g, x0 - 0.1, y - 0.13, x1 + 0.1, y, o.sillCol || o.surround || '#d9d2c2');
+}
+function paintRibbon(g, x0, x1, y, h, o) {
+  box2(g, x0, y, x1, y + h, o.glass0 || '#28333c');
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(120,140,155,0.05)'); gr.addColorStop(1, 'rgba(150,170,185,0.45)'); g.fillStyle = gr; g.fillRect(x0, y, x1 - x0, h);
+  g.strokeStyle = o.frame || '#8e979c'; g.lineWidth = 0.07; g.beginPath();
+  const m = o.mull || 1.25, n = Math.max(1, Math.round((x1 - x0) / m));
+  for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n; g.moveTo(x, y); g.lineTo(x, y + h); }
+  g.moveTo(x0, y + h * 0.78); g.lineTo(x1, y + h * 0.78); g.stroke();
+  if (o.blinds) for (let k = 0; k < n; k++) if ((k * 7 + Math.round(x0)) % 5 < 2) { g.fillStyle = 'rgba(205,200,185,0.85)'; g.fillRect(x0 + (x1 - x0) * k / n + 0.04, y + h * (0.35 + (k % 3) * 0.15), (x1 - x0) / n - 0.08, h * (0.65 - (k % 3) * 0.15) - 0.02); }
+}
+// arcade of openings (belfry, arcades): n arches between x0 and x1 with columns between
+function paintArcade(g, x0, x1, y, h, n, o) {
+  const col = o.col ?? 0.22, w = (x1 - x0 - col * (n - 1)) / n;
+  for (let k = 0; k < n; k++) {
+    const a = x0 + k * (w + col);
+    if (o.surround) { g.fillStyle = o.surround; archPath(g, a, a + w, y, y + h, 'round', 0.09); g.fill(); }
+    g.fillStyle = o.dark || '#141312'; archPath(g, a, a + w, y, y + h, 'round'); g.fill();
+    if (o.louvre) { g.strokeStyle = 'rgba(70,60,50,0.9)'; g.lineWidth = 0.05; g.beginPath(); for (let yy = y + 0.25; yy < y + h - w / 2; yy += 0.28) { g.moveTo(a + 0.05, yy); g.lineTo(a + w - 0.05, yy); } g.stroke(); }
+    if (k && o.columns !== false) { box2(g, a - col * 0.85, y, a - col * 0.15, y + h - w / 2, o.colCol || '#cfc3a6'); box2(g, a - col, y + h - w / 2 - 0.12, a, y + h - w / 2, o.colCol || '#cfc3a6'); }
+  }
+}
+function paintDoor(g, cx, w, h, o) {
+  const x0 = cx - w / 2, x1 = cx + w / 2;
+  if (o.surround) { g.fillStyle = o.surround; archPath(g, x0, x1, 0, h, o.arch, 0.22); g.fill(); }
+  g.fillStyle = '#2a231e'; archPath(g, x0, x1, 0, h, o.arch); g.fill();
+  g.fillStyle = o.col || '#5a3b27'; archPath(g, x0 + 0.09, x1 - 0.09, 0, h - 0.09, o.arch); g.fill();
+  if (o.glass) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1d262e'); gr.addColorStop(1, '#55697a'); g.fillStyle = gr; archPath(g, x0 + 0.12, x1 - 0.12, 0, h - 0.12, o.arch); g.fill(); g.strokeStyle = '#9aa2a6'; g.lineWidth = 0.06; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, h - 0.12); g.stroke(); return; }
+  g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 0.04; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, h - 0.1); for (let yy = 0.35; yy < h - 0.4; yy += 0.5) { g.moveTo(x0 + 0.12, yy); g.lineTo(x1 - 0.12, yy); } g.stroke();
+}
+// --- roof skins (4 m tiles)
+const _skins = {};
+function roofSkin(kind) {
+  if (_skins[kind]) return _skins[kind];
+  const R = rng(kind.length * 97 + 13);
+  const t = metreCanvas(4, 4, 64, (g) => {
+    if (kind === 'gravel') { box2(g, 0, 0, 4, 4, '#8a8986'); paintNoise(g, 4, 4, R, '60,60,58', 900, 0.35, 0.06); paintNoise(g, 4, 4, R, '175,172,165', 700, 0.35, 0.05); return; }
+    if (kind === 'slate') {
+      box2(g, 0, 0, 4, 4, '#26292d');
+      for (let y = 0, row = 0; y < 4; y += 0.2, row++) for (let x = (row % 2) * 0.15; x < 4.3; x += 0.3) { const c = 50 + R() * 22; g.fillStyle = `rgb(${c},${c + 3},${c + 8})`; g.beginPath(); g.roundRect(x + 0.012, y + 0.015, 0.28, 0.19, [0, 0, 0.06, 0.06]); g.fill(); }
+      return;
+    }
+    const pal = { tiles: [[150, 72, 48], 30], brown: [[96, 58, 44], 22], dark: [[70, 52, 46], 18] }[kind] || [[150, 72, 48], 30];
+    box2(g, 0, 0, 4, 4, `rgb(${pal[0][0] * 0.55},${pal[0][1] * 0.55},${pal[0][2] * 0.55})`);
+    for (let y = 0, row = 0; y < 4; y += 0.25, row++) for (let x = (row % 2) * 0.1; x < 4.2; x += 0.2) {
+      const d = (R() - 0.5) * pal[1]; g.fillStyle = `rgb(${pal[0][0] + d},${pal[0][1] + d * 0.6},${pal[0][2] + d * 0.4})`;
+      g.beginPath(); g.roundRect(x + 0.01, y + 0.02, 0.18, 0.22, [0, 0, 0.07, 0.07]); g.fill();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return (_skins[kind] = t);
+}
+// --- solid helpers: oriented boxes and triangles into one vertex-coloured mesh
+class SolidAcc {
+  constructor(base = 0) { this.p = []; this.n = []; this.c = []; this.base = base; }
+  tri(a, b, c, col) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const C = new THREE.Color(col); for (const v of [a, b, c]) { this.p.push(...v); this.n.push(nx, ny, nz); this.c.push(C.r, C.g, C.b); }
+  }
+  quad(a, b, c, d, col) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
+  // box in a wall frame W (o, ux, n): u0..u1 along the wall, y0..y1, e0..e1 out of the wall
+  box(W, u0, u1, y0, y1, e0, e1, col, faces = 'ftblr') {
+    const P = (u, y, e) => [W.o[0] + W.ux[0] * u + W.n[0] * e, y + this.base, W.o[1] + W.ux[1] * u + W.n[1] * e];   // y relative to the building's ground
+    const a = P(u0, y0, e1), b = P(u1, y0, e1), c = P(u1, y1, e1), d = P(u0, y1, e1), a2 = P(u0, y0, e0), b2 = P(u1, y0, e0), c2 = P(u1, y1, e0), d2 = P(u0, y1, e0);
+    if (faces.includes('f')) this.quad(a, b, c, d, col);
+    if (faces.includes('t')) this.quad(d, c, c2, d2, col);
+    if (faces.includes('b')) this.quad(a2, b2, b, a, col);
+    if (faces.includes('l')) this.quad(a2, a, d, d2, col);
+    if (faces.includes('r')) this.quad(b, b2, c2, c, col);
+  }
+  mesh() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; return m;
+  }
+}
+const WP = (W, u, y, e = 0) => [W.o[0] + W.ux[0] * u + W.n[0] * e, y, W.o[1] + W.ux[1] * u + W.n[1] * e];
+// a clock face on a wall frame
+function wallClock(grp, W, u, y, r, o = {}) {
+  const c = new THREE.Group(), p = WP(W, u, y, 0.06); c.position.set(...p); c.rotation.y = Math.atan2(W.n[0], W.n[1]);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.82, 32), new THREE.MeshLambertMaterial({ color: o.face || '#f3efe2' })); c.add(face);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.82, r, 32), new THREE.MeshLambertMaterial({ color: o.ring || '#2d4f9a' })); ring.position.z = 0.005; c.add(ring);
+  const gold = new THREE.MeshLambertMaterial({ color: o.hands || '#d8b24a' });
+  for (let k = 0; k < 12; k++) { const t = new THREE.Mesh(new THREE.BoxGeometry(r * 0.05, r * 0.13, 0.02), gold); const a = k / 12 * Math.PI * 2; t.position.set(Math.sin(a) * r * 0.91, Math.cos(a) * r * 0.91, 0.012); t.rotation.z = -a; c.add(t); }
+  for (const [len, ang] of [[0.62, 0.9], [0.45, 4.1]]) { const h = new THREE.Mesh(new THREE.BoxGeometry(r * 0.07, r * len, 0.02), gold); h.geometry.translate(0, r * len / 2, 0); h.rotation.z = -ang; h.position.z = 0.02; c.add(h); }
+  grp.add(c); return c;
+}
+// clip triangle (arrays [x,y,z]) to y <= yc; returns a list of triangles
+function clipTriY(a, b, c, yc) {
+  const out = [], V = [a, b, c];
+  for (let i = 0; i < 3; i++) {
+    const P = V[i], Q = V[(i + 1) % 3], pin = P[1] <= yc, qin = Q[1] <= yc;
+    if (pin) out.push(P);
+    if (pin !== qin) { const t = (yc - P[1]) / (Q[1] - P[1]); out.push([P[0] + (Q[0] - P[0]) * t, yc, P[2] + (Q[2] - P[2]) * t]); }
+  }
+  const tris = []; for (let i = 1; i + 1 < out.length; i++) tris.push([out[0], out[i], out[i + 1]]);
+  return tris;
+}
+// textured roof mesh from triangles (flat array, 9 numbers each): 4 m skin along the eave and up the slope
+function skinMesh(F, kind, tint) {
+  const P = [], U = [], Nn = [];
+  for (let v = 0; v < F.length; v += 9) {
+    const A = F.slice(v, v + 3), B = F.slice(v + 3, v + 6), C = F.slice(v + 6, v + 9);
+    let nx = (B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), ny = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), nz = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    const flat = ny > 0.97, hl = Math.hypot(nx, nz) || 1, ex = -nz / hl, ez = nx / hl;
+    for (const V of [A, B, C]) {
+      P.push(...V); Nn.push(nx, ny, nz);
+      if (flat) U.push(V[0] / 4, V[2] / 4);
+      else U.push((V[0] * ex + V[2] * ez) / 4, -(V[0] * ny * nx / hl - V[1] * hl + V[2] * ny * nz / hl) / 4);
+    }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  const mats = { map: roofSkin(kind), side: THREE.DoubleSide }; if (tint) mats.color = new THREE.Color(tint);
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial(mats)); m.castShadow = true; m.receiveShadow = true; return m;
+}
+// main entry. style: see buildRestyled() for examples
+function restyle(ref, st) {
+  const bi = typeof ref === 'number' ? ref : findBuilding(ref);
+  if (bi < 0) { console.warn('restyle: building not found', ref); return null; }
+  const b = LGL.list[bi], g0 = st.ground ?? b.g, R = rng(st.seed || bi), pos = LGL.wallGeo.attributes.position.array;
+  CUSTOM.add(bi);
+  const grp = new THREE.Group(), acc = new SolidAcc(g0), walls = [];
+  // tower with its own roof: walls are cut at the tower's eave (the lowest top among walls taller than tower.min)
+  const plist = polysOf(bi); let towerEave = Infinity;
+  if (st.tower) {
+    for (const p of plist) { let m = -1e9; for (let k = p.start; k < p.start + p.count; k++) m = Math.max(m, pos[k * 3 + 1]); if (m - g0 > st.tower.min) towerEave = Math.min(towerEave, m); }
+    if (st.tower.eave) towerEave = g0 + st.tower.eave;
+  }
+  // 1. wall frames
+  for (const p of plist) {
+    const sm = (p.s0 + p.s1) / 2, mx = p.rx * sm + p.nx * p.d, mz = p.rz * sm + p.nz * p.d;
+    let out = (mx - b.c[0]) * p.nx + (mz - b.c[1]) * p.nz >= 0 ? 1 : -1;
+    if (st.inward && st.inward(p)) out = -out;
+    const n = [p.nx * out, p.nz * out], ux = [n[1], -n[0]], dd = p.d * out;
+    const T = []; let u0 = 1e9, u1 = -1e9, ymin = 1e9, ymax = -1e9;
+    for (let k = p.start; k + 2 < p.start + p.count; k += 3) {
+      const tv = [0, 1, 2].map((i) => [pos[(k + i) * 3], pos[(k + i) * 3 + 1], pos[(k + i) * 3 + 2]]);
+      for (const tri of clipTriY(tv[0], tv[1], tv[2], towerEave)) for (const [x, y, z] of tri) { const u = x * ux[0] + z * ux[1]; T.push(u, y, x, z); u0 = Math.min(u0, u); u1 = Math.max(u1, u); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); }
+    }
+    if (T.length < 12) continue;
+    const o = [ux[0] * u0 + n[0] * dd, ux[1] * u0 + n[1] * dd];
+    const UV = []; for (let k = 0; k < T.length; k += 4) UV.push(T[k] - u0, T[k + 1] - g0);
+    const inside = (s, y) => {
+      for (let k = 0; k < UV.length; k += 6) {
+        const ax = UV[k], ay = UV[k + 1], bx = UV[k + 2], by = UV[k + 3], cx = UV[k + 4], cy = UV[k + 5];
+        const d1 = (s - bx) * (ay - by) - (ax - bx) * (y - by), d2 = (s - cx) * (by - cy) - (bx - cx) * (y - cy), d3 = (s - ax) * (cy - ay) - (cx - ax) * (y - ay);
+        if (!((d1 < -1e-6 || d2 < -1e-6 || d3 < -1e-6) && (d1 > 1e-6 || d2 > 1e-6 || d3 > 1e-6))) return true;
+      }
+      return false;
+    };
+    const L = u1 - u0, top = ymax - g0, bot = Math.min(0, ymin - g0);
+    const rect = inside(0.15, top - 0.15) && inside(L - 0.15, top - 0.15);
+    const W = { o, ux, n, L, top, bot, rect, inside, UV, T, p, mid: [o[0] + ux[0] * L / 2, o[1] + ux[1] * L / 2] };
+    W.fits = (sa, sb, ya, yb, m = 0.15) => inside(sa - m, ya - m) && inside(sb + m, ya - m) && inside(sa - m, yb + m) && inside(sb + m, yb + m) && inside((sa + sb) / 2, (ya + yb) / 2);
+    walls.push(W);
+  }
+  const ctx = { bi, b, g0, R, walls, grp, acc, st };
+  { const votes = new Map(); for (const W of walls) if (W.rect && W.L > 3) { const k = Math.round(W.top * 2) / 2; votes.set(k, (votes.get(k) || 0) + W.L); }
+    let best = 0; ctx.eave = 0; for (const [k, v] of votes) if (v > best) { best = v; ctx.eave = k; } }
+  // walls nearest to a world point (for doors, clocks)
+  ctx.wallAt = (x, z) => { let best = null, bd = 1e9; for (const W of walls) { const u = (x - W.o[0]) * W.ux[0] + (z - W.o[1]) * W.ux[1], e = (x - W.o[0]) * W.n[0] + (z - W.o[1]) * W.n[1]; if (u < -0.5 || u > W.L + 0.5) continue; const d = Math.abs(e) + (W.L < 2 ? 5 : 0); if (d < bd) { bd = d; best = { W, u }; } } return best; };
+  // 2. atlas
+  let area = 0; for (const W of walls) area += W.L * (W.top - W.bot);
+  const AW = 4096, ppm = Math.max(10, Math.min(st.ppm || 40, Math.floor(Math.sqrt(AW * AW * 0.7 / Math.max(area, 1)))));
+  let ax = 2, ay = 2, rowH = 0; const order = walls.slice().sort((a, c) => (c.top - c.bot) - (a.top - a.bot));
+  for (const W of order) {
+    const wpx = Math.ceil(W.L * ppm) + 4, hpx = Math.ceil((W.top - W.bot) * ppm) + 4;
+    if (ax + wpx > AW) { ax = 2; ay += rowH + 2; rowH = 0; }
+    W.ax = ax + 2; W.ay = ay + 2; W.wpx = wpx - 4; W.hpx = hpx - 4; ax += wpx + 2; rowH = Math.max(rowH, hpx);
+  }
+  const AH = Math.min(8192, Math.pow(2, Math.ceil(Math.log2(ay + rowH + 4))));
+  const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const g = cv.getContext('2d'); g.lineJoin = 'round';
+  for (const W of walls) {
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(W.ax - 2, W.ay - 2, W.wpx + 4, W.hpx + 4); g.clip();
+    g.setTransform(ppm, 0, 0, -ppm, W.ax, W.ay + W.hpx + W.bot * ppm);          // y = 0 at the ground
+    paintWall(g, W, ctx); g.restore();
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  { const P = [], U = [];
+    for (const W of walls) for (let k = 0; k < W.T.length; k += 4) {
+      P.push(W.T[k + 2], W.T[k + 1], W.T[k + 3]);
+      const ul = W.T[k] - (W.o[0] * W.ux[0] + W.o[1] * W.ux[1]), yy = W.T[k + 1] - g0;
+      U.push((W.ax + ul * ppm) / AW, 1 - (W.ay + W.hpx - (yy - W.bot) * ppm) / AH);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
+  // 3. roof skin (+ tower pyramid)
+  if (st.roof !== false) {
+    const r = st.roof || {}, main = [], alt = [];
+    for (const rg of LGL.roofGeos) {
+      const rb = rg.userData.bid, rp = rg.attributes.position.array;
+      for (let v = 0; v < rb.length; v += 3) {
+        if (rb[v] !== bi) continue;
+        const F0 = Array.from(rp.subarray(v * 3, v * 3 + 9));
+        for (const tri of clipTriY(F0.slice(0, 3), F0.slice(3, 6), F0.slice(6, 9), towerEave - 0.02)) {   // the tower's own LoD2 roof goes
+          const F = tri.flat(), c = [(F[0] + F[3] + F[6]) / 3, (F[1] + F[4] + F[7]) / 3 - g0, (F[2] + F[5] + F[8]) / 3];
+          if (Math.abs((F[3] - F[0]) * (F[8] - F[2]) - (F[5] - F[2]) * (F[6] - F[0])) < 1e-4 && Math.abs(F[1] - F[4]) + Math.abs(F[1] - F[7]) < 1e-3) continue;
+          (r.alt && r.alt.when(c) ? alt : main).push(...F);
+        }
+      }
+    }
+    if (st.tower && st.tower.pyramid && isFinite(towerEave)) {
+      const tw = walls.filter((W) => W.top > towerEave - g0 - 0.1), pts = [];
+      for (const W of tw) for (const u of [0, W.L]) { const q = WP(W, u, towerEave); if (!pts.some((o) => Math.hypot(o[0] - q[0], o[2] - q[2]) < 0.6)) pts.push(q); }
+      if (pts.length >= 3) {
+        const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cz = pts.reduce((a, q) => a + q[2], 0) / pts.length;
+        pts.sort((a, q) => Math.atan2(a[2] - cz, a[0] - cx) - Math.atan2(q[2] - cz, q[0] - cx));
+        const py = st.tower.pyramid, ov = py.over ?? 0.4, apex = [cx, towerEave + py.h, cz], F = [];
+        const ex = pts.map((q) => { const d = Math.hypot(q[0] - cx, q[2] - cz) || 1, k = (d + ov * 1.41) / d; return [cx + (q[0] - cx) * k, towerEave - (py.drop ?? 0.25), cz + (q[2] - cz) * k]; });
+        for (let i = 0; i < ex.length; i++) F.push(...ex[i], ...ex[(i + 1) % ex.length], ...apex);
+        grp.add(skinMesh(F, py.kind || 'slate', py.tint));
+        const lay = { towerTop: towerEave, apex }; ctx.tower = lay;
+        if (py.ball) { const ball = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshLambertMaterial({ color: '#c9a640' })); ball.position.set(cx, apex[1] + 0.15, cz); grp.add(ball); const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), new THREE.MeshLambertMaterial({ color: '#2a2a2a' })); rod.position.set(cx, apex[1] + 0.7, cz); grp.add(rod); }
+      }
+    }
+    if (main.length) grp.add(skinMesh(main, r.kind || 'tiles', r.tint));
+    if (alt.length) grp.add(skinMesh(alt, r.alt.kind, r.alt.tint));
+  }
+  // 4. 3D details: ledges along walls, sills, dormers
+  for (const W of walls) {
+    for (const ld of st.ledges || []) {
+      if (ld.when && !ld.when(W)) continue;
+      if (ld.y === 'top' && !ld.any && Math.abs(W.top - ctx.eave) > 0.8) continue;
+      const y = ld.y === 'top' ? W.top : ld.y < 0 ? W.top + ld.y : ld.y;
+      if (!(W.inside(0.05, y - 0.05) && W.inside(W.L - 0.05, y - 0.05))) continue;
+      acc.box(W, -(ld.d || 0.25), W.L + (ld.d || 0.25), y - (ld.h || 0.25), y, 0, ld.d || 0.25, ld.col || '#e2dccd');
+    }
+    for (const s of W.sills || []) acc.box(W, s[0] - 0.08, s[1] + 0.08, s[2] - 0.12, s[2], 0, 0.1, s[3]);
+  }
+  if (st.dormers) dormers(ctx, st.dormers);
+  if (st.ridgeTower) ridgeTower(ctx, st.ridgeTower);
+  if (st.extras) st.extras(ctx);
+  if (acc.p.length) grp.add(acc.mesh());
+  scene.add(grp); grp.updateMatrixWorld(true);
+  return ctx;
+}
+// paint one wall (y = 0 at the ground, x along the wall seen from outside)
+function paintWall(g, W, ctx) {
+  const st = ctx.st, R = ctx.R, L = W.L, H = W.top, y0 = W.bot;
+  const mat = (st.wallFor && st.wallFor(W)) || st.wall || { kind: 'plaster', col: '#ece4cf' };
+  const fillMat = (m, ya, yb) => {
+    if (m.kind === 'ashlar') paintAshlar(g, 0, ya, L, yb, R, m.cols || TIMBER.stone, m.mortar || '#b9ad96', m.ch, m.cl);
+    else if (m.kind === 'rubble') paintStone(g, 0, ya, L, yb, [], R, false);
+    else if (m.kind === 'rustic') { box2(g, 0, ya, L, yb, m.col || '#b9ae98'); paintNoise(g, L, yb - ya, R, '90,80,70', L * (yb - ya) * 0.6, 0.12, 0.8); g.strokeStyle = m.joint || 'rgba(70,62,52,0.55)'; g.lineWidth = 0.05; g.beginPath(); for (let y = ya + (m.course || 0.45); y < yb; y += m.course || 0.45) { g.moveTo(0, y); g.lineTo(L, y); } g.stroke(); g.beginPath(); let row = 0; for (let y = ya; y < yb; y += m.course || 0.45, row++) for (let x = (row % 2) * 0.6; x < L; x += 1.2) { g.moveTo(x, y); g.lineTo(x, Math.min(yb, y + (m.course || 0.45))); } g.stroke(); }
+    else if (m.kind === 'concrete') { box2(g, 0, ya, L, yb, m.col || '#c9c3b6'); paintNoise(g, L, yb - ya, R, '90,88,82', L * (yb - ya) * 0.25, 0.06, 1.5); }
+    else { box2(g, 0, ya, L, yb, m.col || '#ece4cf'); paintNoise(g, L, yb - ya, R, m.noise || '120,105,85', L * (yb - ya) * 0.35, 0.05, 2.2); }
+  };
+  fillMat(mat, y0, H);
+  for (const z of st.zones || []) { if (z.when && !z.when(W)) continue; fillMat(z.mat, z.y0 ?? y0, z.y1 === 'top' ? H : z.y1 < 0 ? H + z.y1 : z.y1); }
+  for (const bd of st.bands || []) { if (bd.when && !bd.when(W)) continue; const y = bd.y < 0 ? H + bd.y : bd.y; box2(g, 0, y - bd.h, L, y, bd.col); if (bd.shade !== false) box2(g, 0, y - bd.h - 0.05, L, y - bd.h, 'rgba(0,0,0,0.18)'); }
+  if (st.quoins && L > 3 && (!st.quoins.when || st.quoins.when(W))) {
+    const q = st.quoins; for (let y = 0, k = 0; y < H; y += q.h || 0.5, k++) for (const side of [0, 1]) { const w = (k % 2 ? q.w || 0.5 : (q.w || 0.5) * 0.6); const x = side ? L - w : 0; g.fillStyle = q.col || '#d8cfb8'; g.fillRect(x, y + 0.02, w, (q.h || 0.5) - 0.04); }
+  }
+  W.sills = [];
+  for (const row of st.rows || []) {
+    if (row.when && !row.when(W)) continue;
+    if (row.minL && L < row.minL) continue;
+    const y = row.y < 0 ? H + row.y : row.y, h = row.h;
+    if (row.kind === 'ribbon') {
+      const m = row.margin ?? 0.6; let a = m, bnd = L - m;
+      while (a < bnd && !W.inside(a, y + 0.1)) a += 0.25; while (bnd > a && !W.inside(bnd, y + h - 0.1)) bnd -= 0.25;
+      if (bnd - a > 1) paintRibbon(g, a, bnd, y, h, row);
+      continue;
+    }
+    if (row.kind === 'arcade') { const n = row.n || Math.max(1, Math.round((L - 2 * (row.margin ?? 0.8)) / (row.bay || 1.1))); const m = (L - n * (row.bay || 1.1)) / 2; if (W.fits(m, L - m, y, y + h, 0.05)) paintArcade(g, Math.max(row.margin ?? 0.6, m), L - Math.max(row.margin ?? 0.6, m), y, h, n, row); continue; }
+    const m = row.margin ?? 1.0, bay = row.bay || 3.2, n = row.n || Math.max(0, Math.floor((L - 2 * m) / bay + 0.35));
+    for (let i = 0; i < n; i++) {
+      const cx = row.at ? row.at[i] * L : m + (i + 0.5) * (L - 2 * m) / n;
+      if (!W.fits(cx - row.w / 2, cx + row.w / 2, y, y + h + (row.arch === 'round' ? 0 : 0), 0.25)) continue;
+      if (row.skip && row.skip(W, cx, i)) continue;
+      paintWindow(g, cx, y, row.w, h, row);
+      if (row.sill3d) W.sills.push([cx - row.w / 2, cx + row.w / 2, y, row.sillCol || row.surround || '#ddd5c4']);
+      (W.wins ||= []).push([cx, y, row.w, h]);
+    }
+  }
+  for (const d of st.doors || []) {
+    const hit = ctx.wallAt(d.at[0], d.at[1]); if (!hit || hit.W !== W) continue;
+    paintDoor(g, Math.min(L - d.w / 2 - 0.2, Math.max(d.w / 2 + 0.2, hit.u)), d.w, d.h, d);
+  }
+  if (st.paint) st.paint(g, W, ctx);
+}
+// small clock tower standing on the middle of the highest roof ridge (or at o.at)
+function ridgeTower(ctx, o) {
+  let top = -1e9; const pts = [];
+  for (const rg of LGL.roofGeos) { const rb = rg.userData.bid, rp = rg.attributes.position.array; for (let v = 0; v < rb.length; v++) if (rb[v] === ctx.bi) { const y = rp[v * 3 + 1]; if (y > top + 0.05) { top = y; pts.length = 0; } if (y > top - 0.05) pts.push([rp[v * 3], rp[v * 3 + 2]]); } }
+  if (!pts.length) return;
+  let cx = 0, cz = 0; for (const q of pts) { cx += q[0]; cz += q[1]; } cx /= pts.length; cz /= pts.length;
+  if (o.at) [cx, cz] = o.at;
+  // orient to the nearest long wall
+  let W0 = ctx.walls[0]; for (const W of ctx.walls) if (W.L > W0.L) W0 = W;
+  const ang = Math.atan2(W0.ux[1], W0.ux[0]), w = o.w || 3, h = o.h || 4.5, base = top - (o.sink ?? 2.5), body = new SolidAcc(0);
+  const F = { o: [cx - Math.cos(ang) * w / 2 - Math.sin(ang) * 0, cz - Math.sin(ang) * w / 2], ux: [Math.cos(ang), Math.sin(ang)], n: [-Math.sin(ang), Math.cos(ang)] };
+  const col = o.col || '#efe6cf', yb = base, yt = top + h;
+  // four faces as boxes around the centre
+  const sides = [0, 1, 2, 3].map((k) => { const a = ang + k * Math.PI / 2, ux = [Math.cos(a), Math.sin(a)], n = [Math.sin(a), -Math.cos(a)]; return { o: [cx - ux[0] * w / 2 + n[0] * w / 2, cz - ux[1] * w / 2 + n[1] * w / 2], ux, n, L: w }; });
+  for (const S of sides) {
+    body.box(S, 0, w, yb, yt, -w, 0, col, 'f');
+    body.box(S, -0.12, w + 0.12, yt - 0.35, yt, -0.1, 0.14, o.trim || '#f6f0e2', 'ftb');
+    body.box(S, -0.08, w + 0.08, top + 0.0, top + 0.25, -0.1, 0.1, o.trim || '#f6f0e2', 'ftb');
+    // arched sound opening above the clock
+    if (o.opening !== false) body.box(S, w / 2 - 0.35, w / 2 + 0.35, yt - 1.6, yt - 0.6, 0.005, 0.02, '#1b1a19', 'f');
+    if (o.clock) wallClock(ctx.grp, { o: S.o, ux: S.ux, n: S.n }, w / 2, top + (o.clockY ?? 1.5), o.clock.r || 0.6, o.clock);
+  }
+  ctx.grp.add(body.mesh());
+  const rh = o.roofH || 2.2, ov = o.over ?? 0.3, c4 = sides.map((S) => [S.o[0] - S.ux[0] * ov + S.n[0] * ov, yt, S.o[1] - S.ux[1] * ov + S.n[1] * ov]), ap = [cx, yt + rh, cz], RF = [];
+  for (let i = 0; i < 4; i++) RF.push(...c4[i], ...c4[(i + 1) % 4], ...ap);
+  ctx.grp.add(skinMesh(RF, o.kind || 'slate', o.tint));
+  const vane = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), new THREE.MeshLambertMaterial({ color: '#2a2a2a' })); vane.position.set(cx, ap[1] + 0.7, cz); ctx.grp.add(vane);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshLambertMaterial({ color: '#c9a640' })); ball.position.set(cx, ap[1] + 0.25, cz); ctx.grp.add(ball);
+}
+// dormers on the roof behind rectangular eave walls, one per `every`-th window of the top row
+function dormers(ctx, o) {
+  for (const W of ctx.walls) {
+    if (!W.rect || W.L < (o.minL || 6) || (o.when && !o.when(W))) continue;
+    if (Math.abs(W.top - (o.eave ?? ctx.eave)) > 0.8) continue;
+    const n = o.n ? o.n(W) : Math.max(1, Math.floor((W.L - 2) / (o.bay || 4)));
+    for (let i = 0; i < n; i++) {
+      const cx = (W.L) * (i + 0.5) / n, w = o.w || 1.4, h = o.h || 1.6, y = W.top + (o.lift ?? 0.35), e = -(o.back ?? 0.7), dep = o.depth || 2.4;
+      const col = o.col || '#efe7d4', A = ctx.acc;
+      A.box(W, cx - w / 2 - 0.2, cx + w / 2 + 0.2, y - 0.6, y + h, e - dep, e, col, 'flr');
+      // window
+      A.box(W, cx - w / 2, cx + w / 2, y, y + h - 0.15, e, e + 0.02, '#2b333b', 'f');
+      A.box(W, cx - 0.03, cx + 0.03, y, y + h - 0.15, e + 0.02, e + 0.04, '#eeeae0', 'f');
+      A.box(W, cx - w / 2, cx + w / 2, y + (h - 0.15) * 0.68, y + (h - 0.15) * 0.68 + 0.05, e + 0.02, e + 0.04, '#eeeae0', 'f');
+      for (const s of [-1, 1]) A.box(W, cx + s * w / 2 - 0.05, cx + s * w / 2 + 0.05, y, y + h - 0.15, e + 0.02, e + 0.04, '#eeeae0', 'f');
+      // small hipped roof
+      const rc = o.roofCol || '#7a3f2c', ww = w / 2 + 0.35, yt = y + h + ctx.g0, ap = yt + (o.pitch || 0.9);
+      const p0 = WP(W, cx - ww, yt, e + 0.25), p1 = WP(W, cx + ww, yt, e + 0.25), p2 = WP(W, cx + ww, yt, e - dep), p3 = WP(W, cx - ww, yt, e - dep), q0 = WP(W, cx, ap, e - 0.5), q1 = WP(W, cx, ap, e - dep);
+      A.tri(p0, p1, q0, rc); A.quad(p1, p2, q1, q0, rc); A.quad(p3, p0, q0, q1, rc);
+    }
+  }
+}
+
+function buildRestyled() {
+  // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
+  // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
+  // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
+  const SAND = { kind: 'ashlar', cols: ['#c4b596', '#b6a789', '#cdbfa1', '#ab9d82', '#c0af8f', '#a09480', '#b9ab90'], mortar: '#cfc5ae' };
+  const tower = (W) => W.top > 24;
+  restyle([-120, -224], {
+    seed: 1083, wall: SAND,
+    rows: [
+      { when: (W) => W.top < 9.5 && !tower(W), y: 2.4, h: 2.3, w: 1.05, arch: 'round', bay: 4.4, margin: 1.6, surround: '#d6cbb0', sw: 0.1, minL: 3 },
+      { when: (W) => W.top >= 9.5 && W.top < 20 && !tower(W), y: -3.4, h: 1.7, w: 0.8, arch: 'round', bay: 3.6, margin: 1.4, surround: '#d6cbb0', sw: 0.1, minL: 3 },
+      { when: tower, kind: 'arcade', y: -3.2, h: 2.2, n: 5, bay: 1.05, margin: 0.9, surround: '#d9cfb4', col: 0.24, louvre: true },
+      { when: tower, kind: 'arcade', y: -7.2, h: 2.5, n: 4, bay: 1.25, margin: 0.9, surround: '#d9cfb4', col: 0.3, louvre: true },
+      { when: tower, y: 9, h: 1.0, w: 0.28, n: 1, arch: 'round', sill: false },
+      { when: tower, y: 16, h: 1.0, w: 0.28, n: 1, arch: 'round', sill: false },
+    ],
+    ledges: [
+      { when: tower, y: -3.85, h: 0.22, d: 0.18, col: '#cbbfa2' },
+      { when: tower, y: -7.85, h: 0.22, d: 0.18, col: '#cbbfa2' },
+      { when: tower, y: -10.9, h: 0.22, d: 0.18, col: '#cbbfa2' },
+    ],
+    doors: [{ at: [-139.3, -224], w: 1.9, h: 3.3, arch: 'round', col: '#4a3222', surround: '#d6cbb0' }],
+    tower: { min: 24, pyramid: { h: 3.4, over: 0.45, kind: 'slate', ball: true } },
+    roof: { kind: 'dark', alt: { kind: 'slate', when: (c) => c[0] > -104.2 } },
+    extras(ctx) {
+      for (const W of ctx.walls) if (tower(W) && W.L > 5) wallClock(ctx.grp, W, W.L / 2, ctx.g0 + W.top - 9.6, 1.05, { face: '#b5432c', ring: '#2b4f9b', hands: '#e0bb52' });
+    },
+  });
+  // ---- Mittleres Rathaus (19th c., now Galerie der Stadt): cream plaster, rusticated grey stone ground floor,
+  // round-arched windows with light surrounds, cornice, hipped tile roof with small hipped dormers, clock turret.
+  restyle([77, 77], {
+    seed: 1845, wall: { kind: 'plaster', col: '#eee4c9' },
+    zones: [{ y0: -2, y1: 4.2, mat: { kind: 'rustic', col: '#bdb6a6', course: 0.42 } }],
+    bands: [{ y: 4.45, h: 0.3, col: '#d9d0bb' }, { y: 8.55, h: 0.22, col: '#e2d9c4' }],
+    quoins: { col: '#e6dcc3', w: 0.7, h: 0.5, when: (W) => W.top > 6 },
+    rows: [
+      { y: 1.1, h: 2.4, w: 1.2, arch: 'round', bay: 3.0, margin: 1.2, sill: true, sillCol: '#cfc8b8', minL: 3 },
+      { y: 5.2, h: 2.4, w: 1.15, arch: 'round', bay: 3.0, margin: 1.2, surround: '#f7f1e2', sw: 0.16, key: true, sill3d: true, minL: 3 },
+      { y: 9.1, h: 2.05, w: 1.1, bay: 3.0, margin: 1.2, surround: '#f7f1e2', sw: 0.13, sill3d: true, minL: 3 },
+    ],
+    ledges: [{ y: 'top', h: 0.45, d: 0.42, col: '#eee7d6' }, { y: 4.45, h: 0.3, d: 0.12, col: '#d9d0bb' }],
+    roof: { kind: 'tiles' },
+    dormers: { w: 1.0, h: 1.25, bay: 3.2, minL: 7, col: '#efe6d0', roofCol: '#874632', back: 0.9 },
+    ridgeTower: { w: 2.8, h: 4.2, sink: 2.2, col: '#eee4c9', roofH: 2.0, kind: 'slate', clock: { r: 0.62, face: '#f3efe2', ring: '#3a3a3a', hands: '#1f1f1f' }, clockY: 1.7 },
+  });
+  // ---- Neues Rathaus (1960s/70s, Kulturdenkmal since 2014): concrete slab with continuous ribbon windows, blind stair
+  // towers, glazed ground floor, recessed top storey, gravel roof.
+  const ribbons = [{ kind: 'ribbon', y: 0.35, h: 2.7, minL: 9, margin: 0.8, mull: 1.6 }];
+  for (let k = 0; k < 9; k++) ribbons.push({ kind: 'ribbon', y: 4.0 + k * 3.45, h: 1.6, minL: 8, margin: 0.7, blinds: true });
+  const fins = []; for (let k = 0; k < 9; k++) fins.push({ when: (W) => W.L >= 8, y: 3.9 + k * 3.45, h: 0.14, d: 0.22, col: '#d4cdbd' });
+  restyle([150, -10], { seed: 1970, wall: { kind: 'concrete', col: '#cbc4b3' }, rows: ribbons, ledges: [...fins, { y: 'top', h: 0.6, d: 0.12, col: '#d9d3c4' }], roof: { kind: 'gravel' } });
+}
+
 // ---------------------------------------------------------------- geometry helpers
 class Acc {
   constructor() { this.p = []; this.n = []; this.c = []; this.uv = []; }
@@ -2485,7 +2920,7 @@ async function init(real, token) {
   await loadModels();
   if (REAL) {
     await setupLGL();
-    if (!QS.has('nolandmarks')) { buildLandmarks(); markLm((b) => (CUSTOM.has(b) ? 2 : 0)); }
+    if (!QS.has('nolandmarks')) { buildLandmarks(); buildRestyled(); markLm((b) => (CUSTOM.has(b) ? 2 : 0)); }
     if (token) {
       // with a token: landmarks and the old town get the real Google facade, the rest keeps the generated 3D facades
       if (!GOOGLE_MODE) { FAC.skip = googleSet(); GF.noBake = true; landmarkMask(FAC.skip); }
