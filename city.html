@@ -1721,7 +1721,7 @@ function paintWall(g, W, ctx) {
     else { box2(g, 0, ya, L, yb, m.col || '#ece4cf'); paintNoise(g, L, yb - ya, R, m.noise || '120,105,85', L * (yb - ya) * 0.35, 0.05, 2.2); }
   };
   fillMat(mat, y0, H);
-  for (const z of st.zones || []) { if (z.when && !z.when(W)) continue; fillMat(z.mat, z.y0 ?? y0, z.y1 === 'top' ? H : z.y1 < 0 ? H + z.y1 : z.y1); }
+  for (const z of st.zones || []) { if (z.when && !z.when(W)) continue; fillMat(z.mat, z.y0 < 0 && z.y1 === 'top' ? H + z.y0 : z.y0 ?? y0, z.y1 === 'top' ? H : z.y1 < 0 ? H + z.y1 : z.y1); }
   for (const bd of st.bands || []) { if (bd.when && !bd.when(W)) continue; const y = bd.y < 0 ? H + bd.y : bd.y; box2(g, 0, y - bd.h, L, y, bd.col); if (bd.shade !== false) box2(g, 0, y - bd.h - 0.05, L, y - bd.h, 'rgba(0,0,0,0.18)'); }
   if (st.quoins && L > 3 && (!st.quoins.when || st.quoins.when(W))) {
     const q = st.quoins; for (let y = 0, k = 0; y < H; y += q.h || 0.5, k++) for (const side of [0, 1]) { const w = (k % 2 ? q.w || 0.5 : (q.w || 0.5) * 0.6); const x = side ? L - w : 0; g.fillStyle = q.col || '#d8cfb8'; g.fillRect(x, y + 0.02, w, (q.h || 0.5) - 0.04); }
@@ -2050,6 +2050,30 @@ function buildRestyled() {
     bands: [{ y: 4.0, h: 0.25, col: '#d8bd84' }], doors: [{ w: 1.6, h: 2.6, col: '#5a3424', arch: 'round', surround: '#d8bd84' }],
     ledges: [{ y: 'top', h: 0.3, d: 0.35, col: '#cfb37a' }], roof: { kind: 'tiles' },
     dormers: { w: 0.9, h: 0.9, bay: 4, col: '#e6dcc4', roofCol: '#a5492c' } });
+  // ---- Domo (1970s shopping and office block, Obere Vorstadt): sand-coloured concrete stepped back in tiers, dark
+  // window bands, glazed shop floor ("Domo Sindelfingen 01")
+  { const rows = [{ kind: 'ribbon', y: 0.3, h: 3.0, minL: 3, margin: 0.4, mull: 2.0, frame: '#4a4e52' }];
+    for (let k = 0; k < 7; k++) rows.push({ kind: 'ribbon', y: 4.4 + k * 3.3, h: 1.25, minL: 3, margin: 0.5, mull: 1.4, frame: '#5a5e62', blinds: true });
+    restyle([-257, -209], { name: 'Domo', seed: 1975, wall: { kind: 'concrete', col: '#cdbf9f' }, rows,
+      ledges: [{ y: 'top', any: true, h: 0.6, d: 0.25, col: '#d6c9aa' }, { y: 3.7, h: 0.35, d: 0.6, col: '#c7b998', when: (W) => W.L > 6 }], doors: [], roof: { kind: 'gravel' } }); }
+  // ---- St. Joseph (Catholic, 1960s): salmon-rendered nave between piers with tall blue glass, a slim free-standing
+  // campanile with louvre slits ("St. Joseph Sindelfingen 02")
+  restyle([-482, -634], { name: 'St. Joseph', seed: 1964, wall: { kind: 'plaster', col: '#d39a88', noise: '120,70,60' },
+    rows: [{ y: 1.2, h: 7.0, w: 1.3, bay: 2.4, margin: 1.0, minL: 8, frame: '#c58a78', glass0: '#1f3550', glass1: '#3a5f8a', glass2: '#6c8fb5', sill: false, when: (W) => W.top < 18 },
+      { y: -9.5, h: 6.5, w: 0.35, bay: 0.7, margin: 0.5, minL: 2, frame: '#c58a78', glass0: '#1c1c1c', glass1: '#2a2a2a', glass2: '#3a3a3a', sill: false, when: (W) => W.top >= 18 }],
+    doors: [{ w: 2.2, h: 2.8, col: '#4a5a6a', glass: true }], ledges: [{ y: 'top', any: true, h: 0.35, d: 0.2, col: '#e3b7a6' }], roof: { kind: 'dark' } });
+  restyle('DEBW_001000spJ3U', { name: 'St. Joseph (tower)', seed: 1965, wall: { kind: 'plaster', col: '#d39a88', noise: '120,70,60' },
+    rows: [{ y: -10.5, h: 8.0, w: 0.3, bay: 0.62, margin: 0.4, minL: 1.5, frame: '#c58a78', glass0: '#1c1c1c', glass1: '#262626', glass2: '#333333', sill: false }],
+    doors: [], ledges: [{ y: 'top', any: true, h: 0.3, d: 0.12, col: '#e3b7a6' }], roof: { kind: 'gravel' },
+    // a steel cross on top (photo: "St. Joseph Sindelfingen 02")
+    extras: (ctx) => { let W0 = ctx.walls[0], x = 0, z = 0, top = 0; for (const W of ctx.walls) { if (W.L > W0.L) W0 = W; x += W.o[0] + W.ux[0] * W.L / 2; z += W.o[1] + W.ux[1] * W.L / 2; top = Math.max(top, W.top); }
+      x /= ctx.walls.length; z /= ctx.walls.length; const F = { o: [x, z], ux: W0.ux, n: W0.n }, A = new SolidAcc(ctx.g0);
+      A.box(F, -0.1, 0.1, top, top + 5.5, -0.1, 0.1, '#cfd2d4'); A.box(F, -1.1, 1.1, top + 3.6, top + 3.8, -0.1, 0.1, '#cfd2d4'); ctx.grp.add(A.mesh()); } });
+  // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
+  restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
+    zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
+    rows: [{ y: 0.9, h: 5.4, w: 0.9, bay: 1.7, margin: 1.4, minL: 8, frame: '#f4f4f2', sill: false }],
+    doors: [{ w: 1.8, h: 2.4, col: '#6a6e72', glass: true }], roof: { kind: 'slate' } });
   restyle([150, -10], { seed: 1970, wall: { kind: 'concrete', col: '#cbc4b3' }, rows: ribbons, ledges: [...fins, { y: 'top', h: 0.6, d: 0.12, col: '#d9d3c4' }], roof: { kind: 'gravel' } });
 }
 
