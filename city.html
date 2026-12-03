@@ -1940,6 +1940,10 @@ function oldTown() {
   fw([-134.1, 12.6], { name: 'Turmgasse 4', pal: 'brown', timber: 'gable', eaveFloor: 2, col: '#f1efe8', shutter: '#4f8a5a',
     bands: [{ y: 2.9, h: 2.9, col: '#e6d27c', shade: false }] });
   fw([-105.0, -98.2], { name: 'Turmgasse 21', pal: 'darkbrown', timber: 'upper', infill: '#efe3c6', col: '#efe3c6', shutter: '#2f6a4a', base: 'stone', baseH: 2.9 });
+  // Obere Vorstadt 28 ("Obere Vorstadt Sindelfingen 10"): red-brown timber framing on ochre infill over a rubble-stone
+  // ground floor, white shutters, steep orange tile roof
+  fw([-187.8, -336.0], { name: 'Obere Vorstadt 28', pal: 'oxblood', timber: 'upper', infill: '#e9c99a', col: '#e9c99a', shutter: '#eeeae2', base: 'stone', baseH: 2.8,
+    roof: { kind: 'tiles', tint: '#ffcf9e' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
@@ -2110,7 +2114,7 @@ function buildRestyled() {
       ledges: [{ y: 'top', any: true, h: 0.6, d: 0.25, col: '#c9bc9e' }], doors: [{ w: 2.0, h: 2.4, col: '#b8322a' }] });
     school('DEBW_001000spCcX', 'Klostergartenschule', 1972, { kind: 'concrete', col: '#d4c6a6' });
     school('DEBW_001000spCcz', 'Klostergartenschule Süd', 1973, { kind: 'concrete', col: '#d0c2a2' });
-    school('DEBW_001000spCgf', 'Klostergartenschule Ost', 1974, { kind: 'ribbed', col: '#b7bcc0', pitch: 0.35 }, { kind: 'slate', tint: '#8a8f94' }); }
+    school('DEBW_001000spCgf', 'Klostergartenschule Ost', 1974, { kind: 'ribbed', col: '#b7bcc0', pitch: 0.35 }, { kind: 'slate', tint: '#d8dde2' }); }
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
