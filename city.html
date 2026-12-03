@@ -1714,6 +1714,7 @@ function paintWall(g, W, ctx) {
   const fillMat = (m, ya, yb) => {
     if (m.kind === 'ashlar') paintAshlar(g, 0, ya, L, yb, R, m.cols || TIMBER.stone, m.mortar || '#b9ad96', m.ch, m.cl);
     else if (m.kind === 'rubble') paintStone(g, 0, ya, L, yb, [], R, false);
+    else if (m.kind === 'brick') { box2(g, 0, ya, L, yb, m.mortar || '#c4b49e'); const cols = m.cols || ['#a4503a', '#9a4834', '#ad5a40', '#8f4431', '#b0603f']; for (let y = ya, row = 0; y < yb; y += 0.075, row++) for (let x = (row % 2) * -0.125; x < L; x += 0.25) { g.fillStyle = cols[Math.floor(R() * cols.length)]; g.fillRect(x + 0.006, y + 0.006, 0.238, 0.063); } }
     else if (m.kind === 'rustic') { box2(g, 0, ya, L, yb, m.col || '#b9ae98'); paintNoise(g, L, yb - ya, R, '90,80,70', L * (yb - ya) * 0.6, 0.12, 0.8); g.strokeStyle = m.joint || 'rgba(70,62,52,0.55)'; g.lineWidth = 0.05; g.beginPath(); for (let y = ya + (m.course || 0.45); y < yb; y += m.course || 0.45) { g.moveTo(0, y); g.lineTo(L, y); } g.stroke(); g.beginPath(); let row = 0; for (let y = ya; y < yb; y += m.course || 0.45, row++) for (let x = (row % 2) * 0.6; x < L; x += 1.2) { g.moveTo(x, y); g.lineTo(x, Math.min(yb, y + (m.course || 0.45))); } g.stroke(); }
     else if (m.kind === 'concrete') { box2(g, 0, ya, L, yb, m.col || '#c9c3b6'); paintNoise(g, L, yb - ya, R, '90,88,82', L * (yb - ya) * 0.25, 0.06, 1.5); }
     else { box2(g, 0, ya, L, yb, m.col || '#ece4cf'); paintNoise(g, L, yb - ya, R, m.noise || '120,105,85', L * (yb - ya) * 0.35, 0.05, 2.2); }
@@ -1884,6 +1885,13 @@ function oldTown() {
   fw([-239.7, 5.9], { name: 'Lange Straße 5/1', pal: 'black', timber: 'all', plinth: 0.5 });
   fw([-182.6, -10.6], { name: 'Lange Straße 18', timber: 'none', col: '#ece3c6', shutter: '#355f3e', win: [0.95, 1.3] });
   fw([-85, -179], { name: 'Stiftshof', timber: 'none', col: '#f0e6c8', win: [1.0, 1.35], fh: 3.0, gf: 3.2, roof: { kind: 'tiles' }, dormers: { w: 0.9, h: 1.0, bay: 3.2, col: '#f0e6c8', roofCol: '#a24a2c' } });
+  // around the Martinskirche (photos 74, "Corbeil-Essonnes-Platz 4 (Sindelfingen)")
+  fw([-151.9, -227.9], { name: 'Propstei', pal: 'black', timber: 'upper', shutter: '#3c6a45', roof: { kind: 'tiles', tint: '#ffe0c0' }, dormers: { w: 1.0, h: 1.1, bay: 3.6, col: '#f1f0eb', roofCol: '#b5572e' } });
+  restyle([-184.1, -245.1], { name: 'Corbeil-Essonnes-Platz 4', seed: 1895, wall: { kind: 'brick' },
+    zones: [{ y0: -2, y1: 0.9, mat: { kind: 'ashlar', cols: ['#c8b38e', '#bfa985', '#d1bd97'], mortar: '#b9ab90' } }],
+    timber: [{ pal: PALS.darkbrown, levels: [[9.4, 'top']] }],
+    rows: [{ y: 1.2, h: 2.0, w: 1.1, bay: 2.6, arch: 'round', surround: '#d6c49e', sw: 0.16, minL: 3 }, { y: 4.4, h: 1.9, w: 1.1, bay: 2.6, surround: '#d6c49e', sw: 0.14, minL: 3 }, { y: 7.3, h: 1.7, w: 1.0, bay: 2.6, surround: '#d6c49e', sw: 0.12, minL: 3 }, { y: 10.1, h: 1.2, w: 0.8, bay: 2.2, minL: 3 }],
+    bands: [{ y: 4.0, h: 0.22, col: '#d6c49e' }, { y: 6.9, h: 0.22, col: '#d6c49e' }], doors: [{ u: 0.5, w: 1.3, h: 2.5, col: '#3a3330', glass: false, surround: '#d6c49e' }], roof: { kind: 'dark' } });
   fw([-298.0, -95.9], { name: 'Hintere Gasse 23', timber: 'none', col: '#efe7d6', shutter: '#3d6b45', win: [0.95, 1.3], roof: { kind: 'tiles' } });
   // Firstsäulenhaus, Lange Straße 48: one of the oldest houses (15th c.), white plaster, dark oak frame from the ground up,
   // steep gable to the street, few small windows
