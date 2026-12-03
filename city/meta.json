@@ -1,0 +1,23 @@
+{
+ "E0": 500220.70303698006,
+ "N0": 5395107.516788884,
+ "EMIN": 499200,
+ "EMAX": 501250,
+ "NMIN": 5394050,
+ "NMAX": 5396150,
+ "W": 2050,
+ "H": 2100,
+ "source": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0",
+ "HBASE": 441.5,
+ "wallVerts": 351297,
+ "roofVerts": 142419,
+ "buildings": 5976,
+ "trees": 9544,
+ "photo": {
+  "MPP": 0.25,
+  "TX": 2,
+  "TY": 2,
+  "tw": 4100,
+  "th": 4200
+ }
+}

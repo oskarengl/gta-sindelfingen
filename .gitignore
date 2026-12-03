@@ -1,0 +1,6 @@
+# downloaded LGL source data (1.9 GB, re-downloadable; URLs in the handoff / convert_lgl.js)
+raw/lgl/
+node_modules/
+trash/
+.claude/settings.local.json
+*.log

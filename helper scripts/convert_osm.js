@@ -1,0 +1,102 @@
+// Converts raw/osm.json (Overpass "out geom") into data.js for the game.
+// Run from the project folder:  node "helper scripts/convert_osm.js"
+//   add "utm" to project with real UTM32 metres (same frame as city/ from convert_lgl.js) into data-utm.js
+// Coordinates become local metres around the origin: x = east, z = south.
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const raw = JSON.parse(fs.readFileSync(path.join(root, 'raw', 'osm.json')));
+
+// Marktplatz Sindelfingen-ish; the bbox centre
+const LAT0 = 48.709, LON0 = 9.003;
+const MX = 111320 * Math.cos(LAT0 * Math.PI / 180), MZ = 110540;
+const UTM = process.argv.includes('utm');
+function utm32(lat, lon) { // GRS80 transverse Mercator, zone 32 (same as convert_lgl.js)
+  const a = 6378137, f = 1 / 298.257222101, k0 = 0.9996, lon0 = 9 * Math.PI / 180;
+  const n = f / (2 - f), A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64);
+  const al = [0, n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240];
+  const phi = lat * Math.PI / 180, lam = lon * Math.PI / 180 - lon0, e2 = 2 * Math.sqrt(n) / (1 + n);
+  const t = Math.sinh(Math.atanh(Math.sin(phi)) - e2 * Math.atanh(e2 * Math.sin(phi)));
+  const xi = Math.atan(t / Math.cos(lam)), eta = Math.atanh(Math.sin(lam) / Math.sqrt(1 + t * t));
+  let E = eta, N = xi;
+  for (let j = 1; j <= 3; j++) { E += al[j] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); N += al[j] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); }
+  return [500000 + k0 * A * E, k0 * A * N];
+}
+const [UE0, UN0] = utm32(LAT0, LON0);
+const proj = UTM
+  ? (g) => { const [e, n] = utm32(g.lat, g.lon); return [Math.round((e - UE0) * 10) / 10, Math.round((UN0 - n) * 10) / 10]; }
+  : (g) => [Math.round((g.lon - LON0) * MX * 10) / 10, Math.round(-(g.lat - LAT0) * MZ * 10) / 10];
+
+const ROAD_W = {
+  motorway: 14, trunk: 12, primary: 11, secondary: 9.5, tertiary: 8, primary_link: 6, secondary_link: 6, tertiary_link: 6,
+  unclassified: 6.5, residential: 6.5, living_street: 5, service: 4, pedestrian: 5,
+  footway: 2.2, path: 1.8, cycleway: 2.2, track: 3, steps: 2, escape: 3,
+};
+const DRIVABLE = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'primary_link', 'secondary_link', 'tertiary_link', 'unclassified', 'residential', 'living_street', 'service']);
+
+function buildingHeight(t) {
+  const h = parseFloat(t.height);
+  if (!isNaN(h)) return h;
+  const lv = parseFloat(t['building:levels']);
+  if (!isNaN(lv)) return Math.max(2.8, lv * 3.1 + (t['roof:levels'] ? parseFloat(t['roof:levels']) * 2.2 : 1.2));
+  const b = t.building;
+  if (b === 'garage' || b === 'garages' || b === 'shed' || b === 'carport' || b === 'hut' || b === 'roof') return 3;
+  if (b === 'church' || b === 'cathedral') return 18;
+  if (b === 'industrial' || b === 'warehouse' || b === 'retail') return 11;
+  if (b === 'apartments' || b === 'commercial' || b === 'office') return 14;
+  return 7.5;
+}
+
+const out = { origin: [LAT0, LON0], buildings: [], roads: [], areas: [], water: [], rail: [] };
+
+for (const e of raw.elements) {
+  if (e.type !== 'way' || !e.geometry || e.geometry.length < 2) continue;
+  const t = e.tags || {};
+  const pts = e.geometry.map(proj);
+  const flat = pts.flat();
+  const closed = pts.length > 3 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1];
+
+  if (t.building) {
+    if (!closed) continue;
+    const b = { p: flat.slice(0, -2), h: Math.round(buildingHeight(t) * 10) / 10 };
+    if (t.name) b.n = t.name;
+    if (t.building !== 'yes') b.k = t.building;
+    if (t.amenity) b.a = t.amenity;
+    if (t.min_height || t['building:min_level']) continue; // overhangs/bridges: skip for now
+    out.buildings.push(b);
+  } else if (t.highway) {
+    if (closed && (t.area === 'yes' || t.highway === 'pedestrian')) {
+      out.areas.push({ p: flat.slice(0, -2), k: 'plaza' });
+      continue;
+    }
+    const w = ROAD_W[t.highway];
+    if (!w) continue;
+    const r = { p: flat, w, t: t.highway };
+    if (DRIVABLE.has(t.highway)) r.d = 1;
+    if (t.name) r.n = t.name;
+    if (t.bridge === 'yes') r.b = 1;
+    if (t.tunnel === 'yes') continue; // tunnels would float on top; skip
+    if (t.oneway === 'yes') r.o = 1;
+    out.roads.push(r);
+  } else if (t.waterway) {
+    out.water.push({ p: flat, w: t.waterway === 'river' ? 10 : t.waterway === 'canal' ? 6 : 2.5 });
+  } else if (t.railway) {
+    if (t.tunnel === 'yes') continue;
+    out.rail.push({ p: flat });
+  } else if (closed) {
+    const k = t.natural === 'water' || t.landuse === 'basin' ? 'water'
+      : t.natural === 'wood' || t.landuse === 'forest' ? 'wood'
+      : t.natural === 'scrub' ? 'scrub'
+      : t.leisure === 'pitch' ? 'pitch'
+      : t.landuse === 'cemetery' ? 'cemetery'
+      : t.landuse === 'allotments' || t.leisure === 'garden' ? 'garden'
+      : 'grass';
+    out.areas.push({ p: flat.slice(0, -2), k });
+  }
+}
+
+const js = '// Generated by helper scripts/convert_osm.js from OpenStreetMap data (c) OpenStreetMap contributors, ODbL.\n'
+  + 'window.CITY = ' + JSON.stringify(out) + ';\n';
+fs.writeFileSync(path.join(root, UTM ? 'data-utm.js' : 'data.js'), js);
+console.log(`buildings ${out.buildings.length}, roads ${out.roads.length}, areas ${out.areas.length}, water ${out.water.length}, rail ${out.rail.length}; ${(js.length / 1e6).toFixed(2)} MB`);

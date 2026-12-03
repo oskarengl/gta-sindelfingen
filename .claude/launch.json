@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gta-sindelfingen",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["helper scripts/serve.js", "8690"],
+      "port": 8690
+    }
+  ]
+}
