@@ -278,6 +278,7 @@ async function setupLGL() {
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('auv', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('lm', new THREE.BufferAttribute(new Float32Array(n), 1));
     g.computeVertexNormals(); g.computeBoundingSphere();
     LGL.wallGeo = g; LGL.wallPid = pidS; LGL.wallBid = bid;
     LGL.wallMeshes = []; LGL.roofMeshes = [];
@@ -287,22 +288,27 @@ async function setupLGL() {
   // roofs: textured from the aerial photo they were measured against
   {
     const pos = new Float32Array(rp), bid = new Uint16Array(rb);
-    const per = Array.from({ length: P.TX * P.TY }, () => ({ p: [], uv: [] }));
+    const per = Array.from({ length: P.TX * P.TY }, () => ({ p: [], uv: [], b: [] }));
+    LGL.roofGeos = [];
     for (let v = 0; v < bid.length; v += 3) {
       const b = list[bid[v]], q = quadOf(b.c[0], b.c[1]), o = per[q];
       for (let k = 0; k < 3; k++) {
         const x = pos[(v + k) * 3], y = pos[(v + k) * 3 + 1], z = pos[(v + k) * 3 + 2];
-        o.p.push(x, y, z); o.uv.push(...photoUV(q, x, z));
+        o.p.push(x, y, z); o.uv.push(...photoUV(q, x, z)); o.b.push(bid[v]);
       }
     }
     per.forEach((o, q) => {
       if (!o.p.length) return;
-      const so = sortTris(new Float32Array(o.p), [[new Float32Array(o.p), 3], [new Float32Array(o.uv), 2]]);
+      const so = sortTris(new Float32Array(o.p), [[new Float32Array(o.p), 3], [new Float32Array(o.uv), 2], [new Uint16Array(o.b), 1]]);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(so.out[0], 3));
       g.setAttribute('uv', new THREE.BufferAttribute(so.out[1], 2));
+      g.setAttribute('lm', new THREE.BufferAttribute(new Float32Array(so.out[2].length), 1));
+      g.userData.bid = so.out[2]; LGL.roofGeos.push(g);
       g.computeVertexNormals();
-      chunkMeshes(g, so.keys, new THREE.MeshLambertMaterial({ map: photos[q], side: THREE.DoubleSide }), LGL.roofMeshes);
+      const rm = new THREE.MeshLambertMaterial({ map: photos[q], side: THREE.DoubleSide });
+      rm.onBeforeCompile = (sh) => lmHide(sh); rm.customProgramCacheKey = () => 'roofLm';
+      chunkMeshes(g, so.keys, rm, LGL.roofMeshes);
     });
   }
   // trees from the surface model: real positions, heights and crown sizes
@@ -454,7 +460,7 @@ function spawnY(x, z) { return REAL ? terrH(x, z) : 0; }
 // Holes are filled from the surrounding pixels (mip pull-push in the wall shader). Atlas lives only in GPU memory.
 let tileErrors = 0;
 const GF = {
-  on: false, only: null, scene: new THREE.Scene(), holder: null, view: null, rt: null, size: 0, PX: 12, GUT: 6, RANGE: 10, ERR: 4,
+  on: false, noBake: false, mask: false, scene: new THREE.Scene(), holder: null, view: null, rt: null, size: 0, PX: 12, GUT: 6, RANGE: 10, ERR: 4,
   R_TILES: 150, R_BAKE: 120, aligned: false, alignT: 0, dy: 0, idle: 0,
   shelfX: 0, shelfY: 0, shelfH: 0, resets: 0, polys: null, byB: null, wallGeo: null, auv: null, bstate: null, done: 0, ms: 0,
 };
@@ -463,12 +469,23 @@ const GF = {
 const GT_MAX = 24;
 const gTreesU = { value: Array.from({ length: GT_MAX }, () => new THREE.Vector4(0, 0, 0, 1e9)) }, gTreeNU = { value: 0 };
 const gPlaneU = { value: new THREE.Vector4(1, 0, 0, 0) }, gRangeU = { value: 10 }, gBakeU = { value: 1 };
+// landmark cut-outs: near the camera, landmarks show Google's own 3D model (clipped to their footprints) and our
+// generated building there is hidden. gMask = footprint raster (1 px per metre), LM_NEAR = how far this applies.
+const LM_NEAR = 250, gMaskOnU = { value: 0 }, gCamU = { value: new THREE.Vector3() }, gMaskU = { value: null }, gMaskFU = { value: new THREE.Vector4(0, 0, 1, 1) };
+function lmHide(sh, instanced = false) {
+  sh.uniforms.gMaskOn = gMaskOnU; sh.uniforms.gCam = gCamU;
+  sh.vertexShader = 'attribute float lm;\nvarying float vLm;\nvarying vec3 vLmW;\n' + sh.vertexShader.replace('#include <project_vertex>',
+    '#include <project_vertex>\n  vLm = lm;\n  vLmW = (modelMatrix * ' + (instanced ? 'instanceMatrix * ' : '') + 'vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = 'uniform float gMaskOn;\nuniform vec3 gCam;\nvarying float vLm;\nvarying vec3 vLmW;\n' + sh.fragmentShader.replace('void main() {',
+    'void main() {\n  if (gMaskOn > 0.5 && vLm > 0.5 && distance(vLmW.xz, gCam.xz) < ' + LM_NEAR.toFixed(1) + ') discard;');
+}
 function tileBakeMaterial(m) {
   const mat = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || 0xcccccc), side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.gPlane = gPlaneU; sh.uniforms.gRange = gRangeU; sh.uniforms.gBake = gBakeU; sh.uniforms.gTrees = gTreesU; sh.uniforms.gTreeN = gTreeNU;
+    sh.uniforms.gMaskOn = gMaskOnU; sh.uniforms.gCam = gCamU; sh.uniforms.gMask = gMaskU; sh.uniforms.gMaskF = gMaskFU;
     sh.vertexShader = 'varying vec3 vGWorld;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = `uniform vec4 gPlane;\nuniform float gRange;\nuniform float gBake;\nuniform vec4 gTrees[${GT_MAX}];\nuniform int gTreeN;\nvarying vec3 vGWorld;\n` + sh.fragmentShader.replace(/}\s*$/, `  if (gBake > 0.5) {
+    sh.fragmentShader = `uniform float gMaskOn;\nuniform vec3 gCam;\nuniform sampler2D gMask;\nuniform vec4 gMaskF;\nuniform vec4 gPlane;\nuniform float gRange;\nuniform float gBake;\nuniform vec4 gTrees[${GT_MAX}];\nuniform int gTreeN;\nvarying vec3 vGWorld;\n` + sh.fragmentShader.replace(/}\s*$/, `  if (gBake > 0.5) {
     float gs = dot(vGWorld, gPlane.xyz) + gPlane.w;            // + = in front of the wall
     if (gs > 1.5 || gs < -5.0) discard;                        // aligned scan: facade within 1.5 m in front (trees further out drop), 5 m behind
     for (int i = 0; i < ${GT_MAX}; i++) {                      // inside a known tree crown → not facade
@@ -479,10 +496,16 @@ function tileBakeMaterial(m) {
     vec3 gN = normalize(cross(dFdx(vGWorld), dFdy(vGWorld)));
     if (abs(dot(gN, gPlane.xyz)) < 0.55) discard;              // only facade-like surfaces: no roofs, ground, side walls
     gl_FragDepth = abs(gs) / gRange;
-  } else gl_FragDepth = gl_FragCoord.z;
+  } else {
+    if (gMaskOn > 0.5) {
+      vec2 mu = (vGWorld.xz - gMaskF.xy) / gMaskF.zw;
+      if (texture2D(gMask, mu).r < 0.5 || distance(vGWorld.xz, gCam.xz) > ${LM_NEAR.toFixed(1)}) discard;
+    }
+    gl_FragDepth = gl_FragCoord.z;
+  }
 }`);
   };
-  mat.customProgramCacheKey = () => 'gbake';
+  mat.customProgramCacheKey = () => 'gbake2';
   return mat;
 }
 async function setupGoogle(token) {
@@ -559,9 +582,24 @@ function googleSet() {
   });
   return set;
 }
+// footprint raster of the landmarks (+1.2 m), and the lm flag on their walls and roofs
+function landmarkMask(set) {
+  const X0 = CM.EMIN - CM.E0, Z0 = CM.N0 - CM.NMAX, W = Math.ceil(CM.W), H = Math.ceil(CM.H);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 2.4; g.lineJoin = 'round';
+  for (const i of set) for (const ring of LGL.list[i].fp) {
+    g.beginPath(); ring.forEach(([x, z], k) => (k ? g.lineTo(x - X0, z - Z0) : g.moveTo(x - X0, z - Z0))); g.closePath(); g.fill(); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter;
+  gMaskU.value = t; gMaskFU.value.set(X0, Z0, W, H);
+  const fill = (attr, bids) => { const a = attr.array; for (let v = 0; v < a.length; v++) a[v] = set.has(bids[v]) ? 1 : 0; attr.needsUpdate = true; };
+  fill(LGL.wallGeo.attributes.lm, LGL.wallBid);
+  for (const rg of LGL.roofGeos) fill(rg.attributes.lm, rg.userData.bid);
+  GF.mask = true;
+}
 function googlePrepare(geo, pid, bid) {
-  let { polys, byB } = wallPolys(geo, pid, bid);
-  if (GF.only) { polys = polys.filter((p) => GF.only.has(p.b)); byB = new Map([...byB].filter(([b]) => GF.only.has(b))); }
+  const { polys, byB } = wallPolys(geo, pid, bid);
   GF.polys = polys; GF.byB = byB; GF.wallGeo = geo;
   // tree grid (10 m cells) for the crown mask
   GF.tgrid = new Map();
@@ -727,6 +765,7 @@ function googleTick(dt) {
     return;
   }
   // first pass: everything unbaked, nearest first, with whatever is loaded. Second pass (area loaded): bake again.
+  if (GF.noBake) return;
   const want = GF.idle > 0.5 ? 2 : 1;
   const t0 = performance.now();
   const near = [];
@@ -763,6 +802,7 @@ function wallMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: FAC.on ? plasterTexture() : windowTexture(), side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.gAtlas = gAtlasU;
+    lmHide(sh);
     sh.vertexShader = 'attribute vec3 auv;\nvarying vec3 vAuv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vAuv = auv;');
     sh.fragmentShader = 'uniform sampler2D gAtlas;\nvarying vec3 vAuv;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
   if (vAuv.z > 0.0) {
@@ -783,7 +823,7 @@ function wallMaterial() {
     }
   }`);
   };
-  m.customProgramCacheKey = () => 'gwall2';
+  m.customProgramCacheKey = () => 'gwall3';
   return m;
 }
 
@@ -862,12 +902,13 @@ const FAC_GEO = (() => {
 function glassMaterial() {
   const m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x8899aa, shininess: 90 });
   m.onBeforeCompile = (sh) => {
+    lmHide(sh, true);
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
       `float fres = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0);
   outgoingLight += vec3(0.52, 0.62, 0.74) * (0.10 + fres * 0.55) * diffuseColor.r * 3.0;
   #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'facglass';
+  m.customProgramCacheKey = () => 'facglass2';
   return m;
 }
 // plain plaster with a soft grain (uv is in metres along / up the wall)
@@ -926,14 +967,15 @@ function buildFacades() {
   const blocks = new Map();
   const block = (x, z) => {
     const k = clamp(Math.floor((x - X0) / CELL), 0, 99) + clamp(Math.floor((z - Z0) / CELL), 0, 99) * 100;
-    if (!blocks.has(k)) blocks.set(k, { frame: [], glass: [], surround: [], shutter: [], door: [], sign: [], far: [], bands: new Acc(), cx: X0 + (k % 100 + 0.5) * CELL, cz: Z0 + (Math.floor(k / 100) + 0.5) * CELL });
+    if (!blocks.has(k)) blocks.set(k, { frame: [], glass: [], surround: [], shutter: [], door: [], sign: [], far: [], bands: Object.assign(new Acc(), { lm: [] }), cx: X0 + (k % 100 + 0.5) * CELL, cz: Z0 + (Math.floor(k / 100) + 0.5) * CELL });
     return blocks.get(k);
   };
   const C = new THREE.Color(), WHITE = new THREE.Color('#f2f0ea'), WOOD = new THREE.Color('#6b4a2f'), ALU = new THREE.Color('#4a4f55'), GREYF = new THREE.Color('#7b8188');
   const DOORC = ['#5a3b27', '#3d3f44', '#7a5233', '#6b2f2a', '#2f4a5c'].map((h) => new THREE.Color(h));
   let nWin = 0;
   for (const p of polys) {
-    const b = list[p.b], kind = kinds[p.b]; if (kind === 'shed' || (FAC.skip && FAC.skip.has(p.b))) continue;
+    const b = list[p.b], kind = kinds[p.b]; if (kind === 'shed') continue;
+    const LMF = FAC.skip && FAC.skip.has(p.b) ? 1 : 0;
     const st = FAC_STYLE[kind], hb = (k) => hash(p.b * 7.31 + k);
     // outward: away from the building's centre
     const sm = (p.s0 + p.s1) / 2, mx = p.rx * sm + p.nx * p.d, mz = p.rz * sm + p.nz * p.d;
@@ -958,11 +1000,12 @@ function buildFacades() {
     const putFar = (s, y, w, h, col) => {
       const A = W(s - w / 2, y), B = W(s + w / 2, y), A1 = W(s - w / 2, y + h), B1 = W(s + w / 2, y + h), N = [onx, 0, onz], c = [col.r, col.g, col.b];
       tri3(blk.bands, A, B, B1, N, c); tri3(blk.bands, A, B1, A1, N, c);
+      for (let k = 0; k < 6; k++) blk.bands.lm.push(LMF);
     };
     const put = (arr, s, y, w, h, col, depth = 1) => {
       if (arr === blk.far) return putFar(s, y, w, h, col);        // instance: basis X = (onz, 0, -onx), Y = up, Z = outward normal
       const [x, yy, z] = W(s, y);
-      arr.push(onz * w, 0, -onx * w, 0, 0, h, 0, 0, onx * depth, 0, onz * depth, 0, x, yy, z, 1, col.r, col.g, col.b);
+      arr.push(onz * w, 0, -onx * w, 0, 0, h, 0, 0, onx * depth, 0, onz * depth, 0, x, yy, z, 1, col.r, col.g, col.b, LMF);
     };
     // does this wall face a street / square?
     let facing = 0;
@@ -1048,20 +1091,23 @@ function buildFacades() {
       const a0 = add(A0), b0 = add(B0), a1 = add(A1), b1 = add(B1), N = [onx, 0, onz], c = [col.r, col.g, col.b];
       tri3(blk.bands, a0, b0, b1, N, c); tri3(blk.bands, a0, b1, a1, N, c);
       tri3(blk.bands, a1, b1, B1, UP, c); tri3(blk.bands, a1, B1, A1, UP, c);
+      for (let k = 0; k < 12; k++) blk.bands.lm.push(LMF);
     }
   }
   // instanced meshes per block
   const frameM = new THREE.MeshLambertMaterial({ color: 0xffffff }), glassM = glassMaterial();
   const solidM = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const bandM = new THREE.MeshLambertMaterial({ vertexColors: true });
+  for (const [mt, inst, key] of [[frameM, true, 'facI'], [solidM, true, 'facI'], [bandM, false, 'facB']]) { mt.onBeforeCompile = (sh) => lmHide(sh, inst); mt.customProgramCacheKey = () => key; }
   const mk = (geo, mat, arr) => {
-    const n = arr.length / 19; if (!n) return null;
-    const im = new THREE.InstancedMesh(geo, mat, n), m = new THREE.Matrix4(), c = new THREE.Color();
+    const S = 20, n = arr.length / S; if (!n) return null;
+    const im = new THREE.InstancedMesh(geo.clone(), mat, n), m = new THREE.Matrix4(), c = new THREE.Color(), lm = new Float32Array(n);
     const bs = new THREE.Box3(), v = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
-      m.fromArray(arr, i * 19); im.setMatrixAt(i, m); im.setColorAt(i, c.fromArray(arr, i * 19 + 16));
-      bs.expandByPoint(v.set(arr[i * 19 + 12], arr[i * 19 + 13], arr[i * 19 + 14]));
+      m.fromArray(arr, i * S); im.setMatrixAt(i, m); im.setColorAt(i, c.fromArray(arr, i * S + 16)); lm[i] = arr[i * S + 19];
+      bs.expandByPoint(v.set(arr[i * S + 12], arr[i * S + 13], arr[i * S + 14]));
     }
+    im.geometry.setAttribute('lm', new THREE.InstancedBufferAttribute(lm, 1));
     im.boundingSphere = bs.getBoundingSphere(new THREE.Sphere()); im.boundingSphere.radius += 6;
     im.receiveShadow = true; scene.add(im); return im;
   };
@@ -1069,7 +1115,7 @@ function buildFacades() {
     const near = [mk(FAC_GEO.frame, frameM, B.frame), mk(FAC_GEO.glass, glassM, B.glass), mk(FAC_GEO.surround, solidM, B.surround), mk(FAC_GEO.shutter, solidM, B.shutter), mk(FAC_GEO.door, solidM, B.door), mk(FAC_GEO.sign, solidM, B.sign)].filter(Boolean);
     for (const ob of near) ob.visible = false;
     let bands = null;
-    if (B.bands.p.length) { bands = B.bands.mesh(bandM, { receive: true }); B.bands.uv = []; }
+    if (B.bands.p.length) { bands = B.bands.mesh(bandM, { receive: true }); bands.geometry.setAttribute('lm', new THREE.Float32BufferAttribute(B.bands.lm, 1)); }
     FAC.blocks.push({ cx: B.cx, cz: B.cz, near, bands, isNear: false });
   }
   FAC.count = nWin; FAC.ms = performance.now() - t0;
@@ -2136,13 +2182,20 @@ function frame(t) {
   if (window.__cam) { camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld(); }   // debug view
   if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
+    gMaskOnU.value = 0;
     for (const r of LGL.wallMeshes) r.visible = false; for (const r of LGL.roofMeshes) r.visible = false;
     renderer.render(scene, camera);
     const ac = renderer.autoClear; renderer.autoClear = false; gBakeU.value = 0;
     renderer.render(GF.scene, camera);
     gBakeU.value = 1; renderer.autoClear = ac;
     for (const r of LGL.wallMeshes) r.visible = true; for (const r of LGL.roofMeshes) r.visible = true;
-  } else renderer.render(scene, camera);
+  } else if (GF.mask && GF.aligned) {                // landmarks: Google's own model, clipped to their footprints
+    gCamU.value.copy(camera.position); gMaskOnU.value = 1;
+    renderer.render(scene, camera);
+    const ac = renderer.autoClear; renderer.autoClear = false; gBakeU.value = 0;
+    renderer.render(GF.scene, camera);
+    gBakeU.value = 1; renderer.autoClear = ac;
+  } else { gMaskOnU.value = 0; renderer.render(scene, camera); }
   perf.update = perf.update * 0.9 + (t1 - t0) * 0.1; perf.render = perf.render * 0.9 + (performance.now() - t1) * 0.1; perf.frame = perf.frame * 0.9 + dt * 1000 * 0.1;
   requestAnimationFrame(frame);
 }
@@ -2157,7 +2210,7 @@ async function init(real, token) {
     await setupLGL();
     if (token) {
       // with a token: landmarks and the old town get the real Google facade, the rest keeps the generated 3D facades
-      if (!GOOGLE_MODE) FAC.skip = GF.only = googleSet();
+      if (!GOOGLE_MODE) { FAC.skip = googleSet(); GF.noBake = true; landmarkMask(FAC.skip); }
       await setupGoogle(token); googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
     }
     if (FAC.on) buildFacades();
