@@ -158,6 +158,7 @@ function terrH(x, z) {
   const i = fx | 0, j = fy | 0, tx = fx - i, ty = fy - j, W = CM.W, k = j * W + i;
   return (TH[k] * (1 - tx) + TH[k + 1] * tx) * (1 - ty) + (TH[k + W] * (1 - tx) + TH[k + W + 1] * tx) * ty;
 }
+const QS = new URLSearchParams(location.search), GOOGLE_MODE = QS.has('google');
 const WALL_COLS = {
   house: ['#efe6d2', '#f4efe6', '#ead9b8', '#e9d0c2', '#dfe4e6', '#f2e2c2', '#dacbb2', '#e6e0cf', '#f1e9dc', '#e2d6c0'],
   shop: ['#e8e1d3', '#d9d3c6', '#efe9df', '#d6cbb8'],
@@ -212,10 +213,10 @@ async function setupLGL() {
     }
   };
   // sort triangles by block and permute every per-vertex array the same way
-  const sortTris = (pos, arrays) => {
+  const sortTris = (pos, arrays, keyOf) => {
     const n = pos.length / 9, key = new Int32Array(n), ord = new Uint32Array(n);
-    for (let t = 0; t < n; t++) { ord[t] = t; key[t] = cellOf((pos[t * 9] + pos[t * 9 + 3] + pos[t * 9 + 6]) / 3, (pos[t * 9 + 2] + pos[t * 9 + 5] + pos[t * 9 + 8]) / 3); }
-    ord.sort((a, b) => key[a] - key[b]);
+    for (let t = 0; t < n; t++) { ord[t] = t; key[t] = keyOf ? keyOf(t) : cellOf((pos[t * 9] + pos[t * 9 + 3] + pos[t * 9 + 6]) / 3, (pos[t * 9 + 2] + pos[t * 9 + 5] + pos[t * 9 + 8]) / 3); }
+    ord.sort((a, b) => key[a] - key[b] || a - b);         // stable: a wall polygon's triangles stay together
     const out = arrays.map(([a, w]) => { const o = new a.constructor(a.length); for (let t = 0; t < n; t++) o.set(a.subarray(ord[t] * 3 * w, ord[t] * 3 * w + 3 * w), t * 3 * w); return o; });
     const sk = new Int32Array(n); for (let t = 0; t < n; t++) sk[t] = key[ord[t]];
     return { out, keys: sk };
@@ -262,7 +263,8 @@ async function setupLGL() {
 
   // walls: window texture where it makes sense, plain wall for sheds
   {
-    const sorted = sortTris(new Float32Array(wp), [[new Float32Array(wp), 3], [new Float32Array(wuv), 2], [new Uint16Array(wb), 1], [new Uint32Array(wpid), 1]]);
+    const wbid = new Uint16Array(wb);                        // block by building centre, so polygons and buildings stay in one block
+    const sorted = sortTris(new Float32Array(wp), [[new Float32Array(wp), 3], [new Float32Array(wuv), 2], [wbid, 1], [new Uint32Array(wpid), 1]], (t) => { const c = list[wbid[t * 3]].c; return cellOf(c[0], c[1]); });
     const [pos, uvSrc, bid, pidS] = sorted.out;
     const n = bid.length, col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
     for (let v = 0; v < n; v++) {
@@ -279,6 +281,7 @@ async function setupLGL() {
     g.computeVertexNormals(); g.computeBoundingSphere();
     LGL.wallGeo = g; LGL.wallPid = pidS; LGL.wallBid = bid;
     LGL.wallMeshes = []; LGL.roofMeshes = [];
+    LGL.bcol = bcol; LGL.kinds = kinds;
     chunkMeshes(g, sorted.keys, wallMaterial(), LGL.wallMeshes);
   }
   // roofs: textured from the aerial photo they were measured against
@@ -543,34 +546,7 @@ function googleTest(obj) {
 }
 // wall polygons: contiguous vertex ranges with one plane each (from walls_pid.bin)
 function googlePrepare(geo, pid, bid) {
-  const pos = geo.attributes.position.array, polys = [], byB = new Map();
-  let s = 0;
-  for (let v = 1; v <= pid.length; v++) {
-    if (v < pid.length && pid[v] === pid[s]) continue;
-    let nx = 0, nz = 0, best = 0;
-    for (let k = s; k + 2 < v; k += 3) {                     // plane from the polygon's biggest triangle
-      const ax = pos[k * 3], ay = pos[k * 3 + 1], az = pos[k * 3 + 2];
-      const ux = pos[k * 3 + 3] - ax, uy = pos[k * 3 + 4] - ay, uz = pos[k * 3 + 5] - az, wx = pos[k * 3 + 6] - ax, wy = pos[k * 3 + 7] - ay, wz = pos[k * 3 + 8] - az;
-      const cx = uy * wz - uz * wy, cz = ux * wy - uy * wx, cy = uz * wx - ux * wz, a = Math.hypot(cx, cy, cz);
-      if (a > best) { best = a; const l = Math.hypot(cx, cz) || 1; nx = cx / l; nz = cz / l; }
-    }
-    if (best > 0.5 && (nx || nz)) {
-      const rx = -nz, rz = nx;
-      let s0 = 1e9, s1 = -1e9, y0 = 1e9, y1 = -1e9, d = 0;
-      for (let k = s; k < v; k++) {
-        const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2], q = x * rx + z * rz;
-        s0 = Math.min(s0, q); s1 = Math.max(s1, q); y0 = Math.min(y0, y); y1 = Math.max(y1, y); d += x * nx + z * nz;
-      }
-      d /= v - s;
-      if ((s1 - s0) * (y1 - y0) > 1.5) {
-        const p = { start: s, count: v - s, nx, nz, rx, rz, s0, s1, y0, y1, d, b: bid[s], rect: null };
-        polys.push(p);
-        if (!byB.has(p.b)) byB.set(p.b, []);
-        byB.get(p.b).push(p);
-      }
-    }
-    s = v;
-  }
+  const { polys, byB } = wallPolys(geo, pid, bid);
   GF.polys = polys; GF.byB = byB; GF.wallGeo = geo;
   // tree grid (10 m cells) for the crown mask
   GF.tgrid = new Map();
@@ -769,7 +745,7 @@ function googleTick(dt) {
 const _emptyScene = new THREE.Scene();
 // wall material: baked Google texture where there is one (holes filled from neighbours), else colour + windows
 function wallMaterial() {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: windowTexture(), side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: FAC.on ? plasterTexture() : windowTexture(), side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.gAtlas = gAtlasU;
     sh.vertexShader = 'attribute vec3 auv;\nvarying vec3 vAuv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vAuv = auv;');
@@ -794,6 +770,303 @@ function wallMaterial() {
   };
   m.customProgramCacheKey = () => 'gwall2';
   return m;
+}
+
+// ---------------------------------------------------------------- 3D facades (procedural, from the LoD2 walls)
+// Every LoD2 wall polygon gets windows in floor rows, doors and shop fronts on the street side, shutters, cornices
+// and a stone plinth. Windows are only placed where they fit inside the wall polygon (so gables get attic windows).
+// Modules are instanced per 160 m block: detailed near the camera, flat dark openings further away.
+const FAC = { on: !GOOGLE_MODE && !QS.has('nofacades'), blocks: [], NEAR: 260, count: 0 };
+function wallPolys(geo, pid, bid) {
+  const pos = geo.attributes.position.array, polys = [], byB = new Map();
+  let s = 0;
+  for (let v = 1; v <= pid.length; v++) {
+    if (v < pid.length && pid[v] === pid[s]) continue;
+    let nx = 0, nz = 0, best = 0;
+    for (let k = s; k + 2 < v; k += 3) {                     // plane from the polygon's biggest triangle
+      const ax = pos[k * 3], ay = pos[k * 3 + 1], az = pos[k * 3 + 2];
+      const ux = pos[k * 3 + 3] - ax, uy = pos[k * 3 + 4] - ay, uz = pos[k * 3 + 5] - az, wx = pos[k * 3 + 6] - ax, wy = pos[k * 3 + 7] - ay, wz = pos[k * 3 + 8] - az;
+      const cx = uy * wz - uz * wy, cz = ux * wy - uy * wx, cy = uz * wx - ux * wz, a = Math.hypot(cx, cy, cz);
+      if (a > best) { best = a; const l = Math.hypot(cx, cz) || 1; nx = cx / l; nz = cz / l; }
+    }
+    if (best > 0.5 && (nx || nz)) {
+      const rx = -nz, rz = nx;
+      let s0 = 1e9, s1 = -1e9, y0 = 1e9, y1 = -1e9, d = 0;
+      for (let k = s; k < v; k++) {
+        const x = pos[k * 3], y = pos[k * 3 + 1], z = pos[k * 3 + 2], q = x * rx + z * rz;
+        s0 = Math.min(s0, q); s1 = Math.max(s1, q); y0 = Math.min(y0, y); y1 = Math.max(y1, y); d += x * nx + z * nz;
+      }
+      d /= v - s;
+      if ((s1 - s0) * (y1 - y0) > 1.5) {
+        const p = { start: s, count: v - s, nx, nz, rx, rz, s0, s1, y0, y1, d, b: bid[s], rect: null };
+        polys.push(p);
+        if (!byB.has(p.b)) byB.set(p.b, []);
+        byB.get(p.b).push(p);
+      }
+    }
+    s = v;
+  }
+  return { polys, byB };
+}
+// non-indexed geometry from boxes [x0,y0,z0,x1,y1,z1, faces?]; faces = string of the sides to keep (f b l r t d)
+function boxesGeo(list) {
+  const P = [], N = [];
+  const quad = (a, b, c, d, n) => { for (const v of [a, b, c, a, c, d]) P.push(...v); for (let i = 0; i < 6; i++) N.push(...n); };
+  for (const [x0, y0, z0, x1, y1, z1, f = 'fltrdb'] of list) {
+    if (f.includes('f')) quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]);
+    if (f.includes('b')) quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]);
+    if (f.includes('l')) quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
+    if (f.includes('r')) quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]);
+    if (f.includes('t')) quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]);
+    if (f.includes('d')) quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  return g;
+}
+// unit modules: width 1, height 1, origin at the bottom centre on the wall plane, +z out of the wall
+const FAC_GEO = (() => {
+  const t = 0.075, D = 0.07;
+  return {
+    // frame: four bars (front + inner reveal), a mullion and a sill
+    frame: boxesGeo([
+      [-0.5, 0, 0, -0.5 + t, 1, D, 'fr'], [0.5 - t, 0, 0, 0.5, 1, D, 'fl'],
+      [-0.5, 1 - t, 0, 0.5, 1, D, 'fdt'], [-0.5, 0, 0, 0.5, t, D, 'ft'],
+      [-0.022, t, 0, 0.022, 1 - t, D * 0.7, 'flr'], [-0.5 + t, 0.62, 0, 0.5 - t, 0.66, D * 0.7, 'ftd'],
+      [-0.56, -0.05, 0, 0.56, 0, 0.15, 'ftlrd'],
+    ]),
+    glass: boxesGeo([[-0.5, 0, 0.03, 0.5, 1, 0.03, 'f']]),
+    // painted window surround ("Faschen"): a flat band around the opening
+    surround: boxesGeo([[-0.63, -0.05, 0, -0.5, 1.1, 0.03, 'flrt'], [0.5, -0.05, 0, 0.63, 1.1, 0.03, 'flrt'], [-0.5, 1, 0, 0.5, 1.1, 0.03, 'ftd']]),
+    shutter: boxesGeo([[-0.98, 0, 0.02, -0.52, 1, 0.05, 'flrtd'], [0.52, 0, 0.02, 0.98, 1, 0.05, 'flrtd']]),
+    door: boxesGeo([[-0.5, 0, 0, -0.43, 1, 0.09, 'fr'], [0.43, 0, 0, 0.5, 1, 0.09, 'fl'], [-0.5, 0.94, 0, 0.5, 1, 0.09, 'fdt'], [-0.43, 0, 0.03, 0.43, 0.94, 0.03, 'f']]),
+    sign: boxesGeo([[-0.5, 0, 0, 0.5, 1, 0.09, 'flrtd']]),
+  };
+})();
+function glassMaterial() {
+  const m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x8899aa, shininess: 90 });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
+      `float fres = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0);
+  outgoingLight += vec3(0.52, 0.62, 0.74) * (0.10 + fres * 0.55) * diffuseColor.r * 3.0;
+  #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'facglass';
+  return m;
+}
+// plain plaster with a soft grain (uv is in metres along / up the wall)
+function plasterTexture() {
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d'), img = g.createImageData(N, N), d = img.data;
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const v = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) v[i] = 0.955 + rnd() * 0.045;
+  for (let k = 0; k < 30; k++) {                               // faint weathering blotches
+    const cx = rnd() * N, cy = rnd() * N, r = 10 + rnd() * 30, f = 0.99 + rnd() * 0.008;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = Math.min(Math.abs(x - cx), N - Math.abs(x - cx)), dy = Math.min(Math.abs(y - cy), N - Math.abs(y - cy)); if (dx * dx + dy * dy < r * r) v[y * N + x] *= f; }
+  }
+  for (let i = 0; i < N * N; i++) { const c = Math.round(v[i] * 255); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = c; d[i * 4 + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 4, 1 / 4);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+// coarse raster of where streets and footways are (2 m cells): 1 = footway / square, 2 = road
+function streetRaster() {
+  const C = 2, X0 = CM.EMIN - CM.E0, Z0 = CM.N0 - CM.NMAX, nx = Math.ceil(CM.W / C), nz = Math.ceil(CM.H / C), g = new Uint8Array(nx * nz);
+  const mark = (x, z, r, val) => {
+    for (let j = Math.floor((z - r - Z0) / C); j <= Math.floor((z + r - Z0) / C); j++) for (let i = Math.floor((x - r - X0) / C); i <= Math.floor((x + r - X0) / C); i++)
+      if (i >= 0 && j >= 0 && i < nx && j < nz && Math.hypot(X0 + (i + 0.5) * C - x, Z0 + (j + 0.5) * C - z) < r + 0.7) g[j * nx + i] = Math.max(g[j * nx + i], val);
+  };
+  for (const r of CITY.roads) {
+    if (['track', 'path'].includes(r.t)) continue;
+    const val = r.d && r.t !== 'service' ? 2 : 1, rad = r.w / 2 + (r.d ? 2 : 0.5);
+    for (let k = 0; k < r.pts.length - 1; k++) {
+      const [ax, az] = r.pts[k], [bx, bz] = r.pts[k + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 1.5));
+      for (let i = 0; i <= n; i++) mark(ax + (bx - ax) * i / n, az + (bz - az) * i / n, rad, val);
+    }
+  }
+  for (const a of CITY.areas) if (a.k === 'plaza') {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [x, z] of a.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    for (let z = z0; z < z1; z += C) for (let x = x0; x < x1; x += C) if (pointInPoly(x, z, a.pts)) mark(x, z, 0, 1);
+  }
+  return (x, z) => { const i = Math.floor((x - X0) / C), j = Math.floor((z - Z0) / C); return i >= 0 && j >= 0 && i < nx && j < nz ? g[j * nx + i] : 0; };
+}
+const FAC_STYLE = {
+  //        ground floor, upper floors, bay width (min, range), window w, h, sill, ground-floor sill
+  house: { g0: 3.0, fh: 2.85, bay: [2.5, 0.8], w: [1.0, 0.25], h: [1.3, 0.15], sill: 0.85, sill0: 1.0 },
+  shop:  { g0: 4.0, fh: 3.0, bay: [2.8, 0.5], w: [1.2, 0.2], h: [1.45, 0.1], sill: 0.85, sill0: 1.0 },
+  big:   { g0: 3.8, fh: 3.15, bay: [2.7, 0.7], w: [1.4, 0.4], h: [1.5, 0.2], sill: 0.85, sill0: 1.0 },
+  ind:   { g0: 5.0, fh: 4.5, bay: [4.2, 1.2], w: [3.0, 0.6], h: [1.2, 0.3], sill: 2.4, sill0: 2.4 },
+};
+const SHUTTER_COLS = ['#5b6e4f', '#7b5a3c', '#8c8f8a', '#4f6170', '#9a4a3a', '#6f7f66'].map((h) => new THREE.Color(h));
+const SIGN_COLS = ['#b8352e', '#2e5fa8', '#e0b43a', '#2f7d4f', '#d8d8d8', '#333539', '#8a3f8f', '#e07a2e'].map((h) => new THREE.Color(h));
+function buildFacades() {
+  const t0 = performance.now();
+  const { polys } = wallPolys(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
+  const pos = LGL.wallGeo.attributes.position.array, list = LGL.list, kinds = LGL.kinds, street = streetRaster();
+  const X0 = CM.EMIN - CM.E0, Z0 = CM.N0 - CM.NMAX, CELL = 160;
+  const blocks = new Map();
+  const block = (x, z) => {
+    const k = clamp(Math.floor((x - X0) / CELL), 0, 99) + clamp(Math.floor((z - Z0) / CELL), 0, 99) * 100;
+    if (!blocks.has(k)) blocks.set(k, { frame: [], glass: [], surround: [], shutter: [], door: [], sign: [], far: [], bands: new Acc(), cx: X0 + (k % 100 + 0.5) * CELL, cz: Z0 + (Math.floor(k / 100) + 0.5) * CELL });
+    return blocks.get(k);
+  };
+  const C = new THREE.Color(), WHITE = new THREE.Color('#f2f0ea'), WOOD = new THREE.Color('#6b4a2f'), ALU = new THREE.Color('#4a4f55'), GREYF = new THREE.Color('#7b8188');
+  const DOORC = ['#5a3b27', '#3d3f44', '#7a5233', '#6b2f2a', '#2f4a5c'].map((h) => new THREE.Color(h));
+  let nWin = 0;
+  for (const p of polys) {
+    const b = list[p.b], kind = kinds[p.b]; if (kind === 'shed') continue;
+    const st = FAC_STYLE[kind], hb = (k) => hash(p.b * 7.31 + k);
+    // outward: away from the building's centre
+    const sm = (p.s0 + p.s1) / 2, mx = p.rx * sm + p.nx * p.d, mz = p.rz * sm + p.nz * p.d;
+    const out = (mx - b.c[0]) * p.nx + (mz - b.c[1]) * p.nz >= 0 ? 1 : -1, onx = p.nx * out, onz = p.nz * out;
+    const L = p.s1 - p.s0; if (L < 1.4) continue;
+    // the polygon's triangles in wall coordinates (s along r, y)
+    const T = [];
+    for (let k = p.start; k < p.start + p.count; k++) T.push(pos[k * 3] * p.rx + pos[k * 3 + 2] * p.rz, pos[k * 3 + 1]);
+    const inside = (s, y) => {
+      for (let k = 0; k < T.length; k += 6) {
+        const ax = T[k], ay = T[k + 1], bx = T[k + 2], by = T[k + 3], cx = T[k + 4], cy = T[k + 5];
+        const d1 = (s - bx) * (ay - by) - (ax - bx) * (y - by), d2 = (s - cx) * (by - cy) - (bx - cx) * (y - cy), d3 = (s - ax) * (cy - ay) - (cx - ax) * (y - ay);
+        const neg = d1 < -1e-6 || d2 < -1e-6 || d3 < -1e-6, posi = d1 > 1e-6 || d2 > 1e-6 || d3 > 1e-6;
+        if (!(neg && posi)) return true;
+      }
+      return false;
+    };
+    const fits = (sa, sb, ya, yb, m = 0.2) => inside(sa - m, ya - m) && inside(sb + m, ya - m) && inside(sa - m, yb + m) && inside(sb + m, yb + m) && inside((sa + sb) / 2, (ya + yb) / 2);
+    // world position of wall point (s, y), pushed e out of the wall
+    const W = (s, y, e = 0.004) => [p.rx * s + p.nx * p.d + onx * e, y, p.rz * s + p.nz * p.d + onz * e];
+    const blk = block(mx, mz);
+    const putFar = (s, y, w, h, col) => {
+      const A = W(s - w / 2, y), B = W(s + w / 2, y), A1 = W(s - w / 2, y + h), B1 = W(s + w / 2, y + h), N = [onx, 0, onz], c = [col.r, col.g, col.b];
+      tri3(blk.bands, A, B, B1, N, c); tri3(blk.bands, A, B1, A1, N, c);
+    };
+    const put = (arr, s, y, w, h, col, depth = 1) => {
+      if (arr === blk.far) return putFar(s, y, w, h, col);        // instance: basis X = (onz, 0, -onx), Y = up, Z = outward normal
+      const [x, yy, z] = W(s, y);
+      arr.push(onz * w, 0, -onx * w, 0, 0, h, 0, 0, onx * depth, 0, onz * depth, 0, x, yy, z, 1, col.r, col.g, col.b);
+    };
+    // does this wall face a street / square?
+    let facing = 0;
+    for (const e of [3, 6, 10, 14]) { const q = W(sm, 0, e); facing = Math.max(facing, street(q[0], q[2])); if (facing === 2) break; }
+    const centre = kind === 'shop' || (kind === 'house' && facing && b.f === '31001_1123');
+    // building-wide choices
+    const frameC = kind === 'ind' ? GREYF : kind === 'big' ? (hb(1) < 0.5 ? ALU : WHITE) : hb(1) < 0.22 ? WOOD : WHITE;
+    const shutters = kind === 'house' && hb(2) < 0.3, shutC = SHUTTER_COLS[Math.floor(hb(3) * SHUTTER_COLS.length)];
+    const surround = (kind === 'house' || kind === 'shop') ? hb(12) < 0.7 : kind === 'big' && hb(12) < 0.25;
+    const surC = new THREE.Color().copy(LGL.bcol[p.b]).multiplyScalar(hb(13) < 0.5 ? 0.82 : 1.0).lerp(hb(13) < 0.5 ? new THREE.Color('#8f8a80') : new THREE.Color('#ffffff'), 0.35);
+    const bay = st.bay[0] + hb(4) * st.bay[1], ww = st.w[0] + hb(5) * st.w[1], wh = st.h[0] + hb(6) * st.h[1];
+    const nb = Math.max(1, Math.floor((L - 0.8) / bay)), bw = L / nb;
+    const yBase = Math.max(b.g, p.y0) + 0.1;
+    const sparse = !facing && kind === 'house';
+    const doorBay = facing && L > 3.2 ? Math.floor(nb * (0.25 + hb(7) * 0.5)) : -1;
+    const wcol = LGL.bcol[p.b];
+    // ground floor: shop front, doors or windows
+    let floorY = yBase, gotDoor = false;
+    for (let i = 0; i < nb; i++) {
+      const sc = p.s0 + (i + 0.5) * bw;
+      if (i === doorBay || (kind === 'ind' && i === doorBay)) {
+        const dw = kind === 'ind' ? Math.min(4, bw - 0.6) : kind === 'house' ? 1.05 : 1.6, dh = kind === 'ind' ? 4 : kind === 'house' ? 2.15 : 2.5;
+        let y = floorY; while (!fits(sc - dw / 2, sc + dw / 2, y, y + dh, 0.05) && y < floorY + 1.2) y += 0.2;
+        if (fits(sc - dw / 2, sc + dw / 2, y, y + dh, 0.05)) { put(blk.door, sc, y, dw, dh, DOORC[Math.floor(hb(8) * DOORC.length)]); put(blk.far, sc, y, dw, dh, C.set('#2a2622')); gotDoor = true; nWin++; continue; }
+      }
+      if (centre && facing) {                                     // shop window across the bay
+        const sw = bw - 0.5, sh = 2.5, y = floorY + 0.35;
+        if (sw > 1 && fits(sc - sw / 2, sc + sw / 2, y, y + sh, 0.1)) {
+          put(blk.frame, sc, y, sw, sh, ALU); put(blk.glass, sc, y, sw, sh, C.setRGB(0.07, 0.085, 0.1)); put(blk.far, sc, y, sw, sh, C.set('#26303a')); nWin++;
+          continue;
+        }
+      }
+      if (sparse && hash(p.start + i * 3.3) < 0.35) continue;
+      const y = floorY + st.sill0;
+      if (fits(sc - ww / 2, sc + ww / 2, y, y + wh)) addWin(sc, y);
+    }
+    if (centre && facing) {                                       // one sign band over the shop fronts
+      const y = floorY + 3.0, s0 = p.s0 + 0.4, s1 = p.s1 - 0.4;
+      if (s1 - s0 > 2 && fits(s0, s1, y, y + 0.6, 0.05)) put(blk.sign, (s0 + s1) / 2, y, Math.min(s1 - s0, 2 + hb(9) * 6), 0.6, SIGN_COLS[Math.floor(hash(p.start) * SIGN_COLS.length)]);
+    }
+    // upper floors
+    floorY += st.g0;
+    for (let f = 1; f < 40 && floorY + st.sill + wh < p.y1 + 0.01; f++, floorY += st.fh) {
+      for (let i = 0; i < nb; i++) {
+        if (sparse && hash(p.start + i * 3.3 + f * 17.1) < 0.3) continue;
+        const sc = p.s0 + (i + 0.5) * bw, y = floorY + st.sill;
+        if (fits(sc - ww / 2, sc + ww / 2, y, y + wh)) addWin(sc, y);
+        else if (fits(sc - ww * 0.35, sc + ww * 0.35, y, y + wh * 0.8)) addWin(sc, y, 0.7, 0.8);       // smaller attic window in a gable
+      }
+      // cornice at the floor line (offices and some houses)
+      if ((kind === 'big' || hb(10) < 0.4) && kind !== 'ind') band(floorY - 0.05, 0.16, 0.07, C.copy(wcol).multiplyScalar(0.9));
+    }
+    // stone plinth along the bottom
+    if (kind !== 'ind') {
+      const g0 = Math.min(terrH(...xz(p.s0)), terrH(...xz(p.s1))) - 0.4;
+      band(g0, yBase + 0.45 - g0, 0.05, C.set(hb(11) < 0.5 ? '#8d8a84' : '#a39c90'), true);
+    }
+    function xz(s) { const q = W(s, 0); return [q[0], q[2]]; }
+    function addWin(sc, y, kw = 1, kh = 1) {
+      const w = ww * kw, h = wh * kh;
+      put(blk.frame, sc, y, w, h, frameC);
+      const curtain = hash(p.start * 1.7 + sc * 3.1 + y) < 0.12;
+      const g = curtain ? 0.42 + hash(sc + y) * 0.2 : 0.05 + hash(sc * 2.1 + y * 1.3) * 0.05;
+      put(blk.glass, sc, y, w, h, curtain ? C.setRGB(g, g * 0.97, g * 0.9) : C.setRGB(g, g * 1.15, g * 1.35));
+      if (shutters && kw === 1) put(blk.shutter, sc, y, w, h, shutC);
+      if (surround && !shutters) put(blk.surround, sc, y, w, h, surC);
+      put(blk.far, sc, y, w, h, C.set('#2b3540'));
+      nWin++;
+    }
+    // horizontal band along the whole wall, split where it leaves the polygon
+    function band(y, h, depth, col, ground = false) {
+      let a = null;
+      for (let s = p.s0 + 0.02; s <= p.s1 + 0.001; s += 0.5) {
+        const ok = ground ? true : inside(Math.min(s, p.s1 - 0.02), y + h / 2);
+        if (ok && a === null) a = s;
+        if ((!ok || s + 0.5 > p.s1 + 0.001) && a !== null) { wallBox(a, ok ? p.s1 - 0.02 : s, y, h, depth, col); a = null; }
+      }
+    }
+    function wallBox(sa, sb, y, h, depth, col) {
+      if (sb - sa < 0.3) return;
+      const A0 = W(sa, y, 0), B0 = W(sb, y, 0), A1 = W(sa, y + h, 0), B1 = W(sb, y + h, 0);
+      const o = [onx * depth, 0, onz * depth], add = (P) => [P[0] + o[0], P[1], P[2] + o[2]];
+      const a0 = add(A0), b0 = add(B0), a1 = add(A1), b1 = add(B1), N = [onx, 0, onz], c = [col.r, col.g, col.b];
+      tri3(blk.bands, a0, b0, b1, N, c); tri3(blk.bands, a0, b1, a1, N, c);
+      tri3(blk.bands, a1, b1, B1, UP, c); tri3(blk.bands, a1, B1, A1, UP, c);
+    }
+  }
+  // instanced meshes per block
+  const frameM = new THREE.MeshLambertMaterial({ color: 0xffffff }), glassM = glassMaterial();
+  const solidM = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const bandM = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mk = (geo, mat, arr) => {
+    const n = arr.length / 19; if (!n) return null;
+    const im = new THREE.InstancedMesh(geo, mat, n), m = new THREE.Matrix4(), c = new THREE.Color();
+    const bs = new THREE.Box3(), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      m.fromArray(arr, i * 19); im.setMatrixAt(i, m); im.setColorAt(i, c.fromArray(arr, i * 19 + 16));
+      bs.expandByPoint(v.set(arr[i * 19 + 12], arr[i * 19 + 13], arr[i * 19 + 14]));
+    }
+    im.boundingSphere = bs.getBoundingSphere(new THREE.Sphere()); im.boundingSphere.radius += 6;
+    im.receiveShadow = true; scene.add(im); return im;
+  };
+  for (const B of blocks.values()) {
+    const near = [mk(FAC_GEO.frame, frameM, B.frame), mk(FAC_GEO.glass, glassM, B.glass), mk(FAC_GEO.surround, solidM, B.surround), mk(FAC_GEO.shutter, solidM, B.shutter), mk(FAC_GEO.door, solidM, B.door), mk(FAC_GEO.sign, solidM, B.sign)].filter(Boolean);
+    for (const ob of near) ob.visible = false;
+    let bands = null;
+    if (B.bands.p.length) { bands = B.bands.mesh(bandM, { receive: true }); B.bands.uv = []; }
+    FAC.blocks.push({ cx: B.cx, cz: B.cz, near, bands, isNear: false });
+  }
+  FAC.count = nWin; FAC.ms = performance.now() - t0;
+}
+// near blocks show the detailed modules, far ones only flat openings
+function facadeTick() {
+  const cx = camera.position.x, cz = camera.position.z;
+  for (const B of FAC.blocks) {
+    const n = Math.hypot(B.cx - cx, B.cz - cz) < FAC.NEAR;
+    if (n === B.isNear) continue;
+    B.isNear = n; for (const o of B.near) o.visible = n;
+  }
 }
 
 // ---------------------------------------------------------------- geometry helpers
@@ -1845,6 +2118,8 @@ function frame(t) {
     tiles.update();
     if (++tileFrame % 30 === 1) updateAttrib();
   }
+  if (window.__cam) { camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld(); }   // debug view
+  if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
     for (const r of LGL.wallMeshes) r.visible = false; for (const r of LGL.roofMeshes) r.visible = false;
     renderer.render(scene, camera);
@@ -1865,7 +2140,8 @@ async function init(real, token) {
   await loadModels();
   if (REAL) {
     await setupLGL();
-    if (token) { await setupGoogle(token); googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid); }
+    if (token && GOOGLE_MODE) { await setupGoogle(token); googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid); }
+    if (FAC.on) buildFacades();
     scene.fog = new THREE.Fog(SKY, 350, 1800);
     camera.far = 3000; camera.updateProjectionMatrix();
   }
@@ -1895,7 +2171,7 @@ async function init(real, token) {
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
   spawnTraffic(); spawnPeds();
   $('loading').style.display = 'none';
-  window.__game = { get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { FAC, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(frame);
 }
 async function startGame(real) {
@@ -1909,6 +2185,7 @@ async function startGame(real) {
   missionCooldown = 4;
 }
 try { $('tok').value = localStorage.getItem('cesiumIonToken') || ''; } catch (e) {}
+if (!GOOGLE_MODE) { $('tok').style.display = 'none'; document.querySelector('label[for=tok]').style.display = 'none'; }
 $('tok').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') startGame(true); });
 $('go3d').addEventListener('click', () => startGame(true));
 </script>
