@@ -241,7 +241,7 @@ const TILE_U = {
   uGrade: { value: new THREE.Vector4(1.08, 1.0, 1.03, 0.04) }, // saturation, contrast, brightness, warmth (user: 1.18/1.12 had too much contrast)
   uPlayer: { value: new THREE.Vector3() },
   uSee: { value: 0 },
-  uRoadMap: { value: null }, uRoadBox: { value: new THREE.Vector4() }, uRoadOn: { value: 0 },
+  uRoadMap: { value: null }, uRoadSdf: { value: null }, uRoadBox: { value: new THREE.Vector4() }, uRoadOn: { value: 0 },
 };
 function tileShader(sh) {
   Object.assign(sh.uniforms, TILE_U);
@@ -249,12 +249,14 @@ function tileShader(sh) {
     .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
     varying vec3 vWP; uniform vec4 uGrade; uniform vec3 uPlayer; uniform float uSee;
-    uniform sampler2D uRoadMap; uniform vec4 uRoadBox; uniform float uRoadOn;`)
+    uniform sampler2D uRoadMap; uniform sampler2D uRoadSdf; uniform vec4 uRoadBox; uniform float uRoadOn;`)
     .replace('void main() {', `void main() {
       if (uRoadOn > 0.5) { // hide scan that sticks out of our asphalt (tree crowns, parked cars, lumps)
         vec2 ruv = (vWP.xz - uRoadBox.xy) * uRoadBox.zw;
         if (ruv.x > 0.0 && ruv.x < 1.0 && ruv.y > 0.0 && ruv.y < 1.0) { vec4 rt = texture2D(uRoadMap, ruv);
-          if (rt.b > 0.5) { float rh = (floor(rt.r * 255.0 + 0.5) * 256.0 + floor(rt.g * 255.0 + 0.5)) / 50.0 - 300.0; if (vWP.y > rh + 0.5) discard; } } // = FL.CUT; only in the road's core
+          if (rt.b > 0.5) { float rh = (floor(rt.r * 255.0 + 0.5) * 256.0 + floor(rt.g * 255.0 + 0.5)) / 50.0 - 300.0;
+            float sd = (texture2D(uRoadSdf, ruv).r * 255.0 - 128.0) / 40.0; // metres inside the asphalt edge (smooth, filtered)
+            if (sd > 0.05 && vWP.y > rh + 0.12) discard; } } // = FL.CUT / FL.EDGE: only inside our asphalt, so asphalt is always behind
       }
       if (uSee > 0.5) {
         vec3 ab = uPlayer - cameraPosition; float L2 = dot(ab, ab);
@@ -311,7 +313,7 @@ function spawnY(x, z) {
 // ---------------------------------------------------------------- clean roads (photoreal mode)
 // The scan's streets are blurry and covered in tree crowns and parked-car lumps. We draw our own asphalt
 // (with lane markings) along every drivable OSM road at the road height measured in the scan, and the tile
-// shader hides scan more than 0.5 m above the asphalt in the road's core (crowns, parked cars, lumps); the edges stay.
+// shader hides scan more than 0.12 m above the asphalt inside the asphalt's exact outline (signed-distance texture), so asphalt is always behind a cut.
 // Tiles are drawn double-sided, so a cut shows the scan's inside instead of a hole into nothing. (roadMap texture).
 // Built lazily in 150 m cells around the player.
 //  - road height: 3 scan samples across the road (lowest hit each). Samples under tree crowns are found with a
@@ -321,8 +323,8 @@ function spawnY(x, z) {
 //  - cars and people stand on the asphalt (groundAt reads the road height map first).
 // (?flat additionally turns on the old TileFlatteningPlugin experiment, which looked worse.)
 let flatten = null;
-const FL = { CS: 150, STEP: 4, SLOPE: 0.1, SKIRT: 2.5, R: 220, LIFT: 0.06, CUT: 0.5, nodes: [], edges: [], cells: new Map(), busy: null, timer: 0, wait: 0, built: 0, ms: 0, tilesDone: 0, on: true, ready: false };
-const RM = { x0: 0, z0: 0, res: 1, W: 0, H: 0, ground: null, cut: null, tex: null };
+const FL = { CS: 150, STEP: 4, SLOPE: 0.1, SKIRT: 2.5, R: 220, LIFT: 0.06, CUT: 0.12, EDGE: 0.05, nodes: [], edges: [], cells: new Map(), busy: null, timer: 0, wait: 0, built: 0, ms: 0, tilesDone: 0, on: true, ready: false };
+const RM = { x0: 0, z0: 0, res: 1, W: 0, H: 0, ground: null, cut: null, tex: null, sdf: null, sdfTex: null };
 const flatMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 function asphaltTexture(kind) { // kind 0 plain, 1 edge lines, 2 edge lines + dashed centre line. u across the road, v = 8 m along
   const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -416,6 +418,12 @@ function flatPrepare() {
   RM.tex = new THREE.DataTexture(RM.cut, RM.W, RM.H, THREE.RGBAFormat, THREE.UnsignedByteType);
   RM.tex.minFilter = RM.tex.magFilter = THREE.NearestFilter; RM.tex.needsUpdate = true;
   TILE_U.uRoadMap.value = RM.tex;
+  // signed distance to the asphalt edge (128 = edge, 40 per metre, + inside), linearly filtered: a sharp, smooth cut line
+  // instead of the 1.2 m texel stairs
+  RM.sdf = new Uint8Array(RM.W * RM.H);
+  RM.sdfTex = new THREE.DataTexture(RM.sdf, RM.W, RM.H, THREE.RedFormat, THREE.UnsignedByteType);
+  RM.sdfTex.minFilter = RM.sdfTex.magFilter = THREE.LinearFilter; RM.sdfTex.unpackAlignment = 1; RM.sdfTex.needsUpdate = true;
+  TILE_U.uRoadSdf.value = RM.sdfTex;
   TILE_U.uRoadBox.value.set(RM.x0, RM.z0, 1 / (RM.W * RM.res), 1 / (RM.H * RM.res));
   roadMats = [0, 1, 2].map((k) => new THREE.MeshBasicMaterial({ map: asphaltTexture(k), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   roadMats[3] = new THREE.MeshBasicMaterial({ map: roadMats[0].map.clone(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); // discs: below the strips
@@ -500,14 +508,15 @@ function flatBuildCell(c) {
   // ---- asphalt meshes: one per marking kind (0 plain, 1 edge lines, 2 + centre line)
   const acc = [0, 1, 2, 3].map(() => ({ p: [], uv: [] })); // 3 = junction/bend discs
   const put = (k, x, y, z, u, v) => { acc[k].p.push(x, y, z); acc[k].uv.push(u, v); };
-  const raster = new Map(); // texel -> [asphalt height (lowest wins), in the road's core (crowns get hidden there)]
-  const mark = (x, z, y, core) => {
+  const raster = new Map(); // texel -> [asphalt height (lowest on the asphalt wins), signed distance to the asphalt edge (max)]
+  const mark = (x, z, y, sd) => {
     const ix = Math.floor((x - RM.x0) / RM.res), iz = Math.floor((z - RM.z0) / RM.res);
     if (ix < 0 || iz < 0 || ix >= RM.W || iz >= RM.H) return;
     const k = iz * RM.W + ix, o = raster.get(k);
-    if (o === undefined) raster.set(k, [y, core]);
-    else { if (y < o[0]) o[0] = y; o[1] = o[1] || core; }
+    if (o === undefined) raster.set(k, [y, sd]);
+    else { if (sd >= 0 && (o[1] < 0 || y < o[0])) o[0] = y; else if (o[1] < 0 && sd > o[1]) o[0] = y; if (sd > o[1]) o[1] = sd; }
   };
+  const PAD = RM.res * 1.6; // texels just outside the edge too, so the filtered distance crosses 0 at the real edge
   for (const e of c.edges) {
     const [ia, ib, s0, s1, kind0, hw] = FL.edges[e], A = N[ia], B = N[ib];
     if (A.skip || B.skip || A.h !== A.h || B.h !== B.h) continue;
@@ -520,14 +529,14 @@ function flatBuildCell(c) {
       for (const q of [a0, b0, b1, a0, b1, a1]) put(kind, ...q);
     }
     // raster the corridor into the height map
-    const x0 = Math.min(A.x, B.x) - hw, x1 = Math.max(A.x, B.x) + hw, z0 = Math.min(A.z, B.z) - hw, z1 = Math.max(A.z, B.z) + hw;
+    const x0 = Math.min(A.x, B.x) - hw - PAD, x1 = Math.max(A.x, B.x) + hw + PAD, z0 = Math.min(A.z, B.z) - hw - PAD, z1 = Math.max(A.z, B.z) + hw + PAD;
     for (let z = Math.floor((z0 - RM.z0) / RM.res); z <= Math.floor((z1 - RM.z0) / RM.res); z++)
       for (let x = Math.floor((x0 - RM.x0) / RM.res); x <= Math.floor((x1 - RM.x0) / RM.res); x++) {
         const wx = RM.x0 + (x + 0.5) * RM.res, wz = RM.z0 + (z + 0.5) * RM.res;
         const t = clamp(((wx - A.x) * (B.x - A.x) + (wz - A.z) * (B.z - A.z)) / (L * L), 0, 1);
         const d = Math.hypot(wx - A.x - (B.x - A.x) * t, wz - A.z - (B.z - A.z) * t);
-        if (d > hw) continue;
-        mark(wx, wz, surfY(A, wx, wz) * (1 - t) + surfY(B, wx, wz) * t, d < hw - 0.8);
+        if (d > hw + PAD) continue;
+        mark(wx, wz, surfY(A, wx, wz) * (1 - t) + surfY(B, wx, wz) * t, hw - d);
       }
   }
   // discs under every node: fill bends and junctions (plain asphalt, a little lower than the strips)
@@ -539,11 +548,11 @@ function flatBuildCell(c) {
       const P = [[n.x, n.z], [n.x + Math.cos(b) * r, n.z + Math.sin(b) * r], [n.x + Math.cos(a) * r, n.z + Math.sin(a) * r]];
       for (const [x, z] of P) put(3, x, surfY(n, x, z) - 0.03, z, x / 6, z / 8);
     }
-    for (let z = Math.floor((n.z - r - RM.z0) / RM.res); z <= Math.floor((n.z + r - RM.z0) / RM.res); z++)
-      for (let x = Math.floor((n.x - r - RM.x0) / RM.res); x <= Math.floor((n.x + r - RM.x0) / RM.res); x++) {
+    for (let z = Math.floor((n.z - r - PAD - RM.z0) / RM.res); z <= Math.floor((n.z + r + PAD - RM.z0) / RM.res); z++)
+      for (let x = Math.floor((n.x - r - PAD - RM.x0) / RM.res); x <= Math.floor((n.x + r + PAD - RM.x0) / RM.res); x++) {
         const wx = RM.x0 + (x + 0.5) * RM.res, wz = RM.z0 + (z + 0.5) * RM.res;
         const d = Math.hypot(wx - n.x, wz - n.z);
-        if (d <= r) mark(wx, wz, surfY(n, wx, wz) - 0.03, d < r - 0.8);
+        if (d <= r + PAD) mark(wx, wz, surfY(n, wx, wz) - 0.03, r - d);
       }
   }
   if (c.group) { scene.remove(c.group); c.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
@@ -559,14 +568,15 @@ function flatBuildCell(c) {
   }
   scene.add(c.group);
   // write the height map; the scan stays untouched close to building walls (facades, overhangs)
-  for (const [k, [y, core]] of raster) {
-    RM.ground[k] = y;
+  for (const [k, [y, sd]] of raster) {
+    if (sd >= 0) RM.ground[k] = y;
+    RM.sdf[k] = clamp(Math.round(128 + sd * 40), 0, 255);
     const wx = RM.x0 + ((k % RM.W) + 0.5) * RM.res, wz = RM.z0 + (Math.floor(k / RM.W) + 0.5) * RM.res;
-    if (!core || nearWall(wx, wz, 1.2)) { RM.cut[k * 4 + 2] = 0; continue; }
+    if (nearWall(wx, wz, 1.2)) { RM.cut[k * 4 + 2] = 0; continue; }
     const v = clamp(Math.round((y + 300) * 50), 0, 65535);
     RM.cut[k * 4] = v >> 8; RM.cut[k * 4 + 1] = v & 255; RM.cut[k * 4 + 2] = 255; RM.cut[k * 4 + 3] = 255;
   }
-  RM.tex.needsUpdate = true;
+  RM.tex.needsUpdate = true; RM.sdfTex.needsUpdate = true;
   TILE_U.uRoadOn.value = 1;
   if (flatten) flatShape(c);
   FL.built++;
