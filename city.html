@@ -193,30 +193,64 @@ async function setupLGL() {
   const photoMats = photos.map((t) => new THREE.MeshLambertMaterial({ map: t }));
   const quadOf = (x, z) => clamp(Math.floor((x - X0) / QW), 0, P.TX - 1) + clamp(Math.floor((z - Z0) / QH), 0, P.TY - 1) * P.TX;
   const photoUV = (q, x, z) => [(x - X0 - (q % P.TX) * QW) / QW, 1 - (z - Z0 - Math.floor(q / P.TX) * QH) / QH];
+  // the city is split into CELL-sized blocks, so the GPU skips blocks outside the view (and the shadow pass only draws near the car)
+  const CELL = 160, cellOf = (x, z) => clamp(Math.floor((x - X0) / CELL), 0, 99) + clamp(Math.floor((z - Z0) / CELL), 0, 99) * 100;
+  const rangeSphere = (pos, from, to) => {            // bounding sphere of vertices [from, to)
+    const b = new THREE.Box3(), v = new THREE.Vector3();
+    for (let i = from; i < to; i++) b.expandByPoint(v.fromArray(pos, i * 3));
+    return b.getBoundingSphere(new THREE.Sphere());
+  };
+  // non-indexed triangle soup -> one shared geometry, one mesh per block (each mesh draws only its range)
+  const chunkMeshes = (g, keyOfTri, material, list) => {
+    const pos = g.attributes.position.array, n = pos.length / 9, runs = [];
+    for (let t = 0, s0 = 0; t <= n; t++) if (t === n || (t > 0 && keyOfTri[t] !== keyOfTri[t - 1])) { if (t > s0) runs.push([s0, t]); s0 = t; }
+    for (const [a, b] of runs) {
+      const cg = new THREE.BufferGeometry();
+      for (const k in g.attributes) cg.setAttribute(k, g.attributes[k]);
+      cg.setDrawRange(a * 3, (b - a) * 3); cg.boundingSphere = rangeSphere(pos, a * 3, b * 3);
+      const m = new THREE.Mesh(cg, material); m.castShadow = true; m.receiveShadow = true; scene.add(m); list.push(m);
+    }
+  };
+  // sort triangles by block and permute every per-vertex array the same way
+  const sortTris = (pos, arrays) => {
+    const n = pos.length / 9, key = new Int32Array(n), ord = new Uint32Array(n);
+    for (let t = 0; t < n; t++) { ord[t] = t; key[t] = cellOf((pos[t * 9] + pos[t * 9 + 3] + pos[t * 9 + 6]) / 3, (pos[t * 9 + 2] + pos[t * 9 + 5] + pos[t * 9 + 8]) / 3); }
+    ord.sort((a, b) => key[a] - key[b]);
+    const out = arrays.map(([a, w]) => { const o = new a.constructor(a.length); for (let t = 0; t < n; t++) o.set(a.subarray(ord[t] * 3 * w, ord[t] * 3 * w + 3 * w), t * 3 * w); return o; });
+    const sk = new Int32Array(n); for (let t = 0; t < n; t++) sk[t] = key[ord[t]];
+    return { out, keys: sk };
+  };
 
-  // terrain: one grid per photo quadrant, 2.5 m steps
-  const STEP = 2.5;
+  // terrain: one grid per photo quadrant, 2.5 m steps, cut into blocks of SUB x SUB steps
+  const STEP = 2.5, SUB = 64;
+  LGL.terrainMeshes = [];
   for (let q = 0; q < P.TX * P.TY; q++) {
     const qx = X0 + (q % P.TX) * QW, qz = Z0 + Math.floor(q / P.TX) * QH;
     const nx = Math.round(QW / STEP), nz = Math.round(QH / STEP);
-    const pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2);
-    let k = 0;
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++, k++) {
-      const x = qx + i * QW / nx, z = qz + j * QH / nz;
-      pos[k * 3] = x; pos[k * 3 + 1] = terrH(x, z); pos[k * 3 + 2] = z;
-      uv[k * 2] = i / nx; uv[k * 2 + 1] = 1 - j / nz;
+    for (let j0 = 0; j0 < nz; j0 += SUB) for (let i0 = 0; i0 < nx; i0 += SUB) {
+      const sx = Math.min(SUB, nx - i0), sz = Math.min(SUB, nz - j0);
+      const pos = new Float32Array((sx + 1) * (sz + 1) * 3), nor = new Float32Array(pos.length), uv = new Float32Array((sx + 1) * (sz + 1) * 2);
+      let k = 0;
+      for (let j = 0; j <= sz; j++) for (let i = 0; i <= sx; i++, k++) {
+        const x = qx + (i0 + i) * QW / nx, z = qz + (j0 + j) * QH / nz;
+        pos[k * 3] = x; pos[k * 3 + 1] = terrH(x, z); pos[k * 3 + 2] = z;
+        const gx = (terrH(x + STEP, z) - terrH(x - STEP, z)) / (2 * STEP), gz = (terrH(x, z + STEP) - terrH(x, z - STEP)) / (2 * STEP), l = Math.hypot(gx, 1, gz);
+        nor[k * 3] = -gx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = -gz / l;
+        uv[k * 2] = (i0 + i) / nx; uv[k * 2 + 1] = 1 - (j0 + j) / nz;
+      }
+      const idx = new Uint32Array(sx * sz * 6); k = 0;
+      for (let j = 0; j < sz; j++) for (let i = 0; i < sx; i++) {
+        const a = j * (sx + 1) + i, b = a + 1, c = a + sx + 1, d = c + 1;
+        idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, photoMats[q]); m.receiveShadow = true; scene.add(m); LGL.terrainMeshes.push(m);
     }
-    const idx = new Uint32Array(nx * nz * 6); k = 0;
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-      idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.computeVertexNormals(); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, photoMats[q]); m.receiveShadow = true; scene.add(m);
   }
   // a far ground plane, so the world doesn't end in the void
   const far = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x6f7d5a }));
@@ -228,7 +262,8 @@ async function setupLGL() {
 
   // walls: window texture where it makes sense, plain wall for sheds
   {
-    const pos = new Float32Array(wp), uvSrc = new Float32Array(wuv), bid = new Uint16Array(wb);
+    const sorted = sortTris(new Float32Array(wp), [[new Float32Array(wp), 3], [new Float32Array(wuv), 2], [new Uint16Array(wb), 1], [new Uint32Array(wpid), 1]]);
+    const [pos, uvSrc, bid, pidS] = sorted.out;
     const n = bid.length, col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
     for (let v = 0; v < n; v++) {
       const b = bid[v], c = bcol[b];
@@ -242,9 +277,9 @@ async function setupLGL() {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('auv', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.computeVertexNormals(); g.computeBoundingSphere();
-    LGL.wallGeo = g; LGL.wallPid = new Uint32Array(wpid); LGL.wallBid = bid;
-    const m = new THREE.Mesh(g, wallMaterial()); LGL.wallMesh = m; LGL.roofMeshes = [];
-    m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    LGL.wallGeo = g; LGL.wallPid = pidS; LGL.wallBid = bid;
+    LGL.wallMeshes = []; LGL.roofMeshes = [];
+    chunkMeshes(g, sorted.keys, wallMaterial(), LGL.wallMeshes);
   }
   // roofs: textured from the aerial photo they were measured against
   {
@@ -259,12 +294,12 @@ async function setupLGL() {
     }
     per.forEach((o, q) => {
       if (!o.p.length) return;
+      const so = sortTris(new Float32Array(o.p), [[new Float32Array(o.p), 3], [new Float32Array(o.uv), 2]]);
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
-      g.computeVertexNormals(); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: photos[q], side: THREE.DoubleSide })); LGL.roofMeshes.push(m);
-      m.castShadow = true; m.receiveShadow = true; scene.add(m);
+      g.setAttribute('position', new THREE.BufferAttribute(so.out[0], 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(so.out[1], 2));
+      g.computeVertexNormals();
+      chunkMeshes(g, so.keys, new THREE.MeshLambertMaterial({ map: photos[q], side: THREE.DoubleSide }), LGL.roofMeshes);
     });
   }
   // trees from the surface model: real positions, heights and crown sizes
@@ -273,20 +308,27 @@ async function setupLGL() {
     const trunkG = new THREE.CylinderGeometry(0.12, 0.2, 1, 6); trunkG.translate(0, 0.5, 0);
     const crownG = new THREE.IcosahedronGeometry(1, 1);
     { const a = crownG.attributes.position; for (let v = 0; v < a.count; v++) { const k = 0.82 + hash(Math.round(a.getX(v) * 7) * 13 + Math.round(a.getY(v) * 7) * 7 + Math.round(a.getZ(v) * 7)) * 0.3; a.setXYZ(v, a.getX(v) * k, a.getY(v) * k, a.getZ(v) * k); } crownG.computeVertexNormals(); }
-    const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: 0x5e4630 }), n);
-    const crowns = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), n);
+    const trunkM = new THREE.MeshLambertMaterial({ color: 0x5e4630 }), crownM = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+    const tcell = (i) => { const c = cellOf(t[i * 5], t[i * 5 + 2]); return Math.floor((c % 100) / 2) + Math.floor(Math.floor(c / 100) / 2) * 100; };
+    const groups = new Map();
+    for (let i = 0; i < n; i++) { const c = tcell(i); if (!groups.has(c)) groups.set(c, []); groups.get(c).push(i); }
+    LGL.treeMeshes = [];
     const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
     const greens = ['#4d7a35', '#5b8a3c', '#3f6b2e', '#6a9443', '#557f3a', '#466f30', '#62863f'];
-    for (let i = 0; i < n; i++) {
+    for (const ids of groups.values()) {
+    const trunks = new THREE.InstancedMesh(trunkG, trunkM, ids.length);
+    const crowns = new THREE.InstancedMesh(crownG, crownM, ids.length);
+    ids.forEach((i, j) => {
       const x = t[i * 5], gy = terrH(x, t[i * 5 + 2]), z = t[i * 5 + 2], h = t[i * 5 + 3], r = Math.min(t[i * 5 + 4] * 0.85, h * 0.36);
       const ch = clamp(h * 0.34, r * 0.9, h * 0.42);               // crown half height
       const trunkH = Math.max(1, h - ch * 1.6);
-      m.compose(p.set(x, gy, z), qt.identity(), s.set(1 + h / 30, trunkH, 1 + h / 30)); trunks.setMatrixAt(i, m);
+      m.compose(p.set(x, gy, z), qt.identity(), s.set(1 + h / 30, trunkH, 1 + h / 30)); trunks.setMatrixAt(j, m);
       qt.setFromAxisAngle(Y, hash(i) * 6.28);
-      m.compose(p.set(x, gy + h - ch, z), qt, s.set(r, ch, r * (0.85 + hash(i + 9) * 0.3))); crowns.setMatrixAt(i, m);
-      crowns.setColorAt(i, c.set(greens[Math.floor(hash(i * 1.3) * greens.length)]));
+      m.compose(p.set(x, gy + h - ch, z), qt, s.set(r, ch, r * (0.85 + hash(i + 9) * 0.3))); crowns.setMatrixAt(j, m);
+      crowns.setColorAt(j, c.set(greens[Math.floor(hash(i * 1.3) * greens.length)]));
+    });
+    for (const im of [trunks, crowns]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); LGL.treeMeshes.push(im); }
     }
-    for (const im of [trunks, crowns]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
   }
   buildLGLRoads();
   $('attrib').textContent = 'Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Karte © OpenStreetMap-Mitwirkende';
@@ -301,8 +343,15 @@ function buildLGLRoads() {
     }
     return o;
   };
-  const kerb = new Acc(), road = new Acc(), marks = new Acc();
-  const asphalt = lin('#55575b'), asphaltBig = lin('#4c4e52'), side = lin('#8e8a83'), line = lin('#ecebe4');
+  const kerb = new Acc(), road = new Acc(), marks = new Acc(), paved = new Acc();
+  const asphalt = lin('#5c5e62'), asphaltBig = lin('#535559'), side = lin('#9a958c'), line = lin('#ecebe4');
+  // footways, pedestrian streets, steps and squares: paving stones; park paths and tracks: gravel
+  const PAVE = { footway: lin('#b3aa9c'), pedestrian: lin('#bdb3a3'), steps: lin('#a9a397'), cycleway: lin('#9d8f88'), path: lin('#a8997f'), track: lin('#9c8c72') };
+  for (const a of CITY.areas) if (a.k === 'plaza' && a.pts.length >= 3) {
+    const tris = THREE.ShapeUtils.triangulateShape(a.pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
+    for (const [i, j, k] of tris) fineTri(paved, a.pts[i], a.pts[j], a.pts[k], 0.06, PAVE.pedestrian);
+  }
+  for (const r of CITY.roads) if (!r.d && PAVE[r.t]) ribbon(paved, dense(r.pts), Math.max(r.w, r.t === 'pedestrian' ? 4 : 1.8), 0.08, PAVE[r.t], true);
   const roads = CITY.roads.filter((r) => r.d && r.t !== 'service');
   for (const r of roads) ribbon(kerb, dense(r.pts), r.w + 2.4, 0.1, side, true);
   for (const r of roads) {
@@ -310,12 +359,54 @@ function buildLGLRoads() {
     if (!r.o && (r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary')) dashes(marks, dense(r.pts, 1.5), 0.17, line);
   }
   for (const r of CITY.roads.filter((r) => r.d && r.t === 'service')) ribbon(road, dense(r.pts), r.w, 0.12, asphalt, true);
-  for (const [acc, f] of [[kerb, -1], [road, -2], [marks, -3]]) {
-    const p = acc.p;
-    for (let k = 0; k < p.length; k += 3) p[k + 1] += terrH(p[k], p[k + 2]);
-    const m = acc.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f }), { receive: true });
+  const asphaltTex = surfaceTexture('asphalt'), paveTex = surfaceTexture('paving');
+  for (const [acc, f, tex, S] of [[paved, -0.5, paveTex, 2], [kerb, -1, paveTex, 2], [road, -2, asphaltTex, 4], [marks, -3, null, 1]]) {
+    const p = acc.p; acc.uv = [];
+    for (let k = 0; k < p.length; k += 3) { p[k + 1] += terrH(p[k], p[k + 2]); acc.uv.push(p[k] / S, p[k + 2] / S); }
+    if (!p.length) continue;
+    const m = acc.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f }), { receive: true });
     m.castShadow = false;
   }
+}
+// flat triangle split until no edge is longer than 4 m, so big squares can follow the terrain
+function fineTri(acc, a, b, c, y, col) {
+  const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), ab = d(a, b), bc = d(b, c), ca = d(c, a), mx = Math.max(ab, bc, ca);
+  if (mx <= 4) return flatTri(acc, a, b, c, y, col);
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  if (mx === ab) { const m = mid(a, b); fineTri(acc, a, m, c, y, col); fineTri(acc, m, b, c, y, col); }
+  else if (mx === bc) { const m = mid(b, c); fineTri(acc, a, b, m, y, col); fineTri(acc, a, m, c, y, col); }
+  else { const m = mid(c, a); fineTri(acc, a, b, m, y, col); fineTri(acc, m, b, c, y, col); }
+}
+// near-white detail textures (they multiply the vertex colour): asphalt grain, or paving stones in a running bond
+function surfaceTexture(kind) {
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d'), img = g.createImageData(N, N), d = img.data;
+  let seed = kind === 'asphalt' ? 7 : 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const val = new Float32Array(N * N);
+  if (kind === 'asphalt') {
+    for (let i = 0; i < N * N; i++) val[i] = 0.9 + rnd() * 0.1;
+    for (let k = 0; k < 900; k++) { const i = Math.floor(rnd() * N * N); val[i] = rnd() < 0.5 ? 0.72 : 1.0; }
+    for (let k = 0; k < 6; k++) {                               // a few faint patches
+      const cx = rnd() * N, cy = rnd() * N, r = 20 + rnd() * 40, f = 0.94 + rnd() * 0.05;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = Math.min(Math.abs(x - cx), N - Math.abs(x - cx)), dy = Math.min(Math.abs(y - cy), N - Math.abs(y - cy)); if (dx * dx + dy * dy < r * r) val[y * N + x] *= f; }
+    }
+  } else {
+    const SH = 32, SW = 64;                                     // 2 m texture: stones 25 x 50 cm
+    for (let row = 0; row < N / SH; row++) {
+      const off = row % 2 ? SW / 2 : 0;
+      for (let col = -1; col < N / SW + 1; col++) {
+        const b = 0.86 + rnd() * 0.14;
+        for (let y = row * SH; y < row * SH + SH; y++) for (let xx = col * SW + off; xx < col * SW + off + SW; xx++) {
+          const x = ((xx % N) + N) % N, ex = Math.min(xx - col * SW - off, col * SW + off + SW - 1 - xx), ey = Math.min(y - row * SH, row * SH + SH - 1 - y);
+          val[y * N + x] = (Math.min(ex, ey) < 2 ? 0.72 : b) * (0.96 + rnd() * 0.04);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < N * N; i++) { const v = Math.round(val[i] * 255); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
 }
 // tree trunks block you, except where the trunk position falls onto a driving lane
 function lglTreeCollision() {
@@ -1755,12 +1846,12 @@ function frame(t) {
     if (++tileFrame % 30 === 1) updateAttrib();
   }
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
-    LGL.wallMesh.visible = false; for (const r of LGL.roofMeshes) r.visible = false;
+    for (const r of LGL.wallMeshes) r.visible = false; for (const r of LGL.roofMeshes) r.visible = false;
     renderer.render(scene, camera);
     const ac = renderer.autoClear; renderer.autoClear = false; gBakeU.value = 0;
     renderer.render(GF.scene, camera);
     gBakeU.value = 1; renderer.autoClear = ac;
-    LGL.wallMesh.visible = true; for (const r of LGL.roofMeshes) r.visible = true;
+    for (const r of LGL.wallMeshes) r.visible = true; for (const r of LGL.roofMeshes) r.visible = true;
   } else renderer.render(scene, camera);
   perf.update = perf.update * 0.9 + (t1 - t0) * 0.1; perf.render = perf.render * 0.9 + (performance.now() - t1) * 0.1; perf.frame = perf.frame * 0.9 + dt * 1000 * 0.1;
   requestAnimationFrame(frame);
