@@ -2004,6 +2004,36 @@ function buildRestyled() {
     rows: [{ kind: 'ribbon', y: 0.6, h: 2.2, minL: 6, margin: 1.0, mull: 1.2, frame: '#2b3f8c' }, { kind: 'ribbon', y: 3.9, h: 1.7, minL: 6, margin: 1.2, mull: 1.0, frame: '#2b3f8c' }, { kind: 'ribbon', y: 7.0, h: 1.5, minL: 6, margin: 1.4, mull: 1.0, frame: '#2b3f8c' }],
     bands: [{ y: 5.95, h: 0.35, col: '#2e47a0', when: (W) => W.L >= 6 }, { y: 8.85, h: 0.35, col: '#2e47a0', when: (W) => W.L >= 6 }],
     doors: [{ w: 1.8, h: 2.5, col: '#2e47a0', glass: true }], ledges: [{ y: 'top', any: true, h: 0.3, d: 0.15, col: '#f2f1ed' }], roof: { kind: 'slate' } });
+  // ---- Erlöserkirche (Methodist, 1960s): steep A-frame slate roof almost to the ground, glazed gable triangle, low white
+  // entrance annex with orange doors and a timber canopy ("Erlöserkirche Sindelfingen 01/02")
+  restyle([-424, -419], { name: 'Erlöserkirche', seed: 1962, wall: { kind: 'plaster', col: '#eceae4', noise: '110,110,110' },
+    wallFor: (W) => W.top < 5 ? { kind: 'plaster', col: '#8e9297', noise: '60,60,60' } : null,
+    rows: [{ kind: 'ribbon', y: 0.5, h: 1.8, minL: 6, margin: 1.2, mull: 0.9, frame: '#e2a52a', when: (W) => W.top < 5 }],
+    doors: [{ w: 1.3, h: 2.3, col: '#e09a2a', glass: false }],
+    paint: (g, W) => { if (W.top < 6 || W.L > 16) return; const a = W.L * 0.18, b = W.L * 0.82, y0 = 2.6, yt = W.top - 1.0;
+      g.fillStyle = '#2a3540'; g.beginPath(); g.moveTo(a, y0); g.lineTo(b, y0); g.lineTo(W.L / 2, yt); g.closePath(); g.fill();
+      g.strokeStyle = '#d9dcdc'; g.lineWidth = 0.09; g.beginPath(); for (let k = 1; k < 6; k++) { const x = a + (b - a) * k / 6; g.moveTo(x, y0); g.lineTo(x, y0 + (yt - y0) * (1 - Math.abs(x - W.L / 2) / ((b - a) / 2))); }
+      for (let y = y0 + 1.4; y < yt; y += 1.4) { const hw = (b - a) / 2 * (1 - (y - y0) / (yt - y0)); g.moveTo(W.L / 2 - hw, y); g.lineTo(W.L / 2 + hw, y); } g.stroke(); },
+    roof: { kind: 'slate', tint: '#9aa0a8' } });
+  // ---- Kirche Zur Heiligsten Dreifaltigkeit (Catholic): white tower with a dark pointed spire, red-rendered nave under a
+  // red tile roof ("Dreifaltigkeitskirche Sindelfingen von Wilhelm Hörmann Straße")
+  restyle([411, 181], { name: 'Dreifaltigkeitskirche', seed: 1958, wall: { kind: 'plaster', col: '#c8573f', noise: '90,40,30' },
+    rows: [{ y: 2.2, h: 4.2, w: 1.0, bay: 3.2, margin: 1.5, arch: 'round', minL: 6, frame: '#d9d4c8', when: (W) => W.top < 22 },
+      { when: (W) => W.top > 22, kind: 'arcade', y: -3.6, h: 2.8, n: 2, bay: 1.6, margin: 0.9, surround: '#d8d4ca', col: 0.4, louvre: true, minL: 4 }],
+    doors: [{ w: 1.8, h: 2.8, col: '#5a3b27', arch: 'round' }],
+    extras: (ctx) => { for (const W of ctx.walls) if (W.top > 22 && W.L > 4 && W.L < 9) wallClock(ctx.grp, W, W.L / 2, ctx.g0 + W.top - 6.2, 0.85, { face: '#2a2a2a', ring: '#c9a85a', hands: '#d8b866' }); },
+    tower: { min: 22, pyramid: { h: 10, over: 0.35, kind: 'slate', tint: '#7a8088', ball: true } },
+    wallFor: (W) => W.top > 22 ? { kind: 'plaster', col: '#eeece5', noise: '110,110,105' } : null,
+    roof: { kind: 'tiles' } });
+  // ---- Bahnhof (1914): yellow sandstone ashlar, round-arched windows below, framed windows above, red hipped roofs,
+  // a small round stair tower ("Bahnhof Sindelfingen 01")
+  restyle([-274, 558], { name: 'Bahnhof', seed: 1914, wall: { kind: 'ashlar', cols: ['#c9a35e', '#bf9852', '#d1ad6a', '#c49c58'], mortar: '#a88a52', ch: [0.4, 0.55] },
+    rows: [{ y: 0.9, h: 2.2, w: 1.3, bay: 2.4, margin: 1.2, arch: 'round', surround: '#d8bd84', sw: 0.15, frame: '#efe9dc' },
+      { y: 4.4, h: 1.5, w: 0.95, bay: 1.9, margin: 1.1, surround: '#d8bd84', sw: 0.12, frame: '#efe9dc' },
+      { y: 7.4, h: 1.2, w: 0.8, bay: 1.9, margin: 1.4, frame: '#efe9dc', minL: 4 }],
+    bands: [{ y: 4.0, h: 0.25, col: '#d8bd84' }], doors: [{ w: 1.6, h: 2.6, col: '#5a3424', arch: 'round', surround: '#d8bd84' }],
+    ledges: [{ y: 'top', h: 0.3, d: 0.35, col: '#cfb37a' }], roof: { kind: 'tiles' },
+    dormers: { w: 0.9, h: 0.9, bay: 4, col: '#e6dcc4', roofCol: '#a5492c' } });
   restyle([150, -10], { seed: 1970, wall: { kind: 'concrete', col: '#cbc4b3' }, rows: ribbons, ledges: [...fins, { y: 'top', h: 0.6, d: 0.12, col: '#d9d3c4' }], roof: { kind: 'gravel' } });
 }
 
