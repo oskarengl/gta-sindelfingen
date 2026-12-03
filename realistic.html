@@ -169,6 +169,8 @@ const SUN_OFF = new THREE.Vector3(-170, 260, 120);
 // ---------------------------------------------------------------- Google photoreal 3D tiles (via Cesium ion)
 // ReorientationPlugin puts lat/lon of our map origin at (0, 0, 0) with +y up, +x east, -z north,
 // which is exactly the OSM data's local frame. Ground height then comes from raycasts into the scan.
+// detail level of the scan (lower = sharper). The Cesium plugin resets it to Google's 20 after loading, so frame() re-applies it
+const TILE_ERROR = 4; // 2 loaded ~10x more tiles for little visible gain at street level
 const GROUND_H = 490; // rough ellipsoid height of central Sindelfingen, so the city sits near y = 0
 async function setupTiles(token) {
   const { TilesRenderer } = await import('3d-tiles-renderer/three');
@@ -198,7 +200,7 @@ async function setupTiles(token) {
       FL.ms += performance.now() - t0; FL.tilesDone++;
     };
   }
-  tiles.errorTarget = 1; // was 2: more detail near the camera
+  tiles.errorTarget = TILE_ERROR;
   // street level needs the deepest tiles: give the cache room (defaults are 0.3/0.4 GB) and load in parallel
   tiles.lruCache.minBytesSize = 1.2 * 2 ** 30;
   tiles.lruCache.maxBytesSize = 2.0 * 2 ** 30;
@@ -212,7 +214,7 @@ async function setupTiles(token) {
       if (!o.isMesh) return;
       o.geometry.computeBoundsTree();
       const m = o.material;
-      o.material = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || 0xcccccc) });
+      o.material = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || 0xcccccc), side: THREE.DoubleSide }); // double-sided: road cuts show the inside, not a hole
       o.material.onBeforeCompile = tileShader; o.material.customProgramCacheKey = () => 'tile';
       if (o.material.map) {
         o.material.map.colorSpace = THREE.SRGBColorSpace;
@@ -236,14 +238,21 @@ const TILE_U = {
   uGrade: { value: new THREE.Vector4(1.08, 1.0, 1.03, 0.04) }, // saturation, contrast, brightness, warmth (user: 1.18/1.12 had too much contrast)
   uPlayer: { value: new THREE.Vector3() },
   uSee: { value: 0 },
+  uRoadMap: { value: null }, uRoadBox: { value: new THREE.Vector4() }, uRoadOn: { value: 0 },
 };
 function tileShader(sh) {
   Object.assign(sh.uniforms, TILE_U);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
     .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 vWP; uniform vec4 uGrade; uniform vec3 uPlayer; uniform float uSee;`)
+    varying vec3 vWP; uniform vec4 uGrade; uniform vec3 uPlayer; uniform float uSee;
+    uniform sampler2D uRoadMap; uniform vec4 uRoadBox; uniform float uRoadOn;`)
     .replace('void main() {', `void main() {
+      if (uRoadOn > 0.5) { // hide scan that sticks out of our asphalt (tree crowns, parked cars, lumps)
+        vec2 ruv = (vWP.xz - uRoadBox.xy) * uRoadBox.zw;
+        if (ruv.x > 0.0 && ruv.x < 1.0 && ruv.y > 0.0 && ruv.y < 1.0) { vec4 rt = texture2D(uRoadMap, ruv);
+          if (rt.b > 0.5) { float rh = (floor(rt.r * 255.0 + 0.5) * 256.0 + floor(rt.g * 255.0 + 0.5)) / 50.0 - 300.0; if (vWP.y > rh + 0.5) discard; } } // = FL.CUT; only in the road's core
+      }
       if (uSee > 0.5) {
         vec3 ab = uPlayer - cameraPosition; float L2 = dot(ab, ab);
         float t = clamp(dot(vWP - cameraPosition, ab) / L2, 0.0, 1.0);
@@ -270,6 +279,8 @@ const DOWN = new THREE.Vector3(0, -1, 0), _gv = new THREE.Vector3(), _cv = new T
 // height of the scanned ground below (x, fromY, z); null if no tile is loaded there
 function groundAt(x, z, fromY = 400, far = 900) {
   if (!REAL || !tiles) return 0;
+  const ry = roadY(x, z); // our own asphalt (the scan above it is hidden)
+  if (ry !== null && ry <= fromY + 0.5 && ry >= fromY - far) return ry;
   groundRay.set(_gv.set(x, fromY, z), DOWN); groundRay.far = far;
   const hits = groundRay.intersectObject(tiles.group, true);
   return hits.length ? hits[0].point.y : null;
@@ -294,70 +305,139 @@ function spawnY(x, z) {
   return hits.length ? hits[hits.length - 1].point.y : null;
 }
 
-// ---------------------------------------------------------------- road flattening (photoreal mode)
-// The scan drapes tree crowns and parked cars over the streets. TileFlatteningPlugin presses every tile
-// vertex that lies above a "shape" mesh down onto it. The shape is a corridor along each drivable OSM road
-// at the road height measured in the scan. Built lazily in 150 m cells around the player.
-//  - road height: lowest scan hit across the road; samples under tree crowns are found with a slope-limited
-//    lower envelope over the whole road network and replaced by interpolation from their open neighbours
-//  - the corridor has a sloped skirt (crowns at the road edge get a bevel instead of a cut wall)
-//  - parts close to OSM building walls or under bridges are left out, so facades and bridges stay
+// ---------------------------------------------------------------- clean roads (photoreal mode)
+// The scan's streets are blurry and covered in tree crowns and parked-car lumps. We draw our own asphalt
+// (with lane markings) along every drivable OSM road at the road height measured in the scan, and the tile
+// shader hides scan more than 0.5 m above the asphalt in the road's core (crowns, parked cars, lumps); the edges stay.
+// Tiles are drawn double-sided, so a cut shows the scan's inside instead of a hole into nothing. (roadMap texture).
+// Built lazily in 150 m cells around the player.
+//  - road height: 3 scan samples across the road (lowest hit each). Samples under tree crowns are found with a
+//    slope-limited lower envelope over the road network and refilled by interpolation from open neighbours.
+//    Open samples also give the road's sideways tilt, so the asphalt follows cambered streets.
+//  - nothing is drawn or hidden on and under bridges; the scan isn't hidden within 1.2 m of OSM building walls.
+//  - cars and people stand on the asphalt (groundAt reads the road height map first).
+// (?flat additionally turns on the old TileFlatteningPlugin experiment, which looked worse.)
 let flatten = null;
-const FL = { CS: 150, STEP: 4, SLOPE: 0.1, SKIRT: 2.5, R: 220, nodes: [], edges: [], cells: new Map(), busy: null, timer: 0, wait: 0, built: 0, ms: 0, tilesDone: 0, on: true };
+const FL = { CS: 150, STEP: 4, SLOPE: 0.1, SKIRT: 2.5, R: 220, LIFT: 0.06, CUT: 0.5, nodes: [], edges: [], cells: new Map(), busy: null, timer: 0, wait: 0, built: 0, ms: 0, tilesDone: 0, on: true, ready: false };
+const RM = { x0: 0, z0: 0, res: 1, W: 0, H: 0, ground: null, cut: null, tex: null };
 const flatMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+function asphaltTexture(kind) { // kind 0 plain, 1 edge lines, 2 edge lines + dashed centre line. u across the road, v = 8 m along
+  const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d'), img = x.createImageData(W, H);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const blot = new Float32Array(W * H);
+  for (let b = 0; b < 40; b++) {
+    const cx = rnd() * W, cy = rnd() * H, r = 6 + rnd() * 30, a = (rnd() - 0.5) * 10;
+    for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) {
+      const d = Math.hypot(xx, yy) / r;
+      if (d < 1) { const px = ((Math.round(cx + xx) % W) + W) % W, py = ((Math.round(cy + yy) % H) + H) % H; blot[py * W + px] += a * (1 - d); }
+    }
+  }
+  for (let p = 0; p < W * H; p++) {
+    const u = (p % W) / W, v = Math.floor(p / W) / H;
+    const g = 122 + (rnd() - 0.5) * 22 + blot[p];
+    let line = false;
+    if (kind >= 1 && ((u > 0.03 && u < 0.05) || (u > 0.95 && u < 0.97))) line = true;
+    if (kind === 2 && u > 0.49 && u < 0.51 && v < 0.375) line = true;
+    const k = line ? 205 + (rnd() - 0.5) * 20 : g;
+    img.data[p * 4] = k; img.data[p * 4 + 1] = k; img.data[p * 4 + 2] = k + (line ? 0 : 3); img.data[p * 4 + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+let roadMats = null;
 function flatPrepare() {
   const N = FL.nodes, E = FL.edges, key = new Map();
   const cellOf = (x, z) => {
     const ix = Math.floor(x / FL.CS), iz = Math.floor(z / FL.CS), k = ix + ',' + iz;
     let c = FL.cells.get(k);
-    if (!c) { c = { x: (ix + 0.5) * FL.CS, z: (iz + 0.5) * FL.CS, nodes: [], edges: [], state: 0, mesh: null, far: false }; FL.cells.set(k, c); }
+    if (!c) { c = { x: (ix + 0.5) * FL.CS, z: (iz + 0.5) * FL.CS, nodes: [], edges: [], state: 0, mesh: null, group: null, far: false }; FL.cells.set(k, c); }
     return c;
   };
-  const node = (x, z, hw) => {
+  const node = (x, z, hw, vhw) => {
     const k = Math.round(x * 10) + ',' + Math.round(z * 10);
     let i = key.get(k);
-    if (i === undefined) { i = N.length; N.push({ x, z, hw, adj: [], raw: NaN, h: NaN, skip: false }); key.set(k, i); cellOf(x, z).nodes.push(i); }
-    else N[i].hw = Math.max(N[i].hw, hw);
+    if (i === undefined) { i = N.length; N.push({ x, z, hw, vhw, adj: [], raw: NaN, h: NaN, skip: false, tr: false, yl: NaN, yc: NaN, yr: NaN, tx: 1, tz: 0, o: 1 }); key.set(k, i); cellOf(x, z).nodes.push(i); }
+    else { N[i].hw = Math.max(N[i].hw, hw); N[i].vhw = Math.max(N[i].vhw, vhw); }
     return i;
   };
-  const link = (a, b) => {
+  const link = (a, b, s0, s1, kind, vhw) => {
     if (a === b || N[a].adj.includes(b)) return;
     N[a].adj.push(b); N[b].adj.push(a);
-    const e = E.length; E.push([a, b]);
+    const e = E.length; E.push([a, b, s0, s1, kind, vhw]);
     cellOf((N[a].x + N[b].x) / 2, (N[a].z + N[b].z) / 2).edges.push(e);
   };
   for (const r of CITY.roads) {
     if (!r.d || r.b) continue;
-    const hw = r.w / 2 + 0.3;
-    let prev = -1;
+    const hw = r.w / 2 + 0.3, vhw = r.w / 2;
+    const kind = r.w < 6 ? 0 : (!r.o && r.w >= 6.5 ? 2 : 1);
+    let prev = -1, s = 0, ps = 0;
     for (let i = 0; i < r.pts.length; i++) {
       const [x, z] = r.pts[i];
       if (i > 0) {
-        const [px, pz] = r.pts[i - 1], n = Math.max(1, Math.round(Math.hypot(x - px, z - pz) / FL.STEP));
-        for (let k = 1; k < n; k++) { const j = node(px + (x - px) * k / n, pz + (z - pz) * k / n, hw); link(prev, j); prev = j; }
+        const [px, pz] = r.pts[i - 1], L = Math.hypot(x - px, z - pz), n = Math.max(1, Math.round(L / FL.STEP));
+        for (let k = 1; k < n; k++) { const j = node(px + (x - px) * k / n, pz + (z - pz) * k / n, hw, vhw); const sk = s + L * k / n; link(prev, j, ps, sk, kind, vhw); prev = j; ps = sk; }
+        s += L;
       }
-      const j = node(x, z, hw);
-      if (prev >= 0) link(prev, j);
-      prev = j;
+      const j = node(x, z, hw, vhw);
+      if (prev >= 0) link(prev, j, ps, s, kind, vhw);
+      prev = j; ps = s;
     }
   }
-  // no flattening under or next to bridges
+  // nothing on, under or next to bridges
   const bs = [];
   for (const r of CITY.roads) if (r.b) for (let i = 0; i < r.pts.length - 1; i++) bs.push([...r.pts[i], ...r.pts[i + 1], r.w / 2 + 2]);
   for (const n of N) for (const [ax, az, bx, bz, w] of bs) {
     const dx = bx - ax, dz = bz - az, t = clamp(((n.x - ax) * dx + (n.z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
     if (Math.hypot(n.x - ax - dx * t, n.z - az - dz * t) < w + n.hw) { n.skip = true; break; }
   }
+  // node tangent (for the sideways samples)
+  for (const n of N) if (n.adj.length) {
+    let tx = 0, tz = 0;
+    for (const j of n.adj) {
+      const m = N[j]; let dx = m.x - n.x, dz = m.z - n.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      if (tx * dx + tz * dz < 0) { dx = -dx; dz = -dz; }
+      tx += dx; tz += dz;
+    }
+    const l = Math.hypot(tx, tz) || 1; n.tx = tx / l; n.tz = tz / l;
+  }
+  // road height map (about 1 m texels over the whole map): ground height for cars/people, and the cut height for the shader
+  RM.res = Math.max(1, Math.max(maxX - minX, maxZ - minZ) / 2048);
+  RM.x0 = minX; RM.z0 = minZ; RM.W = Math.ceil((maxX - minX) / RM.res); RM.H = Math.ceil((maxZ - minZ) / RM.res);
+  RM.ground = new Float32Array(RM.W * RM.H).fill(NaN);
+  // cut heights as plain RGBA bytes (float textures aren't readable on every GPU; with bytes a failed texture
+  // reads as 0 = "no road here", so the scan stays instead of vanishing): RG = (h + 300) * 50, B = 255 marks a road
+  RM.cut = new Uint8Array(RM.W * RM.H * 4);
+  RM.tex = new THREE.DataTexture(RM.cut, RM.W, RM.H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  RM.tex.minFilter = RM.tex.magFilter = THREE.NearestFilter; RM.tex.needsUpdate = true;
+  TILE_U.uRoadMap.value = RM.tex;
+  TILE_U.uRoadBox.value.set(RM.x0, RM.z0, 1 / (RM.W * RM.res), 1 / (RM.H * RM.res));
+  roadMats = [0, 1, 2].map((k) => new THREE.MeshBasicMaterial({ map: asphaltTexture(k), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  roadMats[3] = new THREE.MeshBasicMaterial({ map: roadMats[0].map.clone(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); // discs: below the strips
+  roadMats[3].map.wrapS = THREE.RepeatWrapping; roadMats[3].map.needsUpdate = true;
+  FL.ready = true;
 }
-// lowest scan hit across the road at node i
+// road height under (x, z) from the map (bilinear), or null off the asphalt
+function roadY(x, z) {
+  if (!RM.ground) return null;
+  const fx = (x - RM.x0) / RM.res - 0.5, fz = (z - RM.z0) / RM.res - 0.5, ix = Math.floor(fx), iz = Math.floor(fz);
+  if (ix < 0 || iz < 0 || ix >= RM.W - 1 || iz >= RM.H - 1) return null;
+  const G = RM.ground, i = iz * RM.W + ix, a = G[i], b = G[i + 1], c = G[i + RM.W], d = G[i + RM.W + 1];
+  if (a === a && b === b && c === c && d === d) { const tx = fx - ix, tz = fz - iz; return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz; }
+  const n = G[Math.round(fz) * RM.W + Math.round(fx)];
+  return n === n ? n : null;
+}
+// five scan samples across the road at node i (lowest hit each), so the asphalt can follow the real surface
+const SAMPLE_K = [-1, -0.5, 0, 0.5, 1];
 function flatSample(i) {
   const n = FL.nodes[i];
-  let tx = 1, tz = 0;
-  if (n.adj.length) { const m = FL.nodes[n.adj[0]]; const l = Math.hypot(m.x - n.x, m.z - n.z) || 1; tx = (m.x - n.x) / l; tz = (m.z - n.z) / l; }
-  const o = Math.min(3, n.hw * 0.6);
-  let best = Infinity;
-  for (const s of [0, -o, o]) { const y = spawnY(n.x - tz * s, n.z + tx * s); if (y !== null && y < best) best = y; }
-  n.raw = best === Infinity ? NaN : best;
+  n.o = Math.max(0.8, n.vhw - 0.4);
+  const px = -n.tz, pz = n.tx;
+  n.ys = SAMPLE_K.map((k) => { const y = spawnY(n.x + px * k * n.o, n.z + pz * k * n.o); return y === null ? NaN : y; });
+  const ok = n.ys.filter((y) => y === y);
+  n.raw = ok.length ? Math.min(...ok) : NaN;
 }
 // road heights: slope-limited lower envelope (Dijkstra), then fill the samples it cut off by interpolation
 function flatSolve(c) {
@@ -381,8 +461,9 @@ function flatSolve(c) {
   for (let i = 0; i < n; i++) {
     const r = N[i].raw;
     if (!near(i)) continue;
+    N[i].tr = false;
     if (r !== r) N[i].h = NaN;
-    else if (r <= env[i] + 0.25) N[i].h = r;
+    else if (r <= env[i] + 0.25) { N[i].h = r; N[i].tr = true; }
     else { N[i].h = env[i]; free.push(i); }
   }
   const nb = free.map((i) => N[i].adj.filter((j) => N[j].raw === N[j].raw && near(j)).map((j) => [j, 1 / (Math.hypot(N[j].x - N[i].x, N[j].z - N[i].z) || 1)]));
@@ -396,8 +477,99 @@ function flatSolve(c) {
     if (ch < 0.005) break;
   }
 }
-const nearWall = (x, z) => collide(x, z, 0.9).hit;
+// asphalt surface height at world (x, z) near node n: molded onto the scan's open-ground samples across the road
+// (samples on parked cars or lumps, more than 0.35 m above the lowest, are skipped); under crowns: the solved height
+function surfY(n, x, z) {
+  if (!n.tr || !n.ys) return n.h + 0.1 + FL.LIFT;
+  const s = ((x - n.x) * -n.tz + (z - n.z) * n.tx) / n.o; // -1 .. 1 across the sampled width
+  let pk = null, py = 0;
+  for (let j = 0; j < SAMPLE_K.length; j++) {
+    const y = n.ys[j]; if (!(y === y) || y - n.raw > 0.35) continue;
+    const k = SAMPLE_K[j];
+    if (s <= k) return (pk === null ? y : py + (y - py) * (s - pk) / (k - pk)) + FL.LIFT;
+    pk = k; py = y;
+  }
+  return (pk === null ? n.h + 0.1 : py) + FL.LIFT;
+}
+const nearWall = (x, z, r = 0.9) => collide(x, z, r).hit;
 function flatBuildCell(c) {
+  const N = FL.nodes;
+  // ---- asphalt meshes: one per marking kind (0 plain, 1 edge lines, 2 + centre line)
+  const acc = [0, 1, 2, 3].map(() => ({ p: [], uv: [] })); // 3 = junction/bend discs
+  const put = (k, x, y, z, u, v) => { acc[k].p.push(x, y, z); acc[k].uv.push(u, v); };
+  const raster = new Map(); // texel -> [asphalt height (lowest wins), in the road's core (crowns get hidden there)]
+  const mark = (x, z, y, core) => {
+    const ix = Math.floor((x - RM.x0) / RM.res), iz = Math.floor((z - RM.z0) / RM.res);
+    if (ix < 0 || iz < 0 || ix >= RM.W || iz >= RM.H) return;
+    const k = iz * RM.W + ix, o = raster.get(k);
+    if (o === undefined) raster.set(k, [y, core]);
+    else { if (y < o[0]) o[0] = y; o[1] = o[1] || core; }
+  };
+  for (const e of c.edges) {
+    const [ia, ib, s0, s1, kind0, hw] = FL.edges[e], A = N[ia], B = N[ib];
+    if (A.skip || B.skip || A.h !== A.h || B.h !== B.h) continue;
+    const kind = A.adj.length > 2 || B.adj.length > 2 ? 0 : kind0; // no lines running across junctions
+    const L = Math.hypot(B.x - A.x, B.z - A.z) || 1, px = -(B.z - A.z) / L, pz = (B.x - A.x) / L;
+    const row = (n, s, side) => { const x = n.x + px * side * hw, z = n.z + pz * side * hw; return [x, surfY(n, x, z), z, (side + 1) / 2, s / 8]; };
+    for (let j = 0; j < SAMPLE_K.length - 1; j++) {
+      const l = SAMPLE_K[j], r = SAMPLE_K[j + 1];
+      const a0 = row(A, s0, l), a1 = row(A, s0, r), b0 = row(B, s1, l), b1 = row(B, s1, r);
+      for (const q of [a0, b0, b1, a0, b1, a1]) put(kind, ...q);
+    }
+    // raster the corridor into the height map
+    const x0 = Math.min(A.x, B.x) - hw, x1 = Math.max(A.x, B.x) + hw, z0 = Math.min(A.z, B.z) - hw, z1 = Math.max(A.z, B.z) + hw;
+    for (let z = Math.floor((z0 - RM.z0) / RM.res); z <= Math.floor((z1 - RM.z0) / RM.res); z++)
+      for (let x = Math.floor((x0 - RM.x0) / RM.res); x <= Math.floor((x1 - RM.x0) / RM.res); x++) {
+        const wx = RM.x0 + (x + 0.5) * RM.res, wz = RM.z0 + (z + 0.5) * RM.res;
+        const t = clamp(((wx - A.x) * (B.x - A.x) + (wz - A.z) * (B.z - A.z)) / (L * L), 0, 1);
+        const d = Math.hypot(wx - A.x - (B.x - A.x) * t, wz - A.z - (B.z - A.z) * t);
+        if (d > hw) continue;
+        mark(wx, wz, surfY(A, wx, wz) * (1 - t) + surfY(B, wx, wz) * t, d < hw - 0.8);
+      }
+  }
+  // discs under every node: fill bends and junctions (plain asphalt, a little lower than the strips)
+  for (const i of c.nodes) {
+    const n = N[i]; if (n.skip || n.h !== n.h || !n.adj.length) continue;
+    const r = n.vhw, SEG = 12;
+    for (let k = 0; k < SEG; k++) {
+      const a = (k / SEG) * Math.PI * 2, b = ((k + 1) / SEG) * Math.PI * 2;
+      const P = [[n.x, n.z], [n.x + Math.cos(b) * r, n.z + Math.sin(b) * r], [n.x + Math.cos(a) * r, n.z + Math.sin(a) * r]];
+      for (const [x, z] of P) put(3, x, surfY(n, x, z) - 0.03, z, x / 6, z / 8);
+    }
+    for (let z = Math.floor((n.z - r - RM.z0) / RM.res); z <= Math.floor((n.z + r - RM.z0) / RM.res); z++)
+      for (let x = Math.floor((n.x - r - RM.x0) / RM.res); x <= Math.floor((n.x + r - RM.x0) / RM.res); x++) {
+        const wx = RM.x0 + (x + 0.5) * RM.res, wz = RM.z0 + (z + 0.5) * RM.res;
+        const d = Math.hypot(wx - n.x, wz - n.z);
+        if (d <= r) mark(wx, wz, surfY(n, wx, wz) - 0.03, d < r - 0.8);
+      }
+  }
+  if (c.group) { scene.remove(c.group); c.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+  c.group = new THREE.Group();
+  for (let k = 0; k < 4; k++) {
+    if (!acc[k].p.length) continue;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(acc[k].p, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(acc[k].uv, 2));
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, roadMats[k]); m.renderOrder = k === 3 ? 1 : 2;
+    c.group.add(m);
+  }
+  scene.add(c.group);
+  // write the height map; the scan stays untouched close to building walls (facades, overhangs)
+  for (const [k, [y, core]] of raster) {
+    RM.ground[k] = y;
+    const wx = RM.x0 + ((k % RM.W) + 0.5) * RM.res, wz = RM.z0 + (Math.floor(k / RM.W) + 0.5) * RM.res;
+    if (!core || nearWall(wx, wz, 1.2)) { RM.cut[k * 4 + 2] = 0; continue; }
+    const v = clamp(Math.round((y + 300) * 50), 0, 65535);
+    RM.cut[k * 4] = v >> 8; RM.cut[k * 4 + 1] = v & 255; RM.cut[k * 4 + 2] = 255; RM.cut[k * 4 + 3] = 255;
+  }
+  RM.tex.needsUpdate = true;
+  TILE_U.uRoadOn.value = 1;
+  if (flatten) flatShape(c);
+  FL.built++;
+}
+// old experiment (?flat): press the scan down onto a corridor shape with TileFlatteningPlugin
+function flatShape(c) {
   const N = FL.nodes, P = [], S = FL.SKIRT;
   const tri = (a, b, d) => P.push(a[0], a[1], a[2], b[0], b[1], b[2], d[0], d[1], d[2]);
   const ST = [[-1, -S, S], [-1, 0, 0], [0, 0, 0], [1, 0, 0], [1, S, S]]; // [side, extra, height]
@@ -413,39 +585,25 @@ function flatBuildCell(c) {
       tri(a0, b0, b1); tri(a0, b1, a1);
     }
   }
-  // round joints and junctions
-  for (const i of c.nodes) {
-    const n = N[i]; if (n.skip || n.h !== n.h || n.adj.length === 2) continue;
-    const ctr = [n.x, n.h, n.z];
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2, b = ((k + 1) / 8) * Math.PI * 2;
-      const p = [n.x + Math.cos(a) * n.hw, n.h, n.z + Math.sin(a) * n.hw], q = [n.x + Math.cos(b) * n.hw, n.h, n.z + Math.sin(b) * n.hw];
-      if (nearWall(p[0], p[2]) || nearWall(q[0], q[2])) continue;
-      tri(ctr, p, q);
-    }
-  }
   if (c.mesh) { flatten.deleteShape(c.mesh); c.mesh.geometry.disposeBoundsTree(); c.mesh.geometry.dispose(); c.mesh = null; }
   if (P.length) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.computeBoundingBox(); g.computeBoundingSphere(); g.computeBoundsTree();
-    // the plugin wants shapes in the tileset's own frame: give the mesh that transform (keeps float precision)
     const inv = tiles.group.matrixWorldInverse, m = new THREE.Mesh(g, flatMat);
     m.matrixAutoUpdate = false; m.matrix.copy(inv); m.matrixWorld.copy(inv);
     flatten.addShape(m, DOWN.clone().transformDirection(inv), { threshold: 30 });
     c.mesh = m;
   }
-  // re-flatten only the tiles this cell touches (the plugin would redo all of them)
   flatten.needsUpdate = false;
   const box = new THREE.Box3(new THREE.Vector3(c.x - FL.CS / 2 - 8, -1e4, c.z - FL.CS / 2 - 8), new THREE.Vector3(c.x + FL.CS / 2 + 8, 1e4, c.z + FL.CS / 2 + 8));
   const tb = new THREE.Box3();
   tiles.activeTiles.forEach((t) => { const s = t.engineData && t.engineData.scene; if (s && tb.setFromObject(s).intersectsBox(box)) flatten._updateTile(t); });
   for (const t of [...flatten.positionsUpdated]) if (!tiles.activeTiles.has(t)) flatten.positionsUpdated.delete(t);
-  FL.built++;
 }
 // called every frame in photoreal mode: sample a few nodes per frame, finish one cell at a time
 function flatTick(dt) {
-  if (!flatten || !FL.on) return;
+  if (!FL.ready || !FL.on) return;
   const t0 = performance.now();
   if (FL.busy) {
     const c = FL.busy;
@@ -464,7 +622,7 @@ function flatTick(dt) {
   }
   if (!best) return;
   // wait for the tiles there to finish streaming (or give up waiting after a few seconds)
-  if (tiles.loadProgress !== undefined && tiles.loadProgress < 0.95 && (FL.wait += 0.3) < 3) return;
+  if (tiles && tiles.loadProgress !== undefined && tiles.loadProgress < 0.95 && (FL.wait += 0.3) < 3) return;
   FL.wait = 0;
   best.far = bd > 120;
   const todo = [...best.nodes], M = FL.CS / 2 + 24;
@@ -1518,8 +1676,11 @@ function frame(t) {
   const t1 = performance.now();
   if (tiles) {
     camera.updateMatrixWorld();
+    if (tiles.errorTarget !== TILE_ERROR) tiles.errorTarget = TILE_ERROR;
     tiles.update();
     if (++tileFrame % 30 === 1) updateAttrib();
+    // safety: a tile queue waiting on a frame callback that never came (seen after the page was hidden) gets kicked
+    if (tileFrame % 60 === 0) for (const q of [tiles.parseQueue, tiles.downloadQueue]) if (q && q.scheduled && q.currJobs === 0 && q.items && q.items.length && q._runjobs) q._runjobs();
   }
   renderer.render(scene, camera);
   perf.update = perf.update * 0.9 + (t1 - t0) * 0.1; perf.render = perf.render * 0.9 + (performance.now() - t1) * 0.1; perf.frame = perf.frame * 0.9 + dt * 1000 * 0.1;
@@ -1547,7 +1708,7 @@ async function init(real, token) {
   DRIVE = buildGraph((r) => r.d && CAR_ROADS.has(r.t));
   WALK = buildGraph((r) => ['footway', 'pedestrian', 'path', 'living_street', 'cycleway', 'steps'].includes(r.t));
   buildRoadGrid();
-  if (REAL && flatten) flatPrepare();
+  if (REAL && !new URLSearchParams(location.search).has('noroads')) flatPrepare(); // ?noroads = scan roads as before
   buildTargets();
   buildMapCanvas();
   spawnParked();
@@ -1567,7 +1728,7 @@ async function init(real, token) {
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
   spawnTraffic(); spawnPeds();
   $('loading').style.display = 'none';
-  window.__game = { cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission, FL, THREE, scene, camera, tileShader, TILE_U };
+  window.__game = { cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, tick: (dt, n = 1) => { for (let i = 0; i < n; i++) { update(dt); if (tiles) { camera.updateMatrixWorld(); if (tiles.errorTarget !== TILE_ERROR) tiles.errorTarget = TILE_ERROR; tiles.update(); if (++tileFrame % 30 === 1) updateAttrib(); } renderer.render(scene, camera); } }, get tiles() { return tiles; }, mission: () => mission, roads: { prepare: flatPrepare, tick: flatTick, RM, roadY }, FL, THREE, scene, camera, tileShader, TILE_U };
   requestAnimationFrame(frame);
 }
 let savedToken = '';
