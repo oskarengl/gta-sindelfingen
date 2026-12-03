@@ -351,15 +351,32 @@ function followGround(obj, x, z, dt, rate = 12) {
 function spawnY(x, z) { return REAL ? terrH(x, z) : 0; }
 
 // ---------------------------------------------------------------- Google facades on the LoD2 walls (optional, needs a Cesium ion token)
-// The Google photoreal tiles are loaded but never drawn. Instead, each LoD2 wall near the player gets a
-// straight-on orthographic snapshot of the scan (only what lies within ±2 m of the wall plane, so trees and
-// cars in front are cut away). The snapshots live in one big texture atlas, only in GPU memory. Nothing is saved.
+// The Google photoreal tiles are loaded into a separate, never-shown scene. Each LoD2 wall near the player gets
+// an orthographic snapshot of the scan, painted from the scan surface NEAREST to the wall plane (in front or behind,
+// up to GF.RANGE m): during the snapshot the tile shader writes |distance to the wall plane| as its depth, so the
+// depth test keeps the closest surface. Trees and cars in front lose against the facade behind them.
+// Holes are filled from the surrounding pixels (mip pull-push in the wall shader). Atlas lives only in GPU memory.
 let tileErrors = 0;
 const GF = {
-  on: false, holder: null, view: null, rt: null, size: 0, PX: 12, R_TILES: 150, R_BAKE: 110,
-  aligned: false, alignTries: 0, dy: 0, idle: 0, shelfX: 0, shelfY: 0, shelfH: 0, resets: 0,
-  polys: null, baked: null, wallGeo: null, auv: null, bstate: null, done: 0, ms: 0, pending: false,
+  on: false, scene: new THREE.Scene(), holder: null, view: null, rt: null, size: 0, PX: 12, GUT: 6, RANGE: 10,
+  R_TILES: 150, R_BAKE: 120, aligned: false, alignT: 0, dy: 0, idle: 0,
+  shelfX: 0, shelfY: 0, shelfH: 0, resets: 0, polys: null, byB: null, wallGeo: null, auv: null, bstate: null, done: 0, ms: 0,
 };
+// shared by every tile material: the wall plane (n.xyz, -d) and the search range
+const gPlaneU = { value: new THREE.Vector4(1, 0, 0, 0) }, gRangeU = { value: 10 };
+function tileBakeMaterial(m) {
+  const mat = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || 0xcccccc), side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.gPlane = gPlaneU; sh.uniforms.gRange = gRangeU;
+    sh.vertexShader = 'varying vec3 vGWorld;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform vec4 gPlane;\nuniform float gRange;\nvarying vec3 vGWorld;\n' + sh.fragmentShader.replace(/}\s*$/, `  float gd = abs(dot(vGWorld, gPlane.xyz) + gPlane.w);
+  if (gd > gRange) discard;
+  gl_FragDepth = gd / gRange;
+}`);
+  };
+  mat.customProgramCacheKey = () => 'gbake';
+  return mat;
+}
 async function setupGoogle(token) {
   const { TilesRenderer } = await import('3d-tiles-renderer/three');
   const { CesiumIonAuthPlugin, GLTFExtensionsPlugin, ReorientationPlugin } = await import('3d-tiles-renderer/plugins');
@@ -372,18 +389,18 @@ async function setupGoogle(token) {
   tiles.errorTarget = 2;
   tiles.lruCache.minBytesSize = 1.0 * 2 ** 30; tiles.lruCache.maxBytesSize = 1.6 * 2 ** 30;
   tiles.lruCache.minSize = 12000; tiles.lruCache.maxSize = 20000;
-  tiles.downloadQueue.maxJobs = 24; tiles.parseQueue.maxJobs = 4;
-  // LOD is driven by a top-down view over the bake area, not by the game camera
+  tiles.downloadQueue.maxJobs = 32; tiles.parseQueue.maxJobs = 6;
+  // LOD: the game camera (detail where you look) + a top-down view over the bake area (so walls behind you load too)
   GF.view = new THREE.OrthographicCamera(-GF.R_TILES, GF.R_TILES, GF.R_TILES, -GF.R_TILES, 1, 900);
   GF.view.up.set(0, 0, -1);
-  tiles.setCamera(GF.view);
-  tiles.setResolution(GF.view, 4096, 4096);
+  tiles.setCamera(camera); tiles.setResolutionFromRenderer(camera, renderer);
+  tiles.setCamera(GF.view); tiles.setResolution(GF.view, 2048, 2048);
   tiles.addEventListener('load-model', ({ scene: s }) => {
     s.traverse((o) => {
       if (!o.isMesh) return;
       o.geometry.computeBoundsTree();
       const m = o.material;
-      o.material = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || 0xcccccc), side: THREE.DoubleSide });
+      o.material = tileBakeMaterial(m);
       if (o.material.map) { o.material.map.colorSpace = THREE.SRGBColorSpace; o.material.map.anisotropy = 4; o.material.map.needsUpdate = true; }
       m.dispose();
     });
@@ -391,7 +408,7 @@ async function setupGoogle(token) {
   tiles.addEventListener('load-error', (e) => { console.warn('tile error', e.error || e); tileErrors++; });
   // plugin frame: x = west, z = north → game frame x = east, z = south; UTM metres are 0.9996 × true metres
   const holder = new THREE.Group(); holder.rotation.y = Math.PI; holder.scale.set(0.9996, 1, 0.9996);
-  holder.add(tiles.group); holder.visible = false; scene.add(holder); holder.updateMatrixWorld(true);
+  holder.add(tiles.group); GF.scene.add(holder); GF.scene.updateMatrixWorld(true);
   GF.holder = holder;
   createAtlas();
   GF.on = true;
@@ -409,9 +426,10 @@ function createAtlas() {
   GF.rt.texture.generateMipmaps = false;
   gAtlasU.value = GF.rt.texture;
 }
-// debug: bake from any object instead of the Google scan (used to check the projection without a token)
+// debug: bake from any object instead of the Google scan (checks the projection without a token).
+// Give the object's meshes tileBakeMaterial-style materials via __game.tileBakeMaterial.
 function googleTest(obj) {
-  GF.holder = obj; obj.visible = false; scene.add(obj);
+  GF.holder = obj; GF.scene.add(obj); GF.scene.updateMatrixWorld(true);
   createAtlas();
   GF.view = new THREE.OrthographicCamera();
   if (!tiles) tiles = { stats: {}, update() {}, getAttributions: () => [], loadProgress: 1 };
@@ -424,16 +442,14 @@ function googlePrepare(geo, pid, bid) {
   let s = 0;
   for (let v = 1; v <= pid.length; v++) {
     if (v < pid.length && pid[v] === pid[s]) continue;
-    // plane from the polygon's biggest triangle
     let nx = 0, nz = 0, best = 0;
-    for (let k = s; k + 2 < v; k += 3) {
+    for (let k = s; k + 2 < v; k += 3) {                     // plane from the polygon's biggest triangle
       const ax = pos[k * 3], ay = pos[k * 3 + 1], az = pos[k * 3 + 2];
       const ux = pos[k * 3 + 3] - ax, uy = pos[k * 3 + 4] - ay, uz = pos[k * 3 + 5] - az, wx = pos[k * 3 + 6] - ax, wy = pos[k * 3 + 7] - ay, wz = pos[k * 3 + 8] - az;
       const cx = uy * wz - uz * wy, cz = ux * wy - uy * wx, cy = uz * wx - ux * wz, a = Math.hypot(cx, cy, cz);
       if (a > best) { best = a; const l = Math.hypot(cx, cz) || 1; nx = cx / l; nz = cz / l; }
     }
     if (best > 0.5 && (nx || nz)) {
-      // wall axes: right = cross(-n, up) = (nz, 0, -nx)·(-1)… computed so the camera below sees it the same way
       const rx = -nz, rz = nx;
       let s0 = 1e9, s1 = -1e9, y0 = 1e9, y1 = -1e9, d = 0;
       for (let k = s; k < v; k++) {
@@ -442,7 +458,7 @@ function googlePrepare(geo, pid, bid) {
       }
       d /= v - s;
       if ((s1 - s0) * (y1 - y0) > 1.5) {
-        const p = { start: s, count: v - s, nx, nz, rx, rz, s0, s1, y0, y1, d, b: bid[s] };
+        const p = { start: s, count: v - s, nx, nz, rx, rz, s0, s1, y0, y1, d, b: bid[s], rect: null };
         polys.push(p);
         if (!byB.has(p.b)) byB.set(p.b, []);
         byB.get(p.b).push(p);
@@ -451,11 +467,12 @@ function googlePrepare(geo, pid, bid) {
     s = v;
   }
   GF.polys = polys; GF.byB = byB; GF.wallGeo = geo;
-  GF.bstate = new Uint8Array(LGL.list.length);    // 0 = not baked, 1 = baked
+  GF.bstate = new Uint8Array(LGL.list.length);    // 0 = not baked, 1 = baked while tiles were still loading, 2 = baked with the area loaded
   GF.auv = geo.attributes.auv;
 }
 function googleResetAtlas() {
   GF.shelfX = GF.shelfY = GF.shelfH = 0; GF.bstate.fill(0); GF.resets++;
+  for (const p of GF.polys) p.rect = null;
   GF.auv.array.fill(0); GF.auv.clearUpdateRanges(); GF.auv.needsUpdate = true;
 }
 function atlasAlloc(w, h) {
@@ -479,28 +496,33 @@ function googleAlign(px, pz) {
   if (d.length < 8) return false;
   d.sort((a, b) => a - b);
   const med = d[d.length >> 1];
-  GF.holder.position.y -= med; GF.holder.updateMatrixWorld(true); GF.dy += med;
+  GF.holder.position.y -= med; GF.scene.updateMatrixWorld(true); GF.dy += med;
   console.log('google align: shifted by', (-med).toFixed(2), 'm from', d.length, 'samples');
   return Math.abs(med) < 0.3;
 }
-const _bc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 4);
+const _bc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 20);
 function bakePoly(p) {
-  const PX = GF.PX, w = p.s1 - p.s0, h = p.y1 - p.y0;
-  const k = Math.min(PX, 1024 / Math.max(w, h));                  // px per metre, big walls get fewer
-  const rw = Math.ceil(w * k) + 4, rh = Math.ceil(h * k) + 4;
-  let r = atlasAlloc(rw, rh);
-  if (!r) return false;
+  const w = p.s1 - p.s0, h = p.y1 - p.y0, G = GF.GUT;
+  let r = p.rect;
+  if (!r) {
+    const k = Math.min(GF.PX, 1024 / Math.max(w, h));            // px per metre, big walls get fewer
+    r = atlasAlloc(Math.ceil(w * k) + 2 * G, Math.ceil(h * k) + 2 * G);
+    if (!r) return false;
+    p.rect = r;
+  }
   const cs = (p.s0 + p.s1) / 2, cy = (p.y0 + p.y1) / 2;
   const cx = p.rx * cs + p.nx * p.d, cz = p.rz * cs + p.nz * p.d;
-  // camera 2 m in front of the wall, looking at it; sees ±2 m around the plane
-  const hw = w / 2 + 2 / k, hh = h / 2 + 2 / k;                   // include the 2 px gutter
-  _bc.left = -hw; _bc.right = hw; _bc.top = hh; _bc.bottom = -hh; _bc.near = 0; _bc.far = 4;
-  _bc.position.set(cx + p.nx * 2, cy, cz + p.nz * 2); _bc.up.set(0, 1, 0); _bc.lookAt(cx, cy, cz);
+  // the gutter is filled too (the scan continues past the wall edge), which keeps mip levels clean
+  const kx = (r.w - 2 * G) / w, ky = (r.h - 2 * G) / h;
+  const hw = w / 2 + G / kx, hh = h / 2 + G / ky;
+  _bc.left = -hw; _bc.right = hw; _bc.top = hh; _bc.bottom = -hh; _bc.near = 0; _bc.far = 2 * GF.RANGE;
+  _bc.position.set(cx + p.nx * GF.RANGE, cy, cz + p.nz * GF.RANGE); _bc.up.set(0, 1, 0); _bc.lookAt(cx, cy, cz);
   _bc.updateProjectionMatrix(); _bc.updateMatrixWorld();
+  gPlaneU.value.set(p.nx, 0, p.nz, -p.d); gRangeU.value = GF.RANGE;
   GF.rt.viewport.set(r.x, r.y, r.w, r.h); GF.rt.scissor.set(r.x, r.y, r.w, r.h); GF.rt.scissorTest = true;
   renderer.setRenderTarget(GF.rt); renderer.clear(true, true, false);
-  renderer.render(GF.holder, _bc);
-  // camera right = cross(forward, up) with forward = -n → (nz, 0, -nx)·… = -(r) here, so u runs along -r
+  renderer.render(GF.scene, _bc);
+  // camera right = (nz, 0, -nx) = -r, so u runs along -r
   const a = GF.auv.array, pos = GF.wallGeo.attributes.position.array, S = GF.size;
   for (let v = p.start; v < p.start + p.count; v++) {
     const q = pos[v * 3] * p.rx + pos[v * 3 + 2] * p.rz, y = pos[v * 3 + 1];
@@ -514,62 +536,66 @@ function bakePoly(p) {
 function googleTick(dt) {
   if (!GF.on || !GF.polys) return;
   const P = playerPos();
-  // the LOD camera hovers over the player
   GF.view.position.set(P.x, (P.y ?? 0) + 400, P.z); GF.view.lookAt(P.x, 0, P.z); GF.view.updateMatrixWorld();
+  GF.scene.updateMatrixWorld();
   const st = tiles.stats || {};
   const busy = (st.downloading || 0) + (st.parsing || 0) > 0;
   GF.idle = busy ? 0 : GF.idle + dt;
-  if (GF.idle < 0.6) return;                                       // let the area finish streaming first
-  if (!GF.aligned) {
-    if (++GF.alignTries > 6) GF.aligned = true;
-    else GF.aligned = googleAlign(P.x, P.z);
+  if (!GF.aligned) {                                              // try once a second until it settles
+    if ((GF.alignT += dt) < 1) return;
+    GF.alignT = 0; GF.alignTries = (GF.alignTries || 0) + 1;
+    GF.aligned = googleAlign(P.x, P.z) || GF.alignTries > 8;
     return;
   }
-  // nearest unbaked buildings first, within the time budget
+  // first pass: everything unbaked, nearest first, with whatever is loaded. Second pass (area loaded): bake again.
+  const want = GF.idle > 0.5 ? 2 : 1;
   const t0 = performance.now();
   const near = [];
-  for (const [b, list] of GF.byB) {
-    if (GF.bstate[b]) continue;
+  for (const [b] of GF.byB) {
+    if (GF.bstate[b] >= want) continue;
     const c = LGL.list[b].c, d = Math.hypot(c[0] - P.x, c[1] - P.z);
     if (d < GF.R_BAKE) near.push([d, b]);
   }
   if (!near.length) return;
   near.sort((a, b) => a[0] - b[0]);
-  GF.holder.visible = true;
   const ac = renderer.autoClear; renderer.autoClear = false;
-  const oldClear = renderer.getClearAlpha(); const cc = new THREE.Color(); renderer.getClearColor(cc);
+  const ca = renderer.getClearAlpha(); const cc = new THREE.Color(); renderer.getClearColor(cc);
   renderer.setClearColor(0x000000, 0);
   GF.rt.texture.generateMipmaps = false;
   let full = false;
   for (const [, b] of near) {
     for (const p of GF.byB.get(b)) if (!bakePoly(p)) { full = true; break; }
     if (full) break;
-    GF.bstate[b] = 1;
-    if (performance.now() - t0 > 5) break;
+    GF.bstate[b] = want;
+    if (performance.now() - t0 > 4) break;
   }
-  // one last tiny render with mipmaps on, so the atlas gets its mip chain once per batch
+  // one empty render with mipmaps on, so the atlas gets its mip chain once per batch (needed for hole filling)
   GF.rt.texture.generateMipmaps = true;
   GF.rt.viewport.set(0, 0, 1, 1); GF.rt.scissor.set(0, 0, 1, 1);
-  renderer.setRenderTarget(GF.rt); renderer.render(new THREE.Scene(), _bc);
+  renderer.setRenderTarget(GF.rt); renderer.render(_emptyScene, _bc);
   GF.rt.texture.generateMipmaps = false;
-  renderer.setRenderTarget(null); renderer.autoClear = ac; renderer.setClearColor(cc, oldClear);
-  GF.holder.visible = false;
+  renderer.setRenderTarget(null); renderer.autoClear = ac; renderer.setClearColor(cc, ca);
   GF.ms = GF.ms * 0.9 + (performance.now() - t0) * 0.1;
   if (full) googleResetAtlas();                                    // atlas full: start over around the player
 }
-// wall material: baked Google texture where there is one, else colour + windows
+const _emptyScene = new THREE.Scene();
+// wall material: baked Google texture where there is one (holes filled from neighbours), else colour + windows
 function wallMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: windowTexture(), side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.gAtlas = gAtlasU;
     sh.vertexShader = 'attribute vec3 auv;\nvarying vec3 vAuv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vAuv = auv;');
     sh.fragmentShader = 'uniform sampler2D gAtlas;\nvarying vec3 vAuv;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
-  float gBaked = 0.0;
   if (vAuv.z > 0.5) {
     vec4 ga = texture2D(gAtlas, vAuv.xy);
-    if (ga.a > 0.5) { gBaked = 1.0; totalEmissiveRadiance += ga.rgb * 0.55; diffuseColor.rgb = ga.rgb * 0.35; }
+    // pull-push: empty pixels are (0,0,0,0), so a coarser mip level divided by its alpha is the average of the filled neighbours
+    if (ga.a < 0.6) { vec4 c = textureLod(gAtlas, vAuv.xy, 2.0); if (c.a < 0.08) c = textureLod(gAtlas, vAuv.xy, 4.0); if (c.a < 0.08) c = textureLod(gAtlas, vAuv.xy, 6.0);
+                      ga = c.a > 0.02 ? vec4(c.rgb / c.a, 1.0) : vec4(0.0); }
+    // the scan already contains its light: show it almost unlit
+    if (ga.a > 0.5) { totalEmissiveRadiance += ga.rgb * 0.85; diffuseColor.rgb = ga.rgb * 0.18; }
   }`);
   };
+  m.customProgramCacheKey = () => 'gwall2';
   return m;
 }
 
@@ -1664,7 +1690,7 @@ async function init(real, token) {
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
   spawnTraffic(); spawnPeds();
   $('loading').style.display = 'none';
-  window.__game = { GF, googleTest, googleTick, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(frame);
 }
 async function startGame(real) {
