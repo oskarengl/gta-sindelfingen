@@ -2102,6 +2102,15 @@ function buildRestyled() {
     zones: [{ y0: -2, y1: 4.2, mat: { kind: 'concrete', col: '#c9ccce' } }],
     rows: [{ kind: 'ribbon', y: 0.2, h: 3.6, minL: 5, margin: 0.4, mull: 2.4, frame: '#8a9096' }, { kind: 'ribbon', y: 5.5, h: 2.2, minL: 14, margin: 4, mull: 1.6, frame: '#9aa0a6' }],
     bands: [{ y: 4.5, h: 0.3, col: '#7d8389' }], doors: [], ledges: [{ y: 'top', any: true, h: 0.5, d: 0.2, col: '#a7adb2' }], roof: { kind: 'gravel' } });
+  // ---- Klostergartenschule ("Klostergartenschule Sindelfingen 18"): 1970s school blocks, beige exposed concrete with
+  // window bands in red frames; one block clad in silver ribbed metal
+  { const school = (id, name, seed, wall, roof = { kind: 'gravel' }) => restyle(id, { name, seed, wall, roof,
+      rows: [{ kind: 'ribbon', y: 0.9, h: 1.9, minL: 6, margin: 0.8, mull: 1.5, frame: '#b8322a' }, { kind: 'ribbon', y: 4.3, h: 1.9, minL: 6, margin: 0.8, mull: 1.5, frame: '#b8322a', when: (W) => W.top > 6.5 }, { kind: 'ribbon', y: 7.7, h: 1.9, minL: 6, margin: 0.8, mull: 1.5, frame: '#b8322a', when: (W) => W.top > 10 }],
+      bands: [{ y: 3.6, h: 0.5, col: '#bcae90', when: (W) => W.top > 6.5 }, { y: 7.0, h: 0.5, col: '#bcae90', when: (W) => W.top > 10 }],
+      ledges: [{ y: 'top', any: true, h: 0.6, d: 0.25, col: '#c9bc9e' }], doors: [{ w: 2.0, h: 2.4, col: '#b8322a' }] });
+    school('DEBW_001000spCcX', 'Klostergartenschule', 1972, { kind: 'concrete', col: '#d4c6a6' });
+    school('DEBW_001000spCcz', 'Klostergartenschule Süd', 1973, { kind: 'concrete', col: '#d0c2a2' });
+    school('DEBW_001000spCgf', 'Klostergartenschule Ost', 1974, { kind: 'ribbed', col: '#b7bcc0', pitch: 0.35 }, { kind: 'slate', tint: '#8a8f94' }); }
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
