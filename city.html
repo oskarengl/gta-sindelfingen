@@ -1963,6 +1963,12 @@ function oldTown() {
   fw([-30.0, -236.4], { name: 'Stiftstraße 16', pal: 'grey', timber: 'upper', shutter: '#2f6470', frame: '#f2f1ec', plinth: 0.4 });
   // Planiestraße 23 / Lange Straße 38 (photos 327, 421): old barn-house, dark-brown timber on pale beige infill
   fw([-130.3, -114.8], { name: 'Planiestraße 23', pal: 'darkbrown', timber: 'all', infill: '#d9ccb0', col: '#d9ccb0', shutter: '#5f7a52', win: [0.8, 1.0], bay: 2.8, plinth: 0.5 });
+  // Seemühlestraße 4 (photo 228): old cream-plastered house, brown window frames, grey stone plinth, brown tile roof
+  fw([49.5, 10.4], { name: 'Seemühlestraße 4', pal: 'brown', timber: 'none', col: '#ddd3b8', frame: '#6a4632', surround: '#cfc3a4', plinth: 0.9,
+    door: { u: 0.45, w: 1.0, h: 2.3, col: '#4a3326' }, roof: { kind: 'brown' } });
+  // Calwer Straße 1 (photo 64, IGMG): long white two-storey house with shop windows below, dark-red tile roof
+  fw([-390.8, 248.9], { name: 'Calwer Straße 1', pal: 'grey', timber: 'none', col: '#f1f0ec', frame: '#f4f3ef', gfWin: [1.8, 1.7], gfY: 0.5, gfBay: 3.0,
+    door: { u: 0.5, w: 1.6, h: 2.3, col: '#3e3e3e' }, roof: { kind: 'tiles', tint: '#b07a70' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
