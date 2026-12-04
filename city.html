@@ -1983,6 +1983,13 @@ function oldTown() {
     dormers: { w: 1.6, h: 1.1, bay: 5.0, col: '#d9b978', roofCol: '#a5492b' } });
   // Stiftstraße 12 ("Gebäude Stiftstraße Nr 12, Sindelfingen 01"): steep-gabled house, brown timber on white, green shutters
   fw([-58.5, -231.0], { name: 'Stiftstraße 12', pal: 'brown', timber: 'upper', shutter: '#3f6a3c', plinth: 0.6, roof: { kind: 'tiles', tint: '#ffd2b0' } });
+  // Ziegelstraße 33 ("Besenwirt Ziegelstraße 33 Sindelfingen 01"): low cream former barn, round-arched windows, big red
+  // tile roof
+  fw([-142.4, -141.5], { name: 'Ziegelstraße 33', pal: 'brown', timber: 'none', col: '#efe6cf', frame: '#6a4a32', win: [1.0, 1.6], gfY: 0.8, bay: 2.6,
+    door: { u: 0.35, w: 1.3, h: 2.4, arch: 'round', col: '#6a4a32' }, roof: { kind: 'tiles' } });
+  // Wurmbergstraße 32 ("City Vibes Wurmbergstraße 32 Sindelfingen 01"): white four-storey house over a dark grey shop floor
+  fw([-358.1, -183.1], { name: 'Wurmbergstraße 32', pal: 'grey', timber: 'none', col: '#f2f1ed', frame: '#f4f3ef', gf: 3.2, base: 'plaster', gfWin: [1.6, 1.8], gfY: 0.5,
+    bands: [{ y: 3.2, h: 3.4, col: '#55585d' }], door: { u: 0.2, w: 1.2, h: 2.3, col: '#2e3034' }, roof: { kind: 'dark' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
@@ -2173,6 +2180,18 @@ function buildRestyled() {
   restyle([-41.6, 302.9], { name: 'Bahnhofstraße 13', seed: 1911, wall: { kind: 'ashlar', cols: ['#c9b48c', '#bfa883', '#d2bf98', '#b8a07a'], mortar: '#a8946e', ch: [0.4, 0.5] },
     rows: [{ y: 1.1, h: 1.6, w: 1.1, bay: 2.3, margin: 1.0, frame: '#f2efe8', surround: '#d9c8a0', sw: 0.12 }, { y: 4.2, h: 1.5, w: 1.0, bay: 2.3, margin: 1.0, frame: '#f2efe8', surround: '#d9c8a0', sw: 0.12 }, { y: 7.1, h: 1.0, w: 0.8, bay: 2.0, margin: 1.4, frame: '#f2efe8', minL: 3 }],
     doors: [{ w: 1.2, h: 2.3, col: '#5a3b27' }], roof: { kind: 'slate', tint: '#a0a4aa' }, dormers: { w: 1.2, h: 1.1, bay: 3.6, col: '#d9c8a0', roofCol: '#4a4e55' } });
+  // ---- Bahnhofstraße 14 ("Bahnhofstraße 14 Sindelfingen 01"): 1970s office block, bronze-brown spandrel bands between
+  // continuous window ribbons, shop fronts below
+  restyle('DEBW_001000spyYk', { name: 'Bahnhofstraße 14', seed: 1972, wall: { kind: 'concrete', col: '#7d5d47' },
+    zones: [{ y0: -2, y1: 3.6, mat: { kind: 'concrete', col: '#c9c2b4' } }],
+    rows: [{ kind: 'ribbon', y: 0.3, h: 2.6, minL: 4, margin: 0.4, mull: 2.0, frame: '#3a3a3a' },
+      ...[4.6, 7.8, 11.0, 14.2].map((y) => ({ kind: 'ribbon', y, h: 1.7, minL: 5, margin: 0.6, mull: 1.4, frame: '#5a4636', when: (W) => W.top > y + 2 }))],
+    ledges: [{ y: 'top', any: true, h: 0.6, d: 0.3, col: '#6e5140' }, { y: 3.6, h: 0.35, d: 0.8, col: '#8a6a52', when: (W) => W.L > 6 }], doors: [], roof: { kind: 'gravel' } });
+  // ---- Bahnhofstraße 20 ("Bahnhofstraße 20 Sindelfingen 01"): white apartment block, grey-clad stair side, flat roof
+  restyle([-68.3, 426.0], { name: 'Bahnhofstraße 20', seed: 1998, wall: { kind: 'plaster', col: '#f1f0ec', noise: '110,110,110' },
+    wallFor: (W) => W.L < 6 ? { kind: 'ribbed', col: '#8e9297', pitch: 0.3 } : null,
+    rows: [1.0, 3.9, 6.8, 9.7].map((y) => ({ y, h: 1.4, w: 1.3, bay: 2.8, margin: 1.0, frame: '#f4f4f0', shutter: false, when: (W) => W.top > y + 1.8 })),
+    ledges: [{ y: 'top', any: true, h: 0.35, d: 0.7, col: '#5a5e63' }], doors: [{ w: 1.4, h: 2.3, col: '#4a4e53' }], roof: { kind: 'gravel' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
