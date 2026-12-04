@@ -2004,6 +2004,8 @@ function oldTown() {
   // cream (46) render over a stone plinth, olive shutters, red tiles
   fw([-481.4, -164.6], { name: 'Wurmbergstraße 48', timber: 'none', col: '#d9c27a', shutter: '#7d7a3a', frame: '#f2efe4', win: [0.85, 1.15], plinth: 0.9, roof: { kind: 'tiles' } });
   fw([-469.5, -165.8], { name: 'Wurmbergstraße 46', timber: 'none', col: '#ebe3c0', shutter: '#7d7a3a', frame: '#f2efe4', win: [0.8, 1.1], plinth: 0.9, roof: { kind: 'tiles' } });
+  // Untere Torgasse 3 on Wettbachplatz (photo 12): white house with slate-blue timber upper floors, dark tile roof
+  fw('DEBW_001000spCbN', { name: 'Untere Torgasse 3', pal: 'slate', timber: 'upper', plinth: 0.4, roof: { kind: 'dark' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
@@ -2253,6 +2255,24 @@ function buildRestyled() {
       ...[3.8, 6.7, 9.6, 12.5].map((y) => ({ y, h: 1.9, w: 1.6, bay: 3.0, margin: 0.9, frame: '#d8dadc', sill: false, when: (W) => W.top > y + 2 }))],
     ledges: [{ y: 'top', any: true, h: 0.4, d: 0.5, col: '#e6e6e2' }, ...[3.4, 6.3, 9.2].map((y) => ({ y, h: 0.2, d: 1.2, col: '#d0d2d4', when: (W) => W.L > 8 && W.top > y + 2 }))],
     doors: [{ w: 1.6, h: 2.4, col: '#5a5e62' }], roof: { kind: 'gravel' } });
+  // ---- Lange Straße 1 on Wettbachplatz ("Gebäude und Straßenansichten von Sindelfingen 12", camera GPS): brick house
+  // around 1900, red-orange brick ground floor with sandstone surrounds, yellow brick upper floor with red brick arches,
+  // round-arched windows, red tile roof with dormers (its corner tower spire is not in LoD2)
+  restyle('DEBW_001000spAd0', { name: 'Lange Straße 1', seed: 1898, wall: { kind: 'brick', cols: ['#d9b45e', '#cfa955', '#e0bd68', '#c9a450'], mortar: '#d8c9a4' },
+    zones: [{ y0: -2, y1: 3.9, mat: { kind: 'brick', cols: ['#c0603c', '#b55836', '#c96a44', '#ad5232'], mortar: '#c9b49a' } }],
+    bands: [{ y: 3.9, h: 0.35, col: '#d6c3a0' }, { y: 7.9, h: 0.45, col: '#a9533a' }],
+    rows: [{ y: 0.9, h: 2.0, w: 1.2, bay: 2.6, margin: 1.2, arch: 'round', surround: '#d6c3a0', sw: 0.2, frame: '#f2efe8' },
+      { y: 4.7, h: 2.1, w: 1.15, bay: 2.6, margin: 1.2, arch: 'round', surround: '#b0503a', sw: 0.18, frame: '#f2efe8' }],
+    doors: [{ w: 1.3, h: 2.5, col: '#4a3428', arch: 'round' }], roof: { kind: 'tiles' }, dormers: { w: 1.1, h: 1.1, bay: 3.4, col: '#e8e2d4', roofCol: '#7a3a2a' } });
+  // ---- Gasthaus Funzel on Wettbachplatz (photo 12): white upper floor with dark green shutters, red tile pent roof
+  // over a dark wooden pub front, red tile roof with a white cross gable
+  restyle('DEBW_001000spBnv', { name: 'Funzel', seed: 1750, wall: { kind: 'plaster', col: '#f1efe9', noise: '110,110,110' },
+    // the square in front is ~2.7 m above the lowest ground point of the footprint, so the pub floor starts there
+    zones: [{ y0: -2, y1: 6.0, mat: { kind: 'plaster', col: '#4a3628', noise: '40,30,25' } }],
+    rows: [{ kind: 'ribbon', y: 3.2, h: 2.2, minL: 4, margin: 0.8, mull: 1.6, frame: '#3a2a20' },
+      { y: 6.9, h: 1.4, w: 0.9, bay: 2.1, margin: 0.8, frame: '#f4f3ef', shutter: '#2f4a38', when: (W) => W.top > 8.4 }],
+    ledges: [{ y: 6.0, h: 0.35, d: 0.9, col: '#a4503a' }],
+    doors: [], roof: { kind: 'tiles' }, dormers: { w: 1.2, h: 1.1, bay: 3.4, col: '#f1efe9', roofCol: '#8a4430' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
