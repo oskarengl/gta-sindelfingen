@@ -2162,6 +2162,17 @@ function buildRestyled() {
       { y: 4.0, h: 1.6, w: 1.4, bay: 2.6, margin: 1.0, frame: '#f4f4f0', sill: true, sillCol: '#e8e4da' },
       { y: 7.1, h: 1.6, w: 1.4, bay: 2.6, margin: 1.0, frame: '#f4f4f0', sill: true, sillCol: '#e8e4da', when: (W) => W.top > 9 }],
     ledges: [{ y: 'top', any: true, h: 0.5, d: 0.2, col: '#e6e0d2' }, { y: 3.3, h: 0.3, d: 0.4, col: '#cfc8b8', when: (W) => W.L > 5 }], doors: [], roof: { kind: 'slate', tint: '#b0b4b8' } });
+  // ---- Bahnhofstraße villas ("Bahnhofstraße 39 Sindelfingen 01", "Kindergarten Bahnhofstraße 13 Sindelfingen 01"):
+  // around 1910, rough grey rubble stone with sandstone window surrounds (39's white-rendered tower is not separable in
+  // LoD2, so it is all stone here), red tile roof;
+  // 13 is beige sandstone ashlar under a dark slate roof with dormers
+  restyle([-19.1, 572.4], { name: 'Bahnhofstraße 39', seed: 1909, wall: { kind: 'rubble' },
+    quoins: { col: '#cbbf9f', w: 0.6, h: 0.45 },
+    rows: [{ y: 1.2, h: 1.6, w: 1.0, bay: 2.2, margin: 1.0, surround: '#d4c7a5', sw: 0.15, frame: '#f2efe8' }, { y: 4.3, h: 1.6, w: 1.0, bay: 2.2, margin: 1.0, surround: '#d4c7a5', sw: 0.15, frame: '#f2efe8' }, { y: 7.3, h: 1.1, w: 0.8, bay: 2.0, margin: 1.4, frame: '#f2efe8', minL: 3 }],
+    doors: [{ w: 1.2, h: 2.4, col: '#4a3326', arch: 'round' }], roof: { kind: 'tiles', tint: '#e8a890' } });
+  restyle([-41.6, 302.9], { name: 'Bahnhofstraße 13', seed: 1911, wall: { kind: 'ashlar', cols: ['#c9b48c', '#bfa883', '#d2bf98', '#b8a07a'], mortar: '#a8946e', ch: [0.4, 0.5] },
+    rows: [{ y: 1.1, h: 1.6, w: 1.1, bay: 2.3, margin: 1.0, frame: '#f2efe8', surround: '#d9c8a0', sw: 0.12 }, { y: 4.2, h: 1.5, w: 1.0, bay: 2.3, margin: 1.0, frame: '#f2efe8', surround: '#d9c8a0', sw: 0.12 }, { y: 7.1, h: 1.0, w: 0.8, bay: 2.0, margin: 1.4, frame: '#f2efe8', minL: 3 }],
+    doors: [{ w: 1.2, h: 2.3, col: '#5a3b27' }], roof: { kind: 'slate', tint: '#a0a4aa' }, dormers: { w: 1.2, h: 1.1, bay: 3.6, col: '#d9c8a0', roofCol: '#4a4e55' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
