@@ -2377,6 +2377,20 @@ function buildRestyled() {
   restyle('DEBW_001000spCvq', { name: 'Grundschule Gartenstraße', seed: 1972, wall: { kind: 'plaster', col: '#ecebe4', noise: '100,100,96' },
     rows: [0.6, 3.9, 7.2, 10.5].map((y) => ({ kind: 'ribbon', y, h: 2.0, minL: 4, margin: 0.5, mull: 1.3, frame: '#3f8a4a', when: (W) => W.top > y + 2.4 })),
     ledges: [{ y: 'top', h: 0.3, d: 0.3, col: '#a9553a' }], doors: [], roof: { kind: 'gravel' } });
+  // ---- Böblinger Straße 76, Sindelfinger Zeitung ("Sindelfinger Zeitung Böblinger Straße Nr. 76 Sindelfingen"): office
+  // block, white floor slabs with dark grey glass ribbons, shop ground floor
+  restyle([357.9, 856.9], { name: 'Böblinger Straße 76', seed: 1995, wall: { kind: 'plaster', col: '#eeeeea', noise: '100,100,100' },
+    rows: [{ kind: 'ribbon', y: 0.4, h: 2.6, minL: 4, margin: 0.4, mull: 2.0, frame: '#5a5e62' },
+      ...[4.2, 7.6, 11.0, 14.4].map((y) => ({ kind: 'ribbon', y, h: 2.2, minL: 4, margin: 0.3, mull: 1.5, frame: '#3c4146', when: (W) => W.top > y + 2.6 }))],
+    bands: [{ y: 3.3, h: 0.5, col: '#c43a34', when: (W) => W.L > 10 }], doors: [], roof: { kind: 'gravel' } });
+  // ---- Bahnhofstraße 44 ("Gebäude Bahnhofstraße 42-44 Sindelfingen 03"): cream 1990s block with grey glazed oriel towers,
+  // dark shop ground floor, grey roof
+  restyle([-53.8, 616.7], { name: 'Bahnhofstraße 44', seed: 1994, wall: { kind: 'plaster', col: '#ece4c8', noise: '100,98,90' },
+    zones: [{ y0: -2, y1: 6.6, mat: { kind: 'plaster', col: '#3a3d40', noise: '30,30,30' } }],
+    rows: [{ kind: 'ribbon', y: 3.6, h: 2.5, minL: 4, margin: 0.6, mull: 1.8, frame: '#2a2d30' },
+      ...[7.4, 10.2, 13.0, 15.8, 18.6].map((y) => ({ y, h: 2.0, w: 2.6, bay: 6.5, margin: 1.4, frame: '#5c6670', when: (W) => W.top > y + 2.2 })),
+      ...[7.7, 10.5, 13.3, 16.1, 18.9].map((y) => ({ y, h: 1.3, w: 1.0, bay: 3.2, margin: 4.4, frame: '#f2f2ee', minL: 12, when: (W) => W.top > y + 1.8 }))],
+    ledges: [{ y: 6.6, h: 0.25, d: 0.8, col: '#cfc8b4' }], doors: [], roof: { kind: 'slate' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
