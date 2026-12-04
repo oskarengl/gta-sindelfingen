@@ -1990,6 +1990,10 @@ function oldTown() {
   // Wurmbergstraße 32 ("City Vibes Wurmbergstraße 32 Sindelfingen 01"): white four-storey house over a dark grey shop floor
   fw([-358.1, -183.1], { name: 'Wurmbergstraße 32', pal: 'grey', timber: 'none', col: '#f2f1ed', frame: '#f4f3ef', gf: 3.2, base: 'plaster', gfWin: [1.6, 1.8], gfY: 0.5,
     bands: [{ y: 3.2, h: 3.4, col: '#55585d' }], door: { u: 0.2, w: 1.2, h: 2.3, col: '#2e3034' }, roof: { kind: 'dark' } });
+  // Haus der Familie, Corbeil-Essonnes-Platz 8 ("Haus der Familie Corbeil-Essonnes-Platz 8 Sindelfingen 01"): big
+  // gabled house, dark-brown timber on cream over a pale stone ground floor with round-arched windows
+  fw([-185.8, -209.4], { name: 'Haus der Familie', pal: 'darkbrown', timber: 'upper', infill: '#efe8d6', col: '#efe8d6', base: 'stone', baseH: 3.0, gf: 3.1,
+    gfWin: [1.0, 1.6], frame: '#f2efe8', door: { u: 0.6, w: 1.2, h: 2.4, arch: 'round', col: '#5a3b27' }, roof: { kind: 'brown' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
@@ -2226,6 +2230,19 @@ function buildRestyled() {
       fw([x, z], { name: 'Schillerstraße ' + n, seed: 1925 + n, pal: 'grey', timber: 'none', col: n % 3 ? '#f3f1ea' : '#efe9dc', frame: '#f4f2ec', shutter: SH[n % 3],
         win: [0.85, 1.2], bay: 2.5, plinth: 0.5, door: { u: 0.3, w: 1.0, h: 2.1, col: '#5a3b27' }, roof: { kind: 'tiles' },
         dormers: n % 2 ? { w: 1.0, h: 0.9, bay: 4.0, col: '#f3f1ea', roofCol: '#b8532a' } : undefined }); }
+  // ---- AOK (Calwer Straße; "Gebäude und Straßenansichten von Sindelfingen 141"): 1970s stepped block in dark brown
+  // precast panels with deep window bands, raised on pillars over a glazed ground floor
+  restyle([-334, 261], { name: 'AOK', seed: 1974, wall: { kind: 'concrete', col: '#5a4538' },
+    zones: [{ y0: -2, y1: 3.4, mat: { kind: 'concrete', col: '#cfc8ba' } }],
+    rows: [{ kind: 'ribbon', y: 0.3, h: 2.6, minL: 4, margin: 0.6, mull: 2.4, frame: '#3a3a3a' },
+      ...[4.4, 7.4, 10.4, 13.4, 16.4, 19.4].map((y) => ({ kind: 'ribbon', y, h: 1.6, minL: 4, margin: 0.6, mull: 1.3, frame: '#3e3028', when: (W) => W.top > y + 2 }))],
+    ledges: [{ y: 'top', any: true, h: 0.7, d: 0.35, col: '#4a382e' }], doors: [], roof: { kind: 'gravel' } });
+  // ---- Seniorenstift Seemühlestraße ("Seniorenstift Seemühlestraße 01"): white block with glazed balcony bays
+  restyle([102, -63], { name: 'Seniorenstift', seed: 2001, wall: { kind: 'plaster', col: '#f2f1ec', noise: '110,110,110' },
+    rows: [{ kind: 'ribbon', y: 0.4, h: 2.4, minL: 6, margin: 1.0, mull: 1.8, frame: '#d8dadc' },
+      ...[3.8, 6.7, 9.6, 12.5].map((y) => ({ y, h: 1.9, w: 1.6, bay: 3.0, margin: 0.9, frame: '#d8dadc', sill: false, when: (W) => W.top > y + 2 }))],
+    ledges: [{ y: 'top', any: true, h: 0.4, d: 0.5, col: '#e6e6e2' }, ...[3.4, 6.3, 9.2].map((y) => ({ y, h: 0.2, d: 1.2, col: '#d0d2d4', when: (W) => W.L > 8 && W.top > y + 2 }))],
+    doors: [{ w: 1.6, h: 2.4, col: '#5a5e62' }], roof: { kind: 'gravel' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
