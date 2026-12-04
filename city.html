@@ -2006,6 +2006,14 @@ function oldTown() {
   fw([-469.5, -165.8], { name: 'Wurmbergstraße 46', timber: 'none', col: '#ebe3c0', shutter: '#7d7a3a', frame: '#f2efe4', win: [0.8, 1.1], plinth: 0.9, roof: { kind: 'tiles' } });
   // Untere Torgasse 3 on Wettbachplatz (photo 12): white house with slate-blue timber upper floors, dark tile roof
   fw('DEBW_001000spCbN', { name: 'Untere Torgasse 3', pal: 'slate', timber: 'upper', plinth: 0.4, roof: { kind: 'dark' } });
+  // Planiestraße 1 (photo 21, corner house under the street sign): beige render, orange tile roof
+  fw([-110.3, 106.4], { name: 'Planiestraße 1', timber: 'none', col: '#d9c7a6', frame: '#f2efe6', win: [0.9, 1.2], plinth: 0.4, roof: { kind: 'tiles' } });
+  // Hotel am Stadtpark, Vaihinger Straße 38: plain pale grey render, red tile gable roof
+  fw([516.7, 63.4], { name: 'Hotel am Stadtpark', timber: 'none', col: '#ecebe6', frame: '#f6f6f2', win: [1.0, 1.3], plinth: 0.4, roof: { kind: 'tiles' } });
+  // Leonberger Straße 2 ("Leonberger Straße 2 (Sindelfingen)"): long white three-storey building, light green shutters,
+  // red tile roof with dormers
+  fw([-183.5, -460.4], { name: 'Leonberger Straße 2', timber: 'none', col: '#f3f2ec', shutter: '#6c9f68', frame: '#f6f6f2', win: [0.95, 1.35], plinth: 0.5, roof: { kind: 'tiles' },
+    dormers: { w: 1.0, h: 1.0, bay: 3.2, col: '#f3f2ec', roofCol: '#8a4430' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
@@ -2293,6 +2301,20 @@ function buildRestyled() {
     rows: [{ kind: 'ribbon', y: 0.3, h: 2.7, minL: 3, margin: 0.4, mull: 1.3, frame: '#22262a' },
       { y: 4.5, h: 1.4, w: 1.0, bay: 2.4, margin: 0.9, frame: '#f6f5f2', when: (W) => W.top > 6.2 }],
     doors: [], roof: { kind: 'gravel' } });
+  // ---- Hotel Knote, Vaihinger Straße 14 ("Hotel Knote Vaihinger Straße 14 Sindelfingen 01"): white four-storey block,
+  // red fascia along the top, red frames around the windows, dark shop floor
+  restyle([221.8, 87.7], { name: 'Hotel Knote', seed: 1972, wall: { kind: 'plaster', col: '#f3f2ee', noise: '110,110,110' },
+    zones: [{ y0: -2, y1: 3.2, mat: { kind: 'plaster', col: '#3a3d40', noise: '30,30,30' } }],
+    bands: [{ y: 13.1, h: 1.0, col: '#d63a2e', when: (W) => W.top > 10 }],
+    rows: [{ kind: 'ribbon', y: 0.3, h: 2.5, minL: 4, margin: 0.6, mull: 1.8, frame: '#2a2c2e' },
+      ...[4.0, 6.9, 9.8, 12.7].map((y) => ({ y, h: 1.5, w: 1.3, bay: 2.7, margin: 1.0, frame: '#f4f4f0', surround: '#d63a2e', sw: 0.16, when: (W) => W.top > y + 2.4 }))],
+    doors: [], roof: { kind: 'gravel' } });
+  // ---- Akzent Hotel Torgauer Hof, Hirsauer Straße 10: white four-storey hotel, recessed ground floor, red tile roof
+  restyle([-332.9, -271.3], { name: 'Torgauer Hof', seed: 1990, wall: { kind: 'plaster', col: '#f3f3f0', noise: '110,110,110' },
+    zones: [{ y0: -2, y1: 3.0, mat: { kind: 'plaster', col: '#d8dadc', noise: '60,60,60' } }],
+    rows: [{ kind: 'ribbon', y: 0.4, h: 2.2, minL: 4, margin: 1.0, mull: 2.0, frame: '#8a9096' },
+      ...[3.8, 6.6, 9.4, 12.2].map((y) => ({ y, h: 1.4, w: 1.1, bay: 2.5, margin: 0.9, frame: '#f4f4f0', when: (W) => W.top > y + 1.8 }))],
+    doors: [{ w: 1.6, h: 2.4, col: '#6a7076', glass: true }], roof: { kind: 'tiles' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
