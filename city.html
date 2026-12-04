@@ -2432,18 +2432,25 @@ function buildRestyled() {
   // ---- Bitzer-Hochhaus (office tower, about 50 m, south-east edge; "Bitzer-Hochhaus in Sindelfingen 09/10/12"):
   // slim tower in reflective blue glass with one darker, near-black glass face section, fine vertical mullions, a
   // glazed lobby with a light canopy, a lit crown and the BITZER name at the top.
-  restyle('DEBW_001000spKLu', { name: 'Bitzer-Hochhaus', seed: 2016, wall: { kind: 'concrete', col: '#24384f' },
-    paint: (g, W, ctx) => {
+  restyle('DEBW_001000spKLu', { name: 'Bitzer-Hochhaus', seed: 2016, wall: { kind: 'concrete', col: '#1b2c4a' },
+    paint: (g, W) => {
       const H = W.top;
-      curtain0(g, 0, W.L, 0, H, 1.35, 3.6, '#2a4f7a', '#8da4b8');
-      const gr = g.createLinearGradient(0, 0, W.L, H); gr.addColorStop(0, 'rgba(120,175,230,0.25)'); gr.addColorStop(0.5, 'rgba(20,40,70,0.0)'); gr.addColorStop(1, 'rgba(160,205,240,0.30)'); g.fillStyle = gr; g.fillRect(0, 0, W.L, H);
-      if (W.L > 8) { const a = W.L * 0.62; curtain0(g, a, W.L, 0, H, 1.35, 3.6, '#121a24', '#2e3a46'); }   // black glass section
-      box2(g, 0, 0, W.L, 4.2, '#3b5470'); g.fillStyle = 'rgba(255,240,200,0.55)'; for (let x = 0.4; x < W.L - 0.4; x += 1.8) g.fillRect(x, 0.2, 1.5, 3.6);   // lit lobby
-      box2(g, 0, H - 2.4, W.L, H, '#d8e4ee');   // lit crown band
-      if (W === ctx.front || W.L > 12) { g.save(); g.translate(W.L / 2, H - 0.3); g.scale(1, -1); g.font = 'bold 1.6px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#c8102e'; g.fillText('BITZER', 0, 0); g.restore(); }
+      curtain0(g, 0, W.L, 5.6, H, 1.35, 3.5, '#16253f', '#2c3d58');
+      const gr = g.createLinearGradient(0, 0, W.L, H); gr.addColorStop(0, 'rgba(90,130,180,0.18)'); gr.addColorStop(0.5, 'rgba(10,20,40,0.0)'); gr.addColorStop(1, 'rgba(110,150,200,0.22)'); g.fillStyle = gr; g.fillRect(0, 5.6, W.L, H - 5.6);
+      if (W.L > 8) curtain0(g, W.L * 0.62, W.L, 5.6, H, 1.35, 3.5, '#0e1520', '#1f2a36');   // black glass section
+      box2(g, 0, 0, W.L, 5.6, '#0b1220'); g.fillStyle = 'rgba(255,238,200,0.45)'; for (let x = 0.4; x < W.L - 0.4; x += 2.0) g.fillRect(x, 0.2, 1.7, 4.8);   // tall lit lobby
+      box2(g, 0, 5.3, W.L, 5.75, '#9aa0a8');
     },
-    extras: (ctx) => { const F = ctx.front; if (F && F.L > 6) ctx.acc.box(F, F.L * 0.2, F.L * 0.8, 4.2, 4.6, 0, 3.0, '#d9dde0'); },
-    ledges: [{ y: 'top', any: true, h: 0.5, d: 0.1, col: '#9fb0bf' }], roof: { kind: 'gravel', tint: '#9a9ea3' } });
+    extras: (ctx) => {
+      const F = ctx.front; if (!F || F.L < 6) return;
+      ctx.acc.box(F, F.L * 0.15, F.L * 0.85, 5.75, 6.15, 0, 6.0, '#5a5f66');                 // entrance canopy
+      ctx.acc.box(F, F.L - 7, F.L - 0.6, F.top - 3.2, F.top - 1.8, 0, 0.25, '#d02020');      // red BITZER sign box
+      for (let k = 0; k < 3; k++) { const u = F.L * 0.25 + k * 2.0;                           // green banners
+        ctx.acc.box(F, u - 0.06, u + 0.06, 0, 8.5, 9.0, 9.12, '#d8dadc'); ctx.acc.box(F, u + 0.06, u + 1.0, 1.5, 8.2, 9.03, 9.08, '#7fb83a'); }
+      const T = ctx.walls.reduce((a, W) => W.L > a.L ? W : a, ctx.walls[0]);
+      ctx.acc.box(T, T.L * 0.3, T.L * 0.3 + 6, T.top, T.top + 3, -5, -2, '#3a3f47');           // roof plant box
+    },
+    ledges: [{ y: 'top', any: true, h: 0.5, d: 0.1, col: '#2a3240' }], roof: { kind: 'gravel', tint: '#5a5e66' } });
   // ---- Klostergartenschule ("Klostergartenschule Sindelfingen 18"): 1970s school blocks, beige exposed concrete with
   // window bands in red frames; one block clad in silver ribbed metal
   { const school = (id, name, seed, wall, roof = { kind: 'gravel' }) => restyle(id, { name, seed, wall, roof,
