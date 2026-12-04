@@ -2030,6 +2030,10 @@ function oldTown() {
   // grey plinth, brown tile roof
   fw([-199.1, 590.1], { name: 'Hanns-Martin-Schleyer-Straße 7', lift: 1.6, timber: 'none', col: '#e3e4e2', frame: '#f6f6f2', win: [1.1, 1.2],
     bands: [{ y: 0, h: 0.8, col: '#5e6466' }], roof: { kind: 'brown' } });
+  // Planiestraße 9 ("Gebäude und Straßenansichten von Sindelfingen 334"): pale pink gable house with grey-green shutters,
+  // café on the ground floor
+  fw('DEBW_001000spCJd', { name: 'Planiestraße 9', timber: 'none', col: '#ead2c8', shutter: '#7d9478', frame: '#f6f4f0', plinth: 0.4,
+    win: [0.95, 1.35], gf: 3.0, gfWin: [1.3, 1.8], gfY: 0.7, roof: { kind: 'brown' }, door: { u: 0.4, w: 1.1, h: 2.3, col: '#5a3e2c' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
