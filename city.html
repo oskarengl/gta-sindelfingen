@@ -2461,6 +2461,19 @@ function buildRestyled() {
       ...[4.0, 6.9, 9.8].map((y) => ({ y, h: 1.5, w: 1.2, bay: 2.6, margin: 1.0, frame: '#f6f4ee', when: (W) => W.top > y + 4.2 })),
       { y: -2.3, h: 1.3, w: 1.1, bay: 2.6, margin: 1.0, frame: '#d8dadc' }],
     ledges: [{ y: 3.3, h: 0.2, d: 1.4, col: '#e6e3dc' }], doors: [], roof: { kind: 'slate' } });
+  // ---- Marktplatz 9 ("Marktplatz Sindelfingen 01", behind the car-park entrance): 1960s office, tan tile cladding, rows of
+  // blue-framed windows, dark ground floor
+  restyle([-64.1, 81.9], { name: 'Marktplatz 9', seed: 1965, wall: { kind: 'ashlar', cols: ['#d9c79a', '#d2bf91', '#ddcca2'], mortar: '#c9b88e', ch: [0.3, 0.3] },
+    zones: [{ y0: -2, y1: 3.3, mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
+    rows: [{ kind: 'ribbon', y: 0.4, h: 2.4, minL: 4, margin: 0.6, mull: 2.0, frame: '#2c2f32' },
+      ...[4.0, 6.9, 9.8].map((y) => ({ kind: 'ribbon', y, h: 1.6, minL: 4, margin: 0.6, mull: 1.5, frame: '#3d6fa8', when: (W) => W.top > y + 1.9 }))],
+    doors: [], roof: { kind: 'gravel' } });
+  // ---- Marktplatz 10 (same photo): white post-war house with dark-framed windows and a shop floor
+  restyle([-46.8, 85.6], { name: 'Marktplatz 10', seed: 1958, wall: { kind: 'plaster', col: '#f0f0ec', noise: '100,100,100' },
+    zones: [{ y0: -2, y1: 3.3, mat: { kind: 'plaster', col: '#d6d4cc', noise: '50,50,50' } }],
+    rows: [{ kind: 'ribbon', y: 0.4, h: 2.4, minL: 4, margin: 0.6, mull: 2.0, frame: '#3a3d40' },
+      ...[4.0, 6.8, 9.6].map((y) => ({ y, h: 1.4, w: 1.4, bay: 2.4, margin: 0.8, frame: '#4a4e52', when: (W) => W.top > y + 1.8 }))],
+    doors: [], roof: { kind: 'tiles' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
