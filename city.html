@@ -2131,13 +2131,28 @@ function buildRestyled() {
     rows: [{ kind: 'ribbon', y: 0.4, h: 2.7, minL: 6, margin: 0.5, mull: 1.8 }, { kind: 'ribbon', y: 4.7, h: 2.5, minL: 6, margin: 0.4, mull: 1.5 }],
     ledges: [{ y: 4.3, h: 0.45, d: 1.1, col: '#d9d6ce', when: (W) => W.L > 6 }, { y: 'top', any: true, h: 0.5, d: 0.45, col: '#dcd9d2' }],
     zones: [{ y0: 7.6, y1: 'top', mat: { kind: 'concrete', col: '#dcd9d1' } }], roof: { kind: 'gravel' } });
-  // ---- Stadthalle (1970s, Schillerstraße): mauve-pink rendered base with a glass foyer, the stage and hall boxes above
-  // clad in light ribbed metal, flat roofs ("Stadthalle Sindelfingen 02/07")
-  restyle([446, -145], { name: 'Stadthalle', seed: 1971, wall: { kind: 'plaster', col: '#d6a3b4', noise: '120,80,95' },
-    zones: [{ y0: 7.2, y1: 'top', mat: { kind: 'ribbed', col: '#b8bcbf', pitch: 0.32 } }],
-    bands: [{ y: 7.0, h: 0.25, col: '#8f9396' }],
-    rows: [{ kind: 'ribbon', y: 0.3, h: 2.9, minL: 8, margin: 1.0, mull: 1.8, frame: '#5d6266' }, { kind: 'ribbon', y: 4.2, h: 1.4, minL: 14, margin: 2.0, mull: 2.2, frame: '#6a6e72', when: (W) => W.top > 7 }],
-    ledges: [{ y: 'top', any: true, h: 0.4, d: 0.2, col: '#9da1a4' }], doors: [], roof: { kind: 'gravel' } });
+  // ---- Stadthalle (1970s, Schillerstraße; "Stadthalle Sindelfingen 02/07/09/16/29"): the tall hall is clad in silver
+  // vertical metal fins over a fully glazed foyer with thin white mullions and a big flat white canopy; only the low
+  // wings are dusty pink with a pale band on top; light grey-green flat roofs with vent boxes. Critic: round 1.
+  { const isLow = (W) => W.top < 7;
+    restyle([446, -145], { name: 'Stadthalle', seed: 1971, wall: { kind: 'plaster', col: '#d9a6be', noise: '120,85,100' },
+      wallFor: (W) => isLow(W) ? null : { kind: 'ribbed', col: '#a9aeb2', pitch: 1.2 },
+      bands: [{ y: -0.6, h: 0.6, col: '#efe9e0', when: isLow }],
+      rows: [{ kind: 'ribbon', y: 0.3, h: 2.4, minL: 8, margin: 1.0, mull: 2.0, frame: '#e8e8e6', when: isLow }],
+      paint: (g, W) => {
+        if (isLow(W)) return;
+        g.fillStyle = 'rgba(111,117,122,0.55)'; for (let x = 0.3; x < W.L; x += 1.2) g.fillRect(x, 5.0, 0.6, W.top - 6.2);   // fins
+        box2(g, 0, W.top - 1.2, W.L, W.top, '#b9bdc0');
+        if (W.L > 6) { box2(g, 0, 0, W.L, 4.6, '#5e7f8a'); const gr = g.createLinearGradient(0, 0, 0, 4.6); gr.addColorStop(0, 'rgba(255,255,255,0.05)'); gr.addColorStop(1, 'rgba(200,225,235,0.35)'); g.fillStyle = gr; g.fillRect(0, 0, W.L, 4.6);
+          g.fillStyle = '#f0f0ee'; for (let x = 0; x <= W.L; x += 2.0) g.fillRect(x - 0.05, 0, 0.1, 4.6); g.fillRect(0, 4.5, W.L, 0.5); }
+      },
+      extras: (ctx) => {
+        const F = ctx.walls.filter((W) => !isLow(W)).reduce((a, W) => (!a || W.L > a.L) ? W : a, null); if (!F || F.L < 12) return;
+        const c = F.L / 2; ctx.acc.box(F, c - 6, c + 6, 4.6, 5.0, 0, 3.2, '#dadada');   // entrance canopy
+        for (const u of [c - 5.6, c + 5.6]) ctx.acc.box(F, u - 0.1, u + 0.1, 0, 4.6, 2.9, 3.1, '#dadada');
+        ctx.acc.box(F, F.L * 0.25, F.L * 0.25 + 6, F.top, F.top + 1, -8, -5, '#7c8684'); ctx.acc.box(F, F.L * 0.6, F.L * 0.6 + 6, F.top, F.top + 1, -14, -11, '#7c8684');
+      },
+      ledges: [{ y: 'top', any: true, h: 0.4, d: 0.2, col: '#b9bdc0' }], doors: [], roof: { kind: 'gravel', tint: '#8e9a98' } }); }
   // ---- Friedenskirche (Baptist church, Altinger Straße 4; "Friedenskirche Sindelfingen 01/05/12/13"): white rendered
   // block, window groups in blue frames under projecting blue caps, tall glazed ground floor, white columns at the open
   // corner, a narrow blue-tiled entrance bay, blue lettering FRIEDENSKIRCHE / BAPTISTEN-GEMEINDE on the end wall.
