@@ -1956,6 +1956,13 @@ function oldTown() {
   // a red round-arched door and big dark board gates
   for (const [at, nm, door] of [[[-224.1, -124.4], 'Doppelscheune Hintere Gasse 36', { u: 0.35, w: 1.8, h: 2.4, arch: 'round', col: '#b3241e' }], [[-217.0, -120.3], 'Doppelscheune Hintere Gasse 38', { u: 0.5, w: 3.0, h: 3.0, col: '#3a3029' }]])
     fw(at, { name: nm, pal: 'black', timber: 'upper', base: 'stone', baseH: 2.9, gf: 3.0, gfWin: false, win: [0.7, 0.9], bay: 3.0, door, roof: { kind: 'tiles', tint: '#e8b8a0' } });
+  // Untere Vorstadt 2 (photos 21, 22): narrow white plastered house, dark-red shutters, shop with a red awning band
+  fw([-125.3, 125.0], { name: 'Untere Vorstadt 2', pal: 'grey', timber: 'none', col: '#f3f2ee', shutter: '#8a2a24', frame: '#f4f3ef', gfWin: [1.6, 1.9], gfY: 0.4,
+    bands: [{ y: 2.75, h: 0.35, col: '#b8322a' }], door: { u: 0.5, w: 1.2, h: 2.2, col: '#3b3b3b' } });
+  // Stiftstraße 16 (photo 266): grey half-timbering on white, blue-green shutters, white ground floor
+  fw([-30.0, -236.4], { name: 'Stiftstraße 16', pal: 'grey', timber: 'upper', shutter: '#2f6470', frame: '#f2f1ec', plinth: 0.4 });
+  // Planiestraße 23 / Lange Straße 38 (photos 327, 421): old barn-house, dark-brown timber on pale beige infill
+  fw([-130.3, -114.8], { name: 'Planiestraße 23', pal: 'darkbrown', timber: 'all', infill: '#d9ccb0', col: '#d9ccb0', shutter: '#5f7a52', win: [0.8, 1.0], bay: 2.8, plinth: 0.5 });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
