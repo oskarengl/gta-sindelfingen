@@ -2372,6 +2372,46 @@ function buildRestyled() {
     for (const id of ['DEBW_001000spJk3', 'DEBW_001000spzhu'])
       restyle(id, { name: 'IKEA (annex ' + id.slice(-3) + ')', seed: 1978, roof: { kind: 'gravel', tint: '#b9b7ae' }, wall: { kind: 'plaster', col: '#0a55b8', noise: '0,40,120' },
         ledges: [{ y: 'top', any: true, h: 0.5, d: 0.12, col: '#d9dbdc' }] }); }
+  // ---- Stiftsgymnasium (Böblinger Straße 24; "Stiftsgymnasium Sindelfingen 03/08/23/25"): 1970s school, warm cream
+  // render, continuous dark-blue window ribbons framed in pale blue-grey, a dark recessed ground floor behind slim
+  // columns, a blue-framed glass entrance pavilion, a small blue-grey stair tower; the sports hall next door has
+  // grey-brown ribbed cladding over a glass band. Critic: 2 rounds.
+  { const frame = '#8fa8be', teal = '#3f7fa8';
+    const sgPaint = (g, W, ctx) => {
+      if (W.L < 6) return;
+      box2(g, 0, 0, W.L, 3.5, '#3a4048');                     // recessed, glazed ground floor
+      g.fillStyle = '#56636f'; for (let x = 0.4; x < W.L - 0.4; x += 1.8) g.fillRect(x, 0.2, 1.6, 3.0);
+      for (let y = 4.4; y + 1.5 < W.top - 0.6; y += 3.4) {   // continuous window ribbons
+        box2(g, 0.4, y - 0.35, W.L - 0.4, y + 1.85, frame);
+        box2(g, 0.6, y, W.L - 0.6, y + 1.5, '#2b4a66');
+        g.fillStyle = frame; for (let x = 0.6; x < W.L - 0.6; x += 1.25) g.fillRect(x, y, 0.07, 1.5);
+        g.fillStyle = 'rgba(160,190,215,0.25)'; g.fillRect(0.6, y + 1.0, W.L - 1.2, 0.5);
+      }
+      if (W === ctx.front) { g.save(); g.translate(W.L / 2, W.top - 0.25); g.scale(1, -1); g.font = 'bold 0.7px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = teal; g.fillText('STIFTSGYMNASIUM', 0, 0); g.restore(); }
+    };
+    const sgExtras = (ctx) => {
+      for (const W of ctx.walls) {
+        if (W.L < 8) continue;
+        for (let u = 2.5; u < W.L - 2; u += 5) ctx.acc.box(W, u - 0.2, u + 0.2, 0, 3.5, 0.6, 1.0, '#e6dfcf');   // columns
+        ctx.acc.box(W, 0, W.L, 3.5, 3.85, 0, 1.0, '#e6dfcf');
+      }
+      const F = ctx.front; if (!F || F.L < 14) return;
+      // blue-framed glass entrance pavilion
+      const u0 = F.L * 0.5 - 6, u1 = F.L * 0.5 + 6;
+      ctx.acc.box(F, u0, u1, 0, 3.5, 1.0, 5.0, '#2b4a66');
+      ctx.acc.box(F, u0 - 0.2, u1 + 0.2, 3.5, 3.85, 0.8, 5.2, teal);
+      for (let u = u0; u <= u1 + 0.01; u += 1.5) ctx.acc.box(F, u - 0.06, u + 0.06, 0, 3.5, 4.98, 5.08, teal);
+      // small blue-grey stair tower at the short end
+      ctx.acc.box(F, F.L - 3.2, F.L - 0.2, ctx.walls[0] ? F.top - 1 : 0, F.top + 2.2, -3.2, -0.2, '#6f86a0');
+    };
+    for (const id of ['DEBW_001000spB1A', 'DEBW_001000spCvv'])
+      restyle(id, { name: 'Stiftsgymnasium', seed: 1972, wall: { kind: 'plaster', col: '#e6dfcf', noise: '110,105,95' },
+        ledges: [{ y: 'top', any: true, h: 0.7, d: 0.2, col: '#ece6d8' }],
+        paint: sgPaint, extras: sgExtras, roof: { kind: 'gravel' } });
+    restyle('DEBW_001000spAsL', { name: 'Sporthalle Stiftsgymnasium', seed: 1973, wall: { kind: 'ribbed', col: '#a39a8a', pitch: 0.6 },
+      zones: [{ y0: -2, y1: 0.8, mat: { kind: 'concrete', col: '#8d8a84' } }],
+      rows: [{ kind: 'ribbon', y: 0.8, h: 2.2, minL: 8, margin: 0.8, mull: 1.5 }],
+      ledges: [{ y: 'top', any: true, h: 0.6, d: 0.3, col: '#6e675c' }], roof: { kind: 'gravel' } }); }
   // ---- Klostergartenschule ("Klostergartenschule Sindelfingen 18"): 1970s school blocks, beige exposed concrete with
   // window bands in red frames; one block clad in silver ribbed metal
   { const school = (id, name, seed, wall, roof = { kind: 'gravel' }) => restyle(id, { name, seed, wall, roof,
