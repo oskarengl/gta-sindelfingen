@@ -1699,7 +1699,7 @@ function restyle(ref, st) {
   if (st.ridgeTower) ridgeTower(ctx, st.ridgeTower);
   if (st.extras) st.extras(ctx);
   if (acc.p.length) grp.add(acc.mesh());
-  (window.__restyled ||= []).push({ name: st.name || b.id, bi, g0, walls: walls.map((W) => ({ o: W.o, n: W.n, ux: W.ux, L: W.L, top: W.top, wins: (W.wins || []).length })) });
+  (window.__restyled ||= []).push({ name: st.name || b.id, bi, g0, walls: walls.map((W) => ({ o: W.o, n: W.n, ux: W.ux, L: W.L, top: W.top, wins: (W.wins || []).length })), grp });
   scene.add(grp); grp.updateMatrixWorld(true);
   return ctx;
 }
@@ -2200,11 +2200,103 @@ function buildRestyled() {
       paint: (g, W, ctx) => { const cols = ['#c8463c', '#e4b23a', '#6aa84f', '#3f78c8', '#d97a2b']; for (let k = 0; k < 6; k++) { const y = 4.3 + k * 3.3; if (y + 1.9 > W.top - 0.3 || W.L < 5) continue;
         for (let x = 0.8; x < W.L - 1.2; x += 1.3) if (ctx.R() < 0.28) { g.fillStyle = cols[Math.floor(ctx.R() * cols.length)]; g.fillRect(x + 0.08, y + 0.05, 0.42, 1.8); } } },
       ledges: [{ y: 'top', any: true, h: 0.4, d: 0.1, col: '#2a2e3a' }], roof: { kind: 'gravel' } }); }
-  // ---- Stern-Center (shopping mall, 2000s): silver ribbed metal upper floors, glass shop front ("Stern Center Sindelfingen 01")
-  restyle('DEBW_001000spA2D', { name: 'Stern-Center', seed: 2004, wall: { kind: 'ribbed', col: '#b9bfc4', pitch: 0.4 },
-    zones: [{ y0: -2, y1: 4.2, mat: { kind: 'concrete', col: '#c9ccce' } }],
-    rows: [{ kind: 'ribbon', y: 0.2, h: 3.6, minL: 5, margin: 0.4, mull: 2.4, frame: '#8a9096' }, { kind: 'ribbon', y: 5.5, h: 2.2, minL: 14, margin: 4, mull: 1.6, frame: '#9aa0a6' }],
-    bands: [{ y: 4.5, h: 0.3, col: '#7d8389' }], doors: [], ledges: [{ y: 'top', any: true, h: 0.5, d: 0.2, col: '#a7adb2' }], roof: { kind: 'gravel' } });
+  // ---- Stern-Center (shopping mall + cinema, Mercedesstraße 12). Photos: "Stern Center Sindelfingen 01",
+  // "Gebäude und Straßenansichten von Sindelfingen 161-163", "Omnibusbahnhof Sindelfingen 03/04".
+  // Main front on Mercedesstraße: tall blue glass bay between two salmon render pylons, wings in grey horizontal
+  // metal cladding, shop windows below. Bus-station corner (SE): curved glass wall with red STERN letters under a
+  // silver canopy. NE tip: silver canopy band with STERN letters over glass. Back (W/S): ribbed grey metal, loading doors.
+  { const SC = { main: [-254.5, 338], zob: [-257, 389], tip: [-191, 275] };
+    const near = (W, p, r) => Math.hypot(W.mid[0] - p[0], W.mid[1] - p[1]) < r;
+    const uOf = (W, p) => (p[0] - W.o[0]) * W.ux[0] + (p[1] - W.o[1]) * W.ux[1];
+    const eOf = (W, p) => (p[0] - W.o[0]) * W.n[0] + (p[1] - W.o[1]) * W.n[1];
+    const isZob = (W) => near(W, SC.zob, 21), isTip = (W) => near(W, SC.tip, 15);
+    const eLine = (W) => { const ax = -237, az = 283, dx = -0.326, dz = 0.945; const t = (W.mid[0] - ax) * dx + (W.mid[1] - az) * dz; return t > -2 && t < 99 && Math.abs((W.mid[0] - ax) * dz - (W.mid[1] - az) * dx) < 10; };
+    const isEast = (W) => !isZob(W) && eLine(W);
+    const isNorth = (W) => !isTip(W) && W.n[1] < -0.8;
+    const isBack = (W) => !isZob(W) && !isTip(W) && !isEast(W) && !isNorth(W);
+    const onMain = (W) => isEast(W) && Math.abs(eOf(W, SC.main)) < 4 && uOf(W, SC.main) > -11 && uOf(W, SC.main) < W.L + 11;
+    const letters = (g, txt, u, y, h, col, edge) => { g.save(); g.translate(u, y); g.scale(1, -1); g.font = `bold ${h}px Arial, Helvetica, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom';
+      if (edge) { g.lineWidth = h * 0.08; g.strokeStyle = edge; g.strokeText(txt, 0, 0); } g.fillStyle = col; g.fillText(txt, 0, 0); g.restore(); };
+    const cladding = (g, a, b, y0, y1) => { box2(g, a, y0, b, y1, '#8fa0b4'); for (let y = y0; y < y1; y += 0.85) { g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(a, y, b - a, 0.06); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(a, y + 0.06, b - a, 0.04); } };
+    const curtain = (g, a, b, y0, y1, mx = 1.5, my = 1.8, tint = '#2e4a66') => {
+      box2(g, a, y0, b, y1, tint);
+      const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(110,150,185,0.10)'); gr.addColorStop(1, 'rgba(170,205,230,0.55)'); g.fillStyle = gr; g.fillRect(a, y0, b - a, y1 - y0);
+      g.strokeStyle = '#c9d0d6'; g.lineWidth = 0.08; g.beginPath();
+      for (let x = a; x <= b + 1e-3; x += (b - a) / Math.max(1, Math.round((b - a) / mx))) { g.moveTo(x, y0); g.lineTo(x, y1); }
+      for (let y = y0; y <= y1 + 1e-3; y += my) { g.moveTo(a, y); g.lineTo(b, y); } g.stroke(); };
+    const shops = (g, a, b, R) => { curtain(g, a, b, 0.25, 3.7, 2.2, 3.45, '#6d8ea3');
+      g.fillStyle = 'rgba(232,217,168,0.45)'; g.fillRect(a, 0.25, b - a, 2.6);
+      for (let x = a + 1; x < b - 4; x += 7 + R() * 5) if (R() < 0.7) { box2(g, x, 3.05, x + 3, 3.6, ['#f4f2ec', '#e9e4d8', '#dfe6ea'][Math.floor(R() * 3)]); } };
+    restyle('DEBW_001000spA2D', { name: 'Stern-Center', seed: 2004, roof: { kind: 'gravel', tint: '#cfcfcb' },
+      wallFor: (W) => isBack(W) ? { kind: 'plaster', col: '#cdbfa3', noise: '110,95,75' } : { kind: 'plaster', col: '#e8dfd0', noise: '130,115,95' },
+      zones: [{ y0: -2, y1: 4.0, mat: { kind: 'concrete', col: '#b9b2a4' }, when: isBack }, { y0: -2.6, y1: 'top', mat: { kind: 'ribbed', col: '#6b6560', pitch: 0.4 }, when: isBack }],
+      bands: [{ y: 4.5, h: 0.45, col: '#d4d4cf', when: (W) => !isBack(W) && !isZob(W) }],
+      ledges: [{ y: 'top', any: true, h: 1.0, d: 0.18, col: '#d9dad6' }],
+      doors: [{ w: 4.5, h: 4.2, col: '#5d6166', when: (W) => isBack(W) && W.L > 30, u: 0.3 }, { w: 4.5, h: 4.2, col: '#5d6166', when: (W) => isBack(W) && W.L > 50, u: 0.7 }],
+      rows: [{ kind: 'ribbon', y: 9.0, h: 1.4, minL: 12, margin: 3, mull: 1.6, frame: '#7f878d', when: isBack }],
+      paint: (g, W, ctx) => {
+        const L = W.L, H = W.top, R = ctx.R;
+        if (isZob(W)) {                                    // curved glass corner at the bus station
+          curtain(g, 0, L, 0.25, H - 1.6, 1.4, 1.9, '#1e2630');
+          box2(g, 0, H - 1.6, L, H, '#c3c9ce');
+          return;
+        }
+        if (isTip(W)) {                                    // NE tip: glass below, silver band with letters
+          curtain(g, 0, L, 0.25, 4.6, 2.0, 4.35, '#26323c');
+          box2(g, 0, 4.6, L, 10.5, '#c8cdd1'); for (let x = 0; x < L; x += 0.3) { g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(x, 4.6, 0.06, 5.9); }
+          curtain(g, 0, L, 10.5, H - 1.2, 1.6, 2.2);
+          return;
+        }
+        if (isBack(W)) return;
+        shops(g, 0, L, R);
+        if (isEast(W) || isNorth(W)) {
+          const nearBay = Math.hypot(W.mid[0] - SC.main[0], W.mid[1] - SC.main[1]) < 32;
+          for (const c0 of [6.8, 12.6, 18.2]) { if (c0 + 2.6 > H - 1.2) continue; if (nearBay) cladding(g, 0, L, c0, c0 + 2.6); if (L > 8) paintRibbon(g, 1.2, L - 1.2, c0 + 0.4, 1.8, { mull: 1.5, frame: '#e6e9eb' }); }
+        }
+        if (onMain(W)) {                                   // main entrance: pylons + glass bay
+          const c = uOf(W, SC.main);
+          for (const s of [-1, 1]) {
+            const a = c + s * 5.2, b = c + s * 10.4, lo = Math.min(a, b), hi = Math.max(a, b);
+            box2(g, lo, 0, hi, H - 0.6, '#d9b8a0');
+            letters(g, 'CINEMA', (lo + hi) / 2, 15.5, 0.55, '#e6325a');
+            box2(g, lo + 1.4, 7.2, hi - 1.4, 11.4, '#2a3340');
+          }
+          curtain(g, c - 5.2, c + 5.2, 4.6, H - 0.4, 1.3, 1.6, '#2d4d72');
+          box2(g, c - 5.2, 0, c + 5.2, 4.2, '#d9b979'); curtain(g, c - 4.6, c + 4.6, 0.0, 3.6, 1.15, 3.6, '#3a2f22');
+          letters(g, 'CINEMA', c, 4.95, 0.7, '#e6325a'); letters(g, 'STERN CENTER', c, H - 3.0, 0.9, '#d71920', '#ffffff');
+        }
+      },
+      extras: (ctx) => {
+        const A = ctx.acc, H = ctx.eave || 23;
+        for (const W of ctx.walls) {
+          if (onMain(W) && W.L > 4 && uOf(W, SC.main) >= 0 && uOf(W, SC.main) <= W.L) { const c = uOf(W, SC.main), T = W.top;
+            A.box(W, c - 6.5, c + 6.5, 4.15, 4.6, 0, 3.2, '#d6d9db');                                  // entrance canopy
+            for (const s of [-1, 1]) { const a = c + s * 5.2, b = c + s * 10.4; A.box(W, Math.min(a, b), Math.max(a, b), T - 0.6, T + 1.6, -0.6, 0.35, '#d9b8a0'); A.box(W, Math.min(a, b) - 0.1, Math.max(a, b) + 0.1, T + 1.6, T + 1.9, -0.7, 0.45, '#e0dcd6'); }
+            A.box(W, c - 5.2, c + 5.2, T - 0.4, T + 1.8, -1.2, 0.25, '#5f7a99'); A.box(W, c - 5.3, c + 5.3, T + 1.8, T + 2.1, -1.3, 0.35, '#c9d0d6');   // glass bay rises above the roof
+          }
+          if (isZob(W)) { A.box(W, -0.05, W.L + 0.05, W.top - 1.6, W.top, 0, 1.4, '#c3c9ce'); A.box(W, -0.05, W.L + 0.05, 4.0, 4.3, 0, 1.1, '#d9dcde'); }
+          if (isTip(W) && W.L > 2) { A.box(W, 0, W.L, 4.6, 10.5, 0, 0.9, '#c8cdd1'); A.box(W, 0, W.L, 4.2, 4.6, 0, 3.0, '#bfc4c8'); }
+        }
+        const sign = (x, z, nx, nz, y, w, h, txt) => {      // free-standing red letters on a transparent plane
+          const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const q = c.getContext('2d');
+          q.font = 'bold 190px Arial, Helvetica, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle';
+          q.lineWidth = 16; q.strokeStyle = '#ffffff'; q.strokeText(txt, 512, 136); q.fillStyle = '#d71920'; q.fillText(txt, 512, 136);
+          const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
+          m.position.set(x, ctx.g0 + y, z); m.rotation.y = Math.atan2(nx, nz); ctx.grp.add(m); };
+        sign(-244.4, 398.2, 0.95, 0.31, 10.5, 13, 3.3, 'STERN'); { const u = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.3), new THREE.MeshBasicMaterial({ color: '#3bd16f', side: THREE.DoubleSide })); u.position.set(-244.3, ctx.g0 + 9.1, 398.25); u.rotation.y = Math.atan2(0.95, 0.31); ctx.grp.add(u); }            // bus-station corner, above the glass
+        sign(-183.8, 275.6, 0.96, 0.27, 7.6, 11, 2.8, 'STERN');                 // NE tip, on the silver band
+        const F = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); return { o: a, ux: [dx / L, dz / L], n: [-dz / L, dx / L], L }; };
+        for (const [a, b] of [[[-199, 276], [-238, 264]], [[-264, 300], [-287, 368]]]) {   // glass skylights over the mall streets
+          const S = F(a, b);
+          A.box(S, 0, S.L, H, H + 0.6, -2.4, 2.4, '#b7bcc0');
+          A.box(S, 0.4, S.L - 0.4, H + 0.6, H + 1.7, -1.9, 1.9, '#9fc2d8');
+          for (let u = 1; u < S.L; u += 2.2) A.box(S, u, u + 0.12, H + 0.6, H + 1.75, -1.95, 1.95, '#e1e4e6');
+        }
+        for (const [x, z, w, d, h] of [[-300, 330, 6, 4, 2.2], [-322, 352, 4, 4, 1.8], [-282, 400, 8, 3, 2.0], [-345, 320, 3, 3, 1.5], [-230, 268, 4, 3, 1.6]]) {
+          const S = F([x, z], [x + 1, z]); A.box(S, -w / 2, w / 2, H, H + h, -d / 2, d / 2, '#9da3a8');
+        }
+      } }); }
   // ---- Klostergartenschule ("Klostergartenschule Sindelfingen 18"): 1970s school blocks, beige exposed concrete with
   // window bands in red frames; one block clad in silver ribbed metal
   { const school = (id, name, seed, wall, roof = { kind: 'gravel' }) => restyle(id, { name, seed, wall, roof,
