@@ -2451,6 +2451,28 @@ function buildRestyled() {
       ctx.acc.box(T, T.L * 0.3, T.L * 0.3 + 6, T.top, T.top + 3, -5, -2, '#3a3f47');           // roof plant box
     },
     ledges: [{ y: 'top', any: true, h: 0.5, d: 0.1, col: '#2a3240' }], roof: { kind: 'gravel', tint: '#5a5e66' } });
+  // ---- Hotel Erikson (Hanns-Martin-Schleyer-Straße; "Erikson Hotel Sindelfingen 01-05"): white four-storey hotel with
+  // regular windows, a dark slate mansard roof with dormers, the round ERIKSON crest and hotel lettering high on the
+  // street gable, yellow banners and a glass entrance canopy.
+  restyle('DEBW_001000spCFF', { name: 'Hotel Erikson', seed: 1990, wall: { kind: 'plaster', col: '#eeeeea', noise: '105,105,105' },
+    rows: [{ y: 0.6, h: 2.3, w: 1.6, bay: 3.0, margin: 1.2, frame: '#5a5f66', sill: false },
+           { y: 3.9, h: 1.5, w: 1.2, bay: 2.6, margin: 1.0, frame: '#d8d8d4' }, { y: 6.8, h: 1.5, w: 1.2, bay: 2.6, margin: 1.0, frame: '#d8d8d4' },
+           { y: 9.7, h: 1.5, w: 1.2, bay: 2.6, margin: 1.0, frame: '#d8d8d4' }, { y: 12.6, h: 1.4, w: 1.1, bay: 2.6, margin: 1.0, frame: '#d8d8d4' }],
+    dormers: { w: 1.3, h: 1.2, bay: 2.6, col: '#eeeeea', roofCol: '#4a4f57' },
+    zones: [{ y0: -2, y1: 0.5, mat: { kind: 'concrete', col: '#8e9298' } }],
+    paint: (g, W, ctx) => {
+      if (W.L < 6 || W.L > 22 || W.top < 12) return;   // the narrow street gable: crest and lettering
+      const cx = W.L / 2, cy = W.top - 3.2;
+      g.fillStyle = '#7a6a4a'; g.beginPath(); g.arc(cx, cy, 1.5, 0, Math.PI * 2); g.fill(); g.fillStyle = '#efe7d0'; g.beginPath(); g.arc(cx, cy, 1.15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#7a6a4a'; g.fillRect(cx - 0.7, cy - 0.15, 1.4, 0.3);
+      g.save(); g.translate(cx, cy - 1.9); g.scale(1, -1); g.font = 'bold 0.9px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#5a4a30'; g.fillText('ERIKSON', 0, 0); g.font = 'bold 0.55px Arial, sans-serif'; g.fillText('HOTEL', 0, 1.0); g.restore();
+    },
+    extras: (ctx) => {
+      const F = ctx.front; if (!F || F.L < 8) return;
+      ctx.acc.box(F, F.L * 0.4, F.L * 0.4 + 5, 2.9, 3.15, 0, 2.6, '#cfd6dc');
+      for (let k = 0; k < 3; k++) { const u = F.L * 0.15 + k * 1.6; ctx.acc.box(F, u - 0.05, u + 0.05, 0, 7, 3.5, 3.6, '#d0d0d0'); ctx.acc.box(F, u + 0.05, u + 0.85, 2.5, 6.8, 3.52, 3.56, '#f2c200'); }
+    },
+    ledges: [{ y: 'top', h: 0.35, d: 0.25, col: '#f4f4f0' }], roof: { kind: 'slate' } });
   // ---- Klostergartenschule ("Klostergartenschule Sindelfingen 18"): 1970s school blocks, beige exposed concrete with
   // window bands in red frames; one block clad in silver ribbed metal
   { const school = (id, name, seed, wall, roof = { kind: 'gravel' }) => restyle(id, { name, seed, wall, roof,
