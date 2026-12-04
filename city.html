@@ -2429,6 +2429,21 @@ function buildRestyled() {
     paint: (g, W) => { g.strokeStyle = 'rgba(90,70,50,0.35)'; g.lineWidth = 0.04; g.beginPath(); for (let y = 3.4; y < W.top; y += 0.6) { g.moveTo(0, y); g.lineTo(W.L, y); } for (let x = 0; x < W.L; x += 1.2) { g.moveTo(x, 3.4); g.lineTo(x, W.top); } g.stroke();
       if (W.L > 8) for (let y = 4.2; y + 1.4 < W.top - 0.8; y += 3.3) box2(g, W.L / 2 - 0.5, y, W.L / 2 + 0.5, y + 1.4, '#3f4a55'); },
     ledges: [{ y: 'top', any: true, h: 0.5, d: 0.15, col: '#cdbb9f' }], roof: { kind: 'gravel' } });
+  // ---- Bitzer-Hochhaus (office tower, about 50 m, south-east edge; "Bitzer-Hochhaus in Sindelfingen 09/10/12"):
+  // slim tower in reflective blue glass with one darker, near-black glass face section, fine vertical mullions, a
+  // glazed lobby with a light canopy, a lit crown and the BITZER name at the top.
+  restyle('DEBW_001000spKLu', { name: 'Bitzer-Hochhaus', seed: 2016, wall: { kind: 'concrete', col: '#24384f' },
+    paint: (g, W, ctx) => {
+      const H = W.top;
+      curtain0(g, 0, W.L, 0, H, 1.35, 3.6, '#2a4f7a', '#8da4b8');
+      const gr = g.createLinearGradient(0, 0, W.L, H); gr.addColorStop(0, 'rgba(120,175,230,0.25)'); gr.addColorStop(0.5, 'rgba(20,40,70,0.0)'); gr.addColorStop(1, 'rgba(160,205,240,0.30)'); g.fillStyle = gr; g.fillRect(0, 0, W.L, H);
+      if (W.L > 8) { const a = W.L * 0.62; curtain0(g, a, W.L, 0, H, 1.35, 3.6, '#121a24', '#2e3a46'); }   // black glass section
+      box2(g, 0, 0, W.L, 4.2, '#3b5470'); g.fillStyle = 'rgba(255,240,200,0.55)'; for (let x = 0.4; x < W.L - 0.4; x += 1.8) g.fillRect(x, 0.2, 1.5, 3.6);   // lit lobby
+      box2(g, 0, H - 2.4, W.L, H, '#d8e4ee');   // lit crown band
+      if (W === ctx.front || W.L > 12) { g.save(); g.translate(W.L / 2, H - 0.3); g.scale(1, -1); g.font = 'bold 1.6px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#c8102e'; g.fillText('BITZER', 0, 0); g.restore(); }
+    },
+    extras: (ctx) => { const F = ctx.front; if (F && F.L > 6) ctx.acc.box(F, F.L * 0.2, F.L * 0.8, 4.2, 4.6, 0, 3.0, '#d9dde0'); },
+    ledges: [{ y: 'top', any: true, h: 0.5, d: 0.1, col: '#9fb0bf' }], roof: { kind: 'gravel', tint: '#9a9ea3' } });
   // ---- Klostergartenschule ("Klostergartenschule Sindelfingen 18"): 1970s school blocks, beige exposed concrete with
   // window bands in red frames; one block clad in silver ribbed metal
   { const school = (id, name, seed, wall, roof = { kind: 'gravel' }) => restyle(id, { name, seed, wall, roof,
