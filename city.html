@@ -2408,6 +2408,12 @@ function buildRestyled() {
     rows: [{ kind: 'ribbon', y: 0.3, h: 4.6, minL: 4, margin: 0.4, mull: 2.2, frame: '#3a3330' },
       { y: 6.6, h: 1.6, w: 3.2, bay: 8, margin: 2.0, frame: '#5a3a2c', when: (W) => W.top > 9 }],
     doors: [], roof: { kind: 'gravel' } });
+  // ---- Griechisch-Orthodoxe Kirche, Wolboldstraße 12 ("Griechisch Orthodoxe Kirche Sindelfingen 01/03"): plain white
+  // church hall, maroon eave band and doors, high window ribbons
+  restyle([38.7, -118.8], { name: 'Griechisch-Orthodoxe Kirche', seed: 1975, wall: { kind: 'plaster', col: '#f1f0ec', noise: '100,100,100' },
+    bands: [{ y: -0.01, h: 0.45, col: '#8a2f2a' }],
+    rows: [{ kind: 'ribbon', y: 2.4, h: 1.1, minL: 6, margin: 1.2, mull: 1.2, frame: '#f6f6f2' }],
+    doors: [{ w: 1.8, h: 2.4, col: '#8a2f2a' }], roof: { kind: 'brown' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
