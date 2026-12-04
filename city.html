@@ -962,6 +962,188 @@ const FAC_STYLE = {
 };
 const SHUTTER_COLS = ['#5b6e4f', '#7b5a3c', '#8c8f8a', '#4f6170', '#9a4a3a', '#6f7f66'].map((h) => new THREE.Color(h));
 const SIGN_COLS = ['#b8352e', '#2e5fa8', '#e0b43a', '#2f7d4f', '#d8d8d8', '#333539', '#8a3f8f', '#e07a2e'].map((h) => new THREE.Color(h));
+// ================================================================ HOUSE TYPES (begin)
+// Ordinary (non-custom) LGL buildings get one of a few recurring Sindelfingen house types, picked from the data in
+// LGL.list (function code, roof type, height t - g, footprint area / shape, shared walls, distance to the Marktplatz).
+// Each type sets the wall palette and texture, the window grid (FAC_STYLE-like), frames, shutters, surrounds,
+// roller shutters, balconies, cornices and the plinth; buildFacades() reads it through HT.of(i). Every choice inside
+// a type is seeded per building, so neighbours differ. Buildings in CUSTOM (restyle / fw / landmarks) are never touched.
+// Types were picked from the Commons series "Gebäude und Straßenansichten von Sindelfingen N" (e.g. 196/197/220-227
+// post-war walk-ups, 228 older house with shutters, 206/213/187/188 offices, 158/176/177 new flat-roof blocks,
+// 141/159/230 high-rises), photos only viewed in the browser. Roofs keep the aerial-photo texture (their real colour).
+// ?notypes turns the types off (old generic look).
+const HT = (() => {
+  const P = (a) => a.map((h) => new THREE.Color(h));
+  const ROOF_PITCHED = new Set(['3100', '3200', '3300', '3400', '3500', '3600', '5000', '9999']);
+  // pat: wall texture in the wall shader (0 plaster, 1 ribbed metal cladding, 2 concrete panels, 3 brick, 4 boards)
+  const TYPES = {
+    // 1950s-60s rendered walk-up / Siedlungshaus: plain light render, steep tiled gable, small windows, roller shutters,
+    // balconies on the garden side (photos 196, 197, 220-222, 226/227)
+    walkup: { label: 'post-war walk-up', st: { g0: 2.9, fh: 2.75, bay: [2.6, 0.9], w: [0.95, 0.3], h: [1.3, 0.15], sill: 0.9, sill0: 1.05 },
+      walls: P(['#f1ede4', '#ece6d6', '#f0e2b8', '#e8dcc4', '#dde3e2', '#efd9c6', '#e6e2d8', '#f3eee0', '#e9dfa6', '#e2e6dc', '#f2e6d0', '#d9d4c8']), pat: [0],
+      frames: [['#f2f0ea', 0.75], ['#6b4a2f', 0.15], ['#8a8f94', 0.1]], shutter: 0.06, surround: 0.3, cornice: 0.12, roll: 0.75,
+      balcony: 0.5, balOn: 'back', balW: 0.75, balD: 1.2, rails: [['#e9e9e4', 0.4], ['#6d7378', 0.3], ['#7a5636', 0.2], ['glass', 0.1]], slab: '#b9b6ae',
+      plinth: ['#8d8a84', '#9d978d', '#7f7c77'] },
+    // 1900s-1930s detached gable / hip-roof house: warmer render, taller windows with painted surrounds, wooden
+    // shutters, sandstone plinth (photo 228, Schillerstraße row)
+    altbau: { label: 'older gable house', st: { g0: 3.1, fh: 3.0, bay: [2.3, 0.6], w: [1.0, 0.15], h: [1.45, 0.15], sill: 0.85, sill0: 1.15 },
+      walls: P(['#eadcb8', '#e8d3b0', '#efe2c9', '#e4c9b4', '#dcd8c0', '#e9e3cf', '#d9cdb3', '#ead7a4', '#d8c3a8', '#e3d9c4']), pat: [0],
+      frames: [['#f2f0ea', 0.7], ['#6b4a2f', 0.3]], shutter: 0.55, shutCols: P(['#5b6e4f', '#7b5a3c', '#4f6170', '#8c8f8a', '#6f7f66', '#9a4a3a']),
+      surround: 0.8, cornice: 0.4, roll: 0.15, balcony: 0.12, balOn: 'back', balW: 0.6, balD: 1.0, rails: [['#3a3c3e', 0.6], ['#7a5636', 0.4]], slab: '#a8a39a',
+      plinth: ['#a8957a', '#b09c80', '#9c8b74'] },
+    // post-war terraced / row houses: small units with shared walls, each painted on its own, roller shutters
+    reihen: { label: 'terraced row house', st: { g0: 2.8, fh: 2.7, bay: [2.2, 0.5], w: [1.0, 0.3], h: [1.25, 0.15], sill: 0.9, sill0: 1.0 },
+      walls: P(['#f2efe8', '#ece4d2', '#e2d2b8', '#d9dfe0', '#efe0c8', '#e5d6cc', '#f0ead8', '#dcd6c6', '#e9e6dc']), pat: [0, 0, 0, 3],
+      brick: P(['#9a6450', '#8c5a48', '#a8785f']),
+      frames: [['#f2f0ea', 0.65], ['#6b4a2f', 0.25], ['#3b3e42', 0.1]], shutter: 0.18, surround: 0.15, cornice: 0.05, roll: 0.65,
+      balcony: 0.3, balOn: 'back', balW: 0.8, balD: 1.1, rails: [['#e9e9e4', 0.4], ['#7a5636', 0.4], ['#6d7378', 0.2]], slab: '#b9b6ae',
+      plinth: ['#8d8a84', '#7f7c77'] },
+    // modern (1990s+) flat-roof apartment block: white / light grey render with anthracite frames, large windows,
+    // glass or steel balconies on every floor (photos 158, 176, 177)
+    modern: { label: 'modern flat-roof block', st: { g0: 3.1, fh: 2.95, bay: [2.7, 0.9], w: [1.4, 0.6], h: [1.6, 0.5], sill: 0.45, sill0: 0.6 },
+      walls: P(['#f4f3ef', '#ecebe6', '#e6e4de', '#d8d6d0', '#efece4', '#e9e1d3', '#dcdcd8', '#cfcdc6']), pat: [0, 0, 0, 2],
+      frames: [['#3b3e42', 0.65], ['#f2f0ea', 0.25], ['#8a8f94', 0.1]], shutter: 0, surround: 0, cornice: 0.1, roll: 0.25,
+      balcony: 0.75, balOn: 'any', balW: 0.85, balD: 1.5, rails: [['glass', 0.55], ['#3b3e42', 0.3], ['#e9e9e4', 0.15]], slab: '#d6d4cf',
+      plinth: ['#5e6166', '#6f7276', '#8d8a84'] },
+    // 1960s-70s high-rise slabs and towers: concrete panels or beige render, dense window bands, a balcony on every
+    // floor with a solid parapet (photos 141, 159, 230)
+    hochhaus: { label: 'high-rise slab / tower', st: { g0: 3.2, fh: 2.8, bay: [2.5, 0.6], w: [1.3, 0.4], h: [1.4, 0.2], sill: 0.85, sill0: 1.0 },
+      walls: P(['#c9c6bf', '#bfbdb7', '#d6d2c8', '#b8b2a6', '#cbb9a0', '#d8d2c2', '#a9a7a2', '#e2ddd0']), pat: [2, 2, 0, 3],
+      brick: P(['#7d4a36', '#6e4a3a', '#8c5a44']),
+      frames: [['#f2f0ea', 0.45], ['#4a4f55', 0.35], ['#6b4a2f', 0.2]], shutter: 0, surround: 0, cornice: 0, roll: 0.45,
+      balcony: 0.7, balOn: 'any', balW: 0.9, balD: 1.3, rails: [['solid', 0.7], ['#6d7378', 0.2], ['glass', 0.1]], slab: '#bdb9b0',
+      plinth: ['#6f7276', '#8d8a84'] },
+    // offices, shops, schools with flat roofs (1960s-2000s): ribbon windows, panel or plastered walls (photos 206, 213, 187, 188, 149)
+    buero: { label: 'office / commercial block', st: { g0: 4.0, fh: 3.35, bay: [2.6, 0.8], w: [1.4, 0.4], h: [1.55, 0.3], sill: 0.9, sill0: 1.0 },
+      walls: P(['#cfd3d6', '#bcc3c8', '#e1ded6', '#d6d0c4', '#e8e6e1', '#c4bfb5', '#d9dcdc', '#b3b8bb']), pat: [0, 2, 2, 1],
+      frames: [['#4a4f55', 0.55], ['#f2f0ea', 0.25], ['#2f3236', 0.2]], shutter: 0, surround: 0.08, cornice: 0.35, roll: 0.1, ribbon: 0.55,
+      balcony: 0, plinth: ['#6f7276', '#8d8a84', '#5e6166'] },
+    // industrial and commercial halls: ribbed metal cladding, high strip windows, gates
+    halle: { label: 'industrial / commercial hall', st: { g0: 5.0, fh: 4.5, bay: [4.2, 1.6], w: [3.0, 0.6], h: [1.1, 0.4], sill: 2.4, sill0: 2.6 },
+      walls: P(['#aeb6bd', '#9aa4ad', '#c4c8cb', '#8e98a2', '#b7b2a8', '#7f8c8d', '#c9ccc7', '#d3d4cf', '#8b9a8c', '#6f7f93']), pat: [1, 1, 1, 2],
+      frames: [['#7b8188', 0.7], ['#4a4f55', 0.3]], shutter: 0, surround: 0, cornice: 0, roll: 0, ribbon: 0.4, balcony: 0, plinth: null },
+    // garages and sheds: plain render or concrete; garages get a door on the street side
+    garage: { label: 'garage / shed', walls: P(['#c9c5bc', '#bdb7ab', '#d6d1c6', '#a9a399', '#cfc9bd', '#b3ada3']), pat: [0, 0, 0, 2, 2, 4],
+      boards: P(['#a08462', '#94785a', '#ad916c']), garage: true, doors: P(['#d9d9d6', '#8a8f94', '#6b4a2f', '#e9e7e1', '#4f6170', '#a8a39a']) },
+  };
+  const area = (fp) => { let A = 0; for (const r of fp) { let a = 0; for (let k = 0; k < r.length; k++) { const p = r[k], q = r[(k + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } A += Math.abs(a / 2); } return A; };
+  // elongation: ratio of the footprint's principal axes (1 = square, 4 = long slab)
+  const elong = (fp) => {
+    const r = fp[0]; let mx = 0, mz = 0; for (const [x, z] of r) { mx += x; mz += z; } mx /= r.length; mz /= r.length;
+    let a = 0, b = 0, c = 0; for (const [x, z] of r) { const dx = x - mx, dz = z - mz; a += dx * dx; b += dx * dz; c += dz * dz; }
+    const t = (a + c) / 2, d = Math.sqrt(Math.max(0, t * t - (a * c - b * b))), l1 = t + d, l2 = Math.max(1e-6, t - d);
+    return Math.sqrt(l1 / l2);
+  };
+  const pickW = (arr, u) => { let s = 0; for (const [v, w] of arr) { s += w; if (u < s) return v; } return arr[arr.length - 1][0]; };
+  let info = null, cache = [], counts = null;
+  // per-building facts: area, elongation, number of buildings sharing a wall (vertices within 0.6 m)
+  function prepare() {
+    const L = LGL.list, n = L.length, cell = new Map(), key = (x, z) => Math.floor(x / 0.6) + ',' + Math.floor(z / 0.6);
+    info = L.map((b) => ({ a: area(b.fp), e: elong(b.fp), nb: 0 }));
+    L.forEach((b, i) => { for (const r of b.fp) for (const [x, z] of r) { const k = key(x, z); if (!cell.has(k)) cell.set(k, new Set()); cell.get(k).add(i); } });
+    L.forEach((b, i) => {
+      const seen = new Set();
+      for (const r of b.fp) for (const [x, z] of r) {
+        const cx = Math.floor(x / 0.6), cz = Math.floor(z / 0.6);
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const s = cell.get((cx + dx) + ',' + (cz + dz)); if (s) for (const j of s) if (j !== i && LGL.kinds[j] !== 'shed') seen.add(j); }
+      }
+      info[i].nb = seen.size;
+    });
+  }
+  // the classifier
+  function classify(i) {
+    const b = LGL.list[i], kind = LGL.kinds[i], f = b.f || '', code = +f.split('_')[1] || 0, h = b.t - b.g, I = info[i];
+    const pitched = ROOF_PITCHED.has(b.r), d = Math.hypot(b.c[0] - 30, b.c[1] - 50), u = hash(i * 5.17 + 0.3);
+    if (kind === 'shed') return (code === 2461 || code === 2462 || I.a > 400) && h >= 4.5 ? 'halle' : 'garage';   // car parks / big barns
+    if (kind === 'ind') return 'halle';
+    if (h >= 24 || (h >= 17 && !pitched && I.a > 150)) return 'hochhaus';
+    if (kind === 'big' || (kind === 'shop' && !f.startsWith('31001_1'))) {
+      if (I.a > 1500 && h < 13) return 'halle';
+      return pitched && I.a < 500 ? 'walkup' : 'buero';
+    }
+    // residential (house, and Wohn- und Geschäftshaus)
+    if (!pitched) return h >= 6 ? 'modern' : 'reihen';
+    if (I.a < 130 && I.nb >= 1 && h < 12.5 && kind === 'house') return 'reihen';
+    if (h >= 11.5 || I.a >= 170) return 'walkup';
+    const pOld = (b.r === '3200' || b.r === '3300' ? 0.25 : 0) + (d < 700 ? 0.5 : 0.3);
+    return u < pOld ? 'altbau' : 'walkup';
+  }
+  // a building's look inside its type
+  function make(i) {
+    const key = classify(i), T = TYPES[key], hb = (k) => hash(i * 13.37 + k * 1.91);
+    const pat = T.pat[Math.floor(hb(1) * T.pat.length)];
+    let wall = (pat === 3 && T.brick) ? T.brick[Math.floor(hb(2) * T.brick.length)] : (pat === 4 && T.boards) ? T.boards[Math.floor(hb(2) * T.boards.length)] : T.walls[Math.floor(hb(2) * T.walls.length)];
+    wall = wall.clone().multiplyScalar(0.97 + hb(3) * 0.05);
+    const o = { key, T, wall, pat, st: T.st, garage: !!T.garage };
+    if (T.garage) { o.doorC = T.doors[Math.floor(hb(4) * T.doors.length)]; return o; }
+    o.frameC = new THREE.Color(pickW(T.frames, hb(5)));
+    o.shutters = hb(6) < T.shutter; o.shutC = T.shutCols ? T.shutCols[Math.floor(hb(7) * T.shutCols.length)] : null;
+    o.surround = hb(8) < T.surround; o.cornice = hb(9) < T.cornice;
+    o.roll = hb(10) < T.roll; o.rollC = new THREE.Color(hb(11) < 0.6 ? '#c9cbcc' : hb(11) < 0.85 ? '#8e9396' : '#b9a58c');
+    o.ribbon = T.ribbon && hb(12) < 0.75 ? T.ribbon : 0;
+    o.balcony = hb(13) < T.balcony; o.balOn = T.balOn; o.balW = T.balW; o.balD = (T.balD || 1.2) * (0.85 + hb(14) * 0.3);
+    o.balEvery = key === 'hochhaus' || key === 'modern' ? (hb(15) < 0.5 ? 1 : 2) : 2;
+    if (o.balcony) { const r = pickW(T.rails, hb(16)); o.rail = r; o.railC = new THREE.Color(r === 'glass' || r === 'solid' ? wall : r); o.slabC = new THREE.Color(T.slab); }
+    o.plinth = T.plinth === null ? null : new THREE.Color(T.plinth[Math.floor(hb(17) * T.plinth.length)]);
+    return o;
+  }
+  const on = !QS.has('notypes');
+  return {
+    TYPES, on,
+    of(i) { if (!on || CUSTOM.has(i)) return NONE; if (!info) prepare(); return cache[i] || (cache[i] = make(i)); },
+    // recolour the LoD2 walls by type and give them a wall texture id (wpat), then teach the wall shader the textures
+    apply() {
+      if (!on) return;
+      const g = LGL.wallGeo, bid = LGL.wallBid, col = g.attributes.color.array, n = bid.length, wp = new Float32Array(n);
+      counts = {};
+      for (let i = 0; i < LGL.list.length; i++) if (!CUSTOM.has(i)) { const o = HT.of(i); counts[o.key] = (counts[o.key] || 0) + 1; LGL.bcol[i] = o.wall; }
+      for (let v = 0; v < n; v++) {
+        const b = bid[v]; if (CUSTOM.has(b)) continue;
+        const o = HT.of(b), c = o.wall; col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b; wp[v] = o.pat;
+      }
+      g.attributes.color.needsUpdate = true;
+      g.setAttribute('wpat', new THREE.BufferAttribute(wp, 1));
+      if (!FAC.on) return;
+      const m = LGL.wallMeshes[0].material, prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+      m.onBeforeCompile = (sh, r) => {
+        prev(sh, r);
+        sh.vertexShader = 'attribute float wpat;\nvarying float vHtPat;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vHtPat = wpat;');
+        sh.fragmentShader = 'varying float vHtPat;\n' + HT_GLSL + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= htPat(vMapUv * 4.0, vHtPat);');
+      };
+      m.customProgramCacheKey = () => key + '+ht1';
+      m.needsUpdate = true;
+    },
+    counts: () => counts,
+  };
+})();
+const NONE = {};
+// wall textures by id, uv in metres (x along the wall, y up); fades to flat where a pattern would shimmer
+const HT_GLSL = `
+float htHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float htPat(vec2 u, float k) {
+  if (k < 0.5) return 1.0;
+  vec2 fw = fwidth(u);
+  if (k < 1.5) {                                   // ribbed metal cladding, 0.25 m ribs
+    float a = fract(u.x / 0.25), r = smoothstep(0.0, 0.12, a) * (1.0 - smoothstep(0.42, 0.56, a));
+    return mix(0.94, 0.84 + 0.2 * r, clamp(1.0 - fw.x / 0.12, 0.0, 1.0));
+  }
+  if (k < 2.5) {                                   // concrete panels 3.0 x 2.8 m with dark joints and slight tone changes
+    vec2 s = vec2(3.0, 2.8), q = u / s, g = abs(fract(q) - 0.5) * s;
+    float j = 1.0 - smoothstep(0.02, 0.05 + max(fw.x, fw.y), min(s.x * 0.5 - g.x, s.y * 0.5 - g.y));
+    return (0.95 + 0.07 * htHash(floor(q))) * (1.0 - 0.28 * j * clamp(1.0 - max(fw.x, fw.y) / 0.25, 0.0, 1.0));
+  }
+  if (k < 3.5) {                                   // brick: 0.25 x 0.0833 m courses, running bond, light mortar
+    float row = floor(u.y / 0.0833); vec2 c = vec2(u.x / 0.25 + 0.5 * mod(row, 2.0), u.y / 0.0833);
+    vec2 g = fract(c); float m = step(g.x, 0.06) + step(g.y, 0.14);
+    float b = 0.88 + 0.2 * htHash(floor(c)), v = m > 0.0 ? 1.45 : b;
+    return mix(1.1, v, clamp(1.0 - fw.y / 0.05, 0.0, 1.0));   // far: brick + mortar average
+  }
+  float a = fract(u.y / 0.18);                    // vertical-joint boards seen as horizontal planks
+  return mix(1.0, a < 0.08 ? 0.6 : 0.93 + 0.1 * htHash(vec2(floor(u.y / 0.18), floor(u.x / 3.0))), clamp(1.0 - fw.y / 0.08, 0.0, 1.0));
+}
+`;
+window.__HT = HT;                                              // debug: __HT.counts(), __HT.of(i).key
+// ================================================================ HOUSE TYPES (end)
 function buildFacades() {
   const t0 = performance.now();
   const { polys } = wallPolys(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
@@ -977,9 +1159,11 @@ function buildFacades() {
   const DOORC = ['#5a3b27', '#3d3f44', '#7a5233', '#6b2f2a', '#2f4a5c'].map((h) => new THREE.Color(h));
   let nWin = 0;
   for (const p of polys) {
-    const b = list[p.b], kind = kinds[p.b]; if (kind === 'shed' || CUSTOM.has(p.b)) continue;
+    const b = list[p.b], kind = kinds[p.b]; if (CUSTOM.has(p.b)) continue;
+    const ht = HT.of(p.b);                                         // house type (HOUSE TYPES section); {} with ?notypes
+    if (kind === 'shed' && !ht.garage) continue;
     const LMF = FAC.skip && FAC.skip.has(p.b) ? 1 : 0;
-    const st = FAC_STYLE[kind], hb = (k) => hash(p.b * 7.31 + k);
+    const st = ht.st || FAC_STYLE[kind], hb = (k) => hash(p.b * 7.31 + k);
     // outward: away from the building's centre
     const sm = (p.s0 + p.s1) / 2, mx = p.rx * sm + p.nx * p.d, mz = p.rz * sm + p.nz * p.d;
     const out = (mx - b.c[0]) * p.nx + (mz - b.c[1]) * p.nz >= 0 ? 1 : -1, onx = p.nx * out, onz = p.nz * out;
@@ -1005,22 +1189,31 @@ function buildFacades() {
       tri3(blk.bands, A, B, B1, N, c); tri3(blk.bands, A, B1, A1, N, c);
       for (let k = 0; k < 6; k++) blk.bands.lm.push(LMF);
     };
-    const put = (arr, s, y, w, h, col, depth = 1) => {
+    const put = (arr, s, y, w, h, col, depth = 1, e = 0.004) => {
       if (arr === blk.far) return putFar(s, y, w, h, col);        // instance: basis X = (onz, 0, -onx), Y = up, Z = outward normal
-      const [x, yy, z] = W(s, y);
+      const [x, yy, z] = W(s, y, e);
       arr.push(onz * w, 0, -onx * w, 0, 0, h, 0, 0, onx * depth, 0, onz * depth, 0, x, yy, z, 1, col.r, col.g, col.b, LMF);
     };
     // does this wall face a street / square?
     let facing = 0;
     for (const e of [3, 6, 10, 14]) { const q = W(sm, 0, e); facing = Math.max(facing, street(q[0], q[2])); if (facing === 2) break; }
+    if (ht.garage) {                                               // house types: a garage gets one door on the street side
+      const dw = Math.min(2.6, L - 0.5), y = Math.max(b.g, p.y0) + 0.02;
+      if (facing && L > 2.6 && fits(sm - dw / 2, sm + dw / 2, y, y + 2.05, 0.03)) { put(blk.door, sm, y, dw, 2.05, ht.doorC); put(blk.far, sm, y, dw, 2.05, C.set('#5a5c5e')); }
+      continue;
+    }
     const centre = kind === 'shop' || (kind === 'house' && facing && b.f === '31001_1123');
     // building-wide choices
-    const frameC = kind === 'ind' ? GREYF : kind === 'big' ? (hb(1) < 0.5 ? ALU : WHITE) : hb(1) < 0.22 ? WOOD : WHITE;
-    const shutters = kind === 'house' && hb(2) < 0.3, shutC = SHUTTER_COLS[Math.floor(hb(3) * SHUTTER_COLS.length)];
-    const surround = (kind === 'house' || kind === 'shop') ? hb(12) < 0.7 : kind === 'big' && hb(12) < 0.25;
+    const frameC = ht.frameC || (kind === 'ind' ? GREYF : kind === 'big' ? (hb(1) < 0.5 ? ALU : WHITE) : hb(1) < 0.22 ? WOOD : WHITE);
+    const shutters = ht.shutters ?? (kind === 'house' && hb(2) < 0.3), shutC = ht.shutC || SHUTTER_COLS[Math.floor(hb(3) * SHUTTER_COLS.length)];
+    const surround = ht.surround ?? ((kind === 'house' || kind === 'shop') ? hb(12) < 0.7 : kind === 'big' && hb(12) < 0.25);
     const surC = new THREE.Color().copy(LGL.bcol[p.b]).multiplyScalar(hb(13) < 0.5 ? 0.82 : 1.0).lerp(hb(13) < 0.5 ? new THREE.Color('#8f8a80') : new THREE.Color('#ffffff'), 0.35);
-    const bay = st.bay[0] + hb(4) * st.bay[1], ww = st.w[0] + hb(5) * st.w[1], wh = st.h[0] + hb(6) * st.h[1];
+    const bay = st.bay[0] + hb(4) * st.bay[1], wh = st.h[0] + hb(6) * st.h[1];
     const nb = Math.max(1, Math.floor((L - 0.8) / bay)), bw = L / nb;
+    const ww = ht.ribbon ? Math.max(0.8, bw - ht.ribbon) : st.w[0] + hb(5) * st.w[1];   // ribbon windows fill the bay
+    // house types: balconies on this wall? (every balEvery-th bay, from the first upper floor)
+    const balWall = ht.balcony && L >= 5 && nb >= 2 && (ht.balOn === 'any' || (ht.balOn === 'back' ? !facing : facing));
+    const balOff = Math.floor(hash(p.start * 0.37) * 2) % (ht.balEvery || 2);
     const yBase = Math.max(b.g, p.y0) + 0.1;
     const sparse = !facing && kind === 'house';
     const doorBay = facing && L > 3.2 ? Math.floor(nb * (0.25 + hb(7) * 0.5)) : -1;
@@ -1055,21 +1248,35 @@ function buildFacades() {
       for (let i = 0; i < nb; i++) {
         if (sparse && hash(p.start + i * 3.3 + f * 17.1) < 0.3) continue;
         const sc = p.s0 + (i + 0.5) * bw, y = floorY + st.sill;
+        if (balWall && i % ht.balEvery === balOff && balcony(sc, floorY)) continue;
         if (fits(sc - ww / 2, sc + ww / 2, y, y + wh)) addWin(sc, y);
         else if (fits(sc - ww * 0.35, sc + ww * 0.35, y, y + wh * 0.8)) addWin(sc, y, 0.7, 0.8);       // smaller attic window in a gable
       }
       // cornice at the floor line (offices and some houses)
-      if ((kind === 'big' || hb(10) < 0.4) && kind !== 'ind') band(floorY - 0.05, 0.16, 0.07, C.copy(wcol).multiplyScalar(0.9));
+      if ((ht.cornice ?? ((kind === 'big' || hb(10) < 0.4) && kind !== 'ind'))) band(floorY - 0.05, 0.16, 0.07, C.copy(wcol).multiplyScalar(0.9));
     }
     // stone plinth along the bottom
-    if (kind !== 'ind') {
+    if (kind !== 'ind' && ht.plinth !== null) {
       const g0 = Math.min(terrH(...xz(p.s0)), terrH(...xz(p.s1))) - 0.4;
-      band(g0, yBase + 0.45 - g0, 0.05, C.set(hb(11) < 0.5 ? '#8d8a84' : '#a39c90'), true);
+      band(g0, yBase + 0.45 - g0, 0.05, ht.plinth || C.set(hb(11) < 0.5 ? '#8d8a84' : '#a39c90'), true);
+    }
+    // house types: balcony = slab + railing (glass, bars or a solid parapet) + side panels, with a French door behind
+    function balcony(sc, fy) {
+      const w = Math.min(bw * ht.balW, 4.6), D = ht.balD, hr = ht.rail === 'solid' ? 1.05 : 1.0;
+      if (w < 1.6 || !fits(sc - w / 2, sc + w / 2, fy + 0.05, fy + 2.35, 0.08)) return false;
+      put(blk.sign, sc, fy - 0.14, w, 0.18, ht.slabC, D / 0.09);
+      if (ht.rail === 'glass') put(blk.glass, sc, fy + 0.04, w, hr, C.setRGB(0.32, 0.38, 0.44), 1, D - 0.06);
+      else put(blk.sign, sc, fy + 0.04, w, hr, ht.rail === 'solid' ? C.copy(ht.railC).multiplyScalar(0.96) : ht.railC, ht.rail === 'solid' ? 1.2 : 0.4, D - 0.05);
+      for (const sd of [-1, 1]) put(blk.sign, sc + sd * (w / 2 - 0.03), fy + 0.04, 0.06, hr, ht.rail === 'glass' ? ht.frameC : ht.railC, D / 0.09);
+      addWin(sc, fy + 0.1, Math.min(1.25, (w - 0.5) / ww), 2.1 / wh, true);
+      return true;
     }
     function xz(s) { const q = W(s, 0); return [q[0], q[2]]; }
-    function addWin(sc, y, kw = 1, kh = 1) {
+    function addWin(sc, y, kw = 1, kh = 1, door = false) {
       const w = ww * kw, h = wh * kh;
       put(blk.frame, sc, y, w, h, frameC);
+      // house types: roller shutter, partly lowered on some windows
+      if (ht.roll && !door && hash(p.start * 2.3 + sc * 1.7 + y * 0.9) < 0.4) { const f = 0.15 + hash(sc * 3.3 + y) * 0.85; put(blk.sign, sc, y + h * (1 - f), w * 0.96, h * f, ht.rollC, 0.25, 0.03); }
       const curtain = hash(p.start * 1.7 + sc * 3.1 + y) < 0.12;
       const g = curtain ? 0.42 + hash(sc + y) * 0.2 : 0.05 + hash(sc * 2.1 + y * 1.3) * 0.05;
       put(blk.glass, sc, y, w, h, curtain ? C.setRGB(g, g * 0.97, g * 0.9) : C.setRGB(g, g * 1.15, g * 1.35));
@@ -3579,6 +3786,7 @@ async function init(real, token) {
       if (!GOOGLE_MODE) { FAC.skip = googleSet(); GF.noBake = true; landmarkMask(FAC.skip); }
       await setupGoogle(token); googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
     }
+    HT.apply();                                                  // house types: wall colours / textures by type
     if (FAC.on) buildFacades();
     scene.fog = new THREE.Fog(SKY, 350, 1800);
     camera.far = 3000; camera.updateProjectionMatrix();
