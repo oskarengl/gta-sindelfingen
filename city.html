@@ -1994,6 +1994,16 @@ function oldTown() {
   // gabled house, dark-brown timber on cream over a pale stone ground floor with round-arched windows
   fw([-185.8, -209.4], { name: 'Haus der Familie', pal: 'darkbrown', timber: 'upper', infill: '#efe8d6', col: '#efe8d6', base: 'stone', baseH: 3.0, gf: 3.1,
     gfWin: [1.0, 1.6], frame: '#f2efe8', door: { u: 0.6, w: 1.2, h: 2.4, arch: 'round', col: '#5a3b27' }, roof: { kind: 'brown' } });
+  // Bachstraße 28 ("Bachstraße 28 in Sindelfingen 01"): white three-storey corner house, shop floor under a brown awning
+  fw([-550.4, -107.2], { name: 'Bachstraße 28', pal: 'grey', timber: 'none', col: '#f3f2ee', frame: '#f4f3ef', gf: 3.1, base: 'plaster', gfWin: [1.6, 1.8], gfY: 0.5,
+    win: [1.0, 1.3], bands: [{ y: 2.9, h: 0.45, col: '#5a3e2c' }], door: { u: 0.3, w: 1.2, h: 2.3, col: '#4a3a30' }, roof: { kind: 'brown' } });
+  // Wurmbergstraße 40 (+ 40/1, 42, one LoD2 footprint) ("Gebäude in der Wurmbergstraße Sindelfingen 01/02"): 1980s flats, rough cream render,
+  // red tile roofs, white windows
+  fw([-400.9, -188.5], { name: 'Wurmbergstraße 40', timber: 'none', col: '#ece6da', frame: '#f6f5f0', win: [1.1, 1.3], gf: 2.9, plinth: 0.4, roof: { kind: 'tiles' } });
+  // Wurmbergstraße 46, 48 ("Gebäude in der Wurmbergstraße Sindelfingen 04"): old pair of houses, ochre (48) and pale
+  // cream (46) render over a stone plinth, olive shutters, red tiles
+  fw([-481.4, -164.6], { name: 'Wurmbergstraße 48', timber: 'none', col: '#d9c27a', shutter: '#7d7a3a', frame: '#f2efe4', win: [0.85, 1.15], plinth: 0.9, roof: { kind: 'tiles' } });
+  fw([-469.5, -165.8], { name: 'Wurmbergstraße 46', timber: 'none', col: '#ebe3c0', shutter: '#7d7a3a', frame: '#f2efe4', win: [0.8, 1.1], plinth: 0.9, roof: { kind: 'tiles' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
