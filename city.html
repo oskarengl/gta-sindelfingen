@@ -2181,24 +2181,47 @@ function buildRestyled() {
   // ---- Erlöserkirche (Methodist, 1960s): steep A-frame slate roof almost to the ground, glazed gable triangle, low white
   // entrance annex with orange doors and a timber canopy ("Erlöserkirche Sindelfingen 01/02")
   restyle([-424, -419], { name: 'Erlöserkirche', seed: 1962, wall: { kind: 'plaster', col: '#eceae4', noise: '110,110,110' },
-    wallFor: (W) => W.top < 5 ? { kind: 'plaster', col: '#8e9297', noise: '60,60,60' } : null,
-    rows: [{ kind: 'ribbon', y: 0.5, h: 1.8, minL: 6, margin: 1.2, mull: 0.9, frame: '#e2a52a', when: (W) => W.top < 5 }],
-    doors: [{ w: 1.3, h: 2.3, col: '#e09a2a', glass: false }],
+    wallFor: (W) => W.top < 5 ? { kind: 'plaster', col: '#9aa3b0', noise: '60,60,70' } : (W.L > 16 ? { kind: 'concrete', col: '#3b4250' } : { kind: 'plaster', col: '#e8e4d8', noise: '110,108,100' }),
+    rows: [{ kind: 'ribbon', y: 0.5, h: 1.8, minL: 6, margin: 1.2, mull: 0.9, frame: '#e0a82a', when: (W) => W.top < 5 }],
+    doors: [{ w: 1.3, h: 2.3, col: '#e0a82a', glass: false }],
     paint: (g, W) => { if (W.top < 6 || W.L > 16) return; const a = W.L * 0.18, b = W.L * 0.82, y0 = 2.6, yt = W.top - 1.0;
+      g.strokeStyle = '#a0653a'; g.lineWidth = 0.45; g.beginPath(); g.moveTo(a - 0.3, y0 - 0.2); g.lineTo(W.L / 2, yt + 0.35); g.lineTo(b + 0.3, y0 - 0.2); g.stroke();
       g.fillStyle = '#2a3540'; g.beginPath(); g.moveTo(a, y0); g.lineTo(b, y0); g.lineTo(W.L / 2, yt); g.closePath(); g.fill();
-      g.strokeStyle = '#d9dcdc'; g.lineWidth = 0.09; g.beginPath(); for (let k = 1; k < 6; k++) { const x = a + (b - a) * k / 6; g.moveTo(x, y0); g.lineTo(x, y0 + (yt - y0) * (1 - Math.abs(x - W.L / 2) / ((b - a) / 2))); }
+      g.strokeStyle = '#8fa8bf'; g.lineWidth = 0.09; g.beginPath(); for (let k = 1; k < 6; k++) { const x = a + (b - a) * k / 6; g.moveTo(x, y0); g.lineTo(x, y0 + (yt - y0) * (1 - Math.abs(x - W.L / 2) / ((b - a) / 2))); }
       for (let y = y0 + 1.4; y < yt; y += 1.4) { const hw = (b - a) / 2 * (1 - (y - y0) / (yt - y0)); g.moveTo(W.L / 2 - hw, y); g.lineTo(W.L / 2 + hw, y); } g.stroke(); },
-    roof: { kind: 'slate', tint: '#9aa0a8' } });
-  // ---- Kirche Zur Heiligsten Dreifaltigkeit (Catholic): white tower with a dark pointed spire, red-rendered nave under a
-  // red tile roof ("Dreifaltigkeitskirche Sindelfingen von Wilhelm Hörmann Straße")
-  restyle([411, 181], { name: 'Dreifaltigkeitskirche', seed: 1958, wall: { kind: 'plaster', col: '#c8573f', noise: '90,40,30' },
-    rows: [{ y: 2.2, h: 4.2, w: 1.0, bay: 3.2, margin: 1.5, arch: 'round', minL: 6, frame: '#d9d4c8', when: (W) => W.top < 22 },
-      { when: (W) => W.top > 22, kind: 'arcade', y: -3.6, h: 2.8, n: 2, bay: 1.6, margin: 0.9, surround: '#d8d4ca', col: 0.4, louvre: true, minL: 4 }],
-    doors: [{ w: 1.8, h: 2.8, col: '#5a3b27', arch: 'round' }],
-    extras: (ctx) => { for (const W of ctx.walls) if (W.top > 22 && W.L > 4 && W.L < 9) wallClock(ctx.grp, W, W.L / 2, ctx.g0 + W.top - 6.2, 0.85, { face: '#2a2a2a', ring: '#c9a85a', hands: '#d8b866' }); },
-    tower: { min: 22, pyramid: { h: 10, over: 0.35, kind: 'slate', tint: '#7a8088', ball: true } },
-    wallFor: (W) => W.top > 22 ? { kind: 'plaster', col: '#eeece5', noise: '110,110,105' } : null,
-    roof: { kind: 'tiles' } });
+    extras: (ctx) => { for (const W of ctx.walls) { if (W.top < 6 || W.L > 16) continue;   // timber entrance canopy on steel posts, yellow door
+        const c = W.L / 2; ctx.acc.box(W, c - 3.5, c + 3.5, 3.0, 3.4, 0, 4.0, '#b0743f'); for (const u of [c - 3.3, c + 3.3]) for (const e of [1.5, 3.8]) ctx.acc.box(W, u - 0.07, u + 0.07, 0, 3.0, e - 0.07, e + 0.07, '#5a5f66');
+        ctx.acc.box(W, c - 0.7, c + 0.7, 0, 2.3, 0, 0.1, '#e0a82a'); break; } },
+    roof: { kind: 'slate', tint: '#7d8696' } });
+  // ---- Kirche Zur Heiligsten Dreifaltigkeit (Catholic, 1950s; "Dreifaltigkeitskirche Sindelfingen 20/24"): pale cream
+  // hall with grey stone strips on the corners, a steep dark slate gable roof, a tall narrow glass grid and a round rose
+  // window in the street gable, a flat porch on slim columns, a slim cream tower with a louvre band and a dark spire.
+  { const isTower = (W) => W.top > 22;
+    restyle([411, 181], { name: 'Dreifaltigkeitskirche', seed: 1958, wall: { kind: 'plaster', col: '#d8d2c2', noise: '105,100,92' },
+      wallFor: (W) => isTower(W) ? { kind: 'plaster', col: '#d4cfc0', noise: '105,100,92' } : null,
+      quoins: { col: '#a9a699', w: 0.5, h: 99 },
+      rows: [{ y: 2.0, h: 5.2, w: 0.7, bay: 2.6, margin: 1.6, minL: 10, frame: '#c9c3b2', glass0: '#56677a', glass1: '#7c90a6', glass2: '#a7b9cb', sill: false, when: (W) => !isTower(W) && W.top < 22 },
+        { when: isTower, kind: 'arcade', y: -4.2, h: 3.0, n: 2, bay: 1.4, margin: 0.9, surround: '#5a5a5a', col: 0.35, louvre: true, minL: 4 }],
+      doors: [],
+      paint: (g, W) => {   // street gable: tall glass grid with a rose window above
+        if (isTower(W) || W.L < 7 || W.L > 18 || W.top < 10) return;
+        const cx = W.L / 2; box2(g, cx - 1.5, 3.6, cx + 1.5, 12.6, '#3b4048');
+        g.fillStyle = '#c9c3b2'; for (let x = cx - 1.5; x <= cx + 1.51; x += 0.75) g.fillRect(x - 0.04, 3.6, 0.08, 9); for (let y = 3.6; y <= 12.61; y += 1.0) g.fillRect(cx - 1.5, y - 0.04, 3, 0.08);
+        g.fillStyle = '#b8b2a2'; g.beginPath(); g.arc(cx, 14.4, 1.3, 0, Math.PI * 2); g.fill(); g.fillStyle = '#3b4048'; g.beginPath(); g.arc(cx, 14.4, 0.95, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#b8b2a2'; g.lineWidth = 0.1; g.beginPath(); for (let k = 0; k < 8; k++) { const t = k * Math.PI / 4; g.moveTo(cx, 14.4); g.lineTo(cx + Math.cos(t) * 0.95, 14.4 + Math.sin(t) * 0.95); } g.stroke();
+        box2(g, cx - 1.2, 0, cx + 1.2, 2.8, '#4a3a2c');
+      },
+      extras: (ctx) => {
+        for (const W of ctx.walls) {
+          if (isTower(W) && W.L > 4 && W.L < 9) wallClock(ctx.grp, W, W.L / 2, ctx.g0 + W.top - 7.0, 0.8, { face: '#2a2a2a', ring: '#c9a85a', hands: '#d8b866' });
+          if (!isTower(W) && W.L >= 7 && W.L <= 18 && W.top >= 10) {   // flat porch on 4 slim columns
+            const cx = W.L / 2; ctx.acc.box(W, cx - 4, cx + 4, 3.3, 3.6, 0, 3.0, '#cfc9b8');
+            for (const u of [cx - 3.7, cx - 1.2, cx + 1.2, cx + 3.7]) ctx.acc.box(W, u - 0.12, u + 0.12, 0, 3.3, 2.7, 2.94, '#cfc9b8');
+          }
+        }
+      },
+      tower: { min: 22, pyramid: { h: 7, over: 0.3, kind: 'slate', tint: '#6a7078', ball: true } },
+      roof: { kind: 'slate', tint: '#8a9098' } }); }
   // ---- Bahnhof (1914): yellow sandstone ashlar, round-arched windows below, framed windows above, red hipped roofs,
   // a small round stair tower ("Bahnhof Sindelfingen 01")
   restyle([-274, 558], { name: 'Bahnhof', seed: 1914, wall: { kind: 'ashlar', cols: ['#c9a35e', '#bf9852', '#d1ad6a', '#c49c58'], mortar: '#a88a52', ch: [0.4, 0.55] },
@@ -2234,7 +2257,12 @@ function buildRestyled() {
     zones: [{ y0: -2, y1: 2.6, mat: { kind: 'concrete', col: '#e6e3da' } }],
     rows: [{ kind: 'ribbon', y: 0.3, h: 2.0, minL: 6, margin: 0.8, mull: 1.1, frame: '#e9e6de' }],
     doors: [{ w: 2.0, h: 2.3, col: '#5a4a3a', glass: true }], roof: { kind: 'dark' } });
-  restyle('DEBW_001000spJgA', { name: 'Christuskirche (annex)', seed: 1960, wall: { kind: 'concrete', col: '#d8c9a4' }, rows: [], doors: [], roof: { kind: 'gravel' } });
+  // the slim twin-slab concrete campanile ("Blick auf die Christuskirche Sindelfingen 01", "Christuskirche Sindelfingen 10")
+  // is not in LoD2: two 28 m sand-coloured slabs with a dark gap, placed beside the annex on its longest wall
+  restyle('DEBW_001000spJgA', { name: 'Christuskirche (annex)', seed: 1960, wall: { kind: 'concrete', col: '#d8c9a4' }, rows: [], doors: [], roof: { kind: 'gravel' },
+    extras: (ctx) => { const W = ctx.walls.reduce((a, w) => w.L > a.L ? w : a, ctx.walls[0]); const u = W.L + 2.5;
+      ctx.acc.box(W, u, u + 3.0, 0, 28, 1.0, 2.2, '#d8c48a'); ctx.acc.box(W, u, u + 3.0, 0, 28, 2.7, 3.9, '#d8c48a');
+      ctx.acc.box(W, u + 0.2, u + 2.8, 22, 26, 2.2, 2.7, '#2a2a2a'); ctx.acc.box(W, u + 1.4, u + 1.6, 28, 31, 2.35, 2.55, '#cfd2d4'); ctx.acc.box(W, u + 0.8, u + 2.2, 29.6, 29.8, 2.35, 2.55, '#cfd2d4'); } });
   // ---- Volksbank (Calwer Straße/Rathausplatz, new building): dark blue-grey block, window bands with coloured panels
   // ("Gebäude und Straßenansichten von Sindelfingen 02")
   { const rows = [{ kind: 'ribbon', y: 0.3, h: 3.0, minL: 5, margin: 0.6, mull: 2.2, frame: '#2e3240' }];
