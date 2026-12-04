@@ -1944,6 +1944,18 @@ function oldTown() {
   // ground floor, white shutters, steep orange tile roof
   fw([-187.8, -336.0], { name: 'Obere Vorstadt 28', pal: 'oxblood', timber: 'upper', infill: '#e9c99a', col: '#e9c99a', shutter: '#eeeae2', base: 'stone', baseH: 2.8,
     roof: { kind: 'tiles', tint: '#ffcf9e' } });
+  // Hintere Gasse 14 (photo 389): new house clad in grey-brown larch boards, wide windows, glazed ground floor
+  restyle([-274.5, -71.3], { name: 'Hintere Gasse 14', seed: 2014, wall: { kind: 'ribbed', col: '#9e8f7b', pitch: 0.16 },
+    rows: [{ kind: 'ribbon', y: 0.4, h: 2.2, minL: 4, margin: 0.8, mull: 1.4, frame: '#3a3a3a' }, { y: 3.6, h: 1.5, w: 2.4, bay: 3.2, margin: 0.8, frame: '#3a3a3a', sill: false }, { y: 6.4, h: 1.1, w: 1.8, bay: 3.0, margin: 1.4, frame: '#3a3a3a', sill: false, minL: 3 }],
+    doors: [], roof: { kind: 'slate', tint: '#c0c4c8' } });
+  // Hintere Gasse 29 (photo 393): grey-white plastered house, dark corner posts, round-arched wooden gate, tile roof
+  // with a dormer
+  fw([-279.2, -117.3], { name: 'Hintere Gasse 29', pal: 'darkbrown', timber: 'none', col: '#d9dbd8', frame: '#f2f1ec', base: 'plaster',
+    door: { u: 0.15, w: 2.0, h: 2.5, arch: 'round', col: '#5b3426' }, dormers: { w: 1.0, h: 1.0, bay: 4.0, col: '#ecebe6', roofCol: '#a34a2c' } });
+  // Doppelscheune Hintere Gasse 36/38 (photo 404): double barn, black timber on white over a stone ground floor with
+  // a red round-arched door and big dark board gates
+  for (const [at, nm, door] of [[[-224.1, -124.4], 'Doppelscheune Hintere Gasse 36', { u: 0.35, w: 1.8, h: 2.4, arch: 'round', col: '#b3241e' }], [[-217.0, -120.3], 'Doppelscheune Hintere Gasse 38', { u: 0.5, w: 3.0, h: 3.0, col: '#3a3029' }]])
+    fw(at, { name: nm, pal: 'black', timber: 'upper', base: 'stone', baseH: 2.9, gf: 3.0, gfWin: false, win: [0.7, 0.9], bay: 3.0, door, roof: { kind: 'tiles', tint: '#e8b8a0' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
