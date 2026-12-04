@@ -2075,33 +2075,53 @@ function oldTown() {
       ...[4.1, 7.0, 9.9, 12.8].map((y) => ({ y, h: 1.3, w: 0.85, bay: 2.1, margin: 1.0, sill: false, frame: '#ece7dc', shutter: '#2f4566' }))],
     doors: [], roof: { kind: 'tiles', tint: '#d9c8c0' } });
 }
+// ---- Blender-made landmark models (see blender/README.md): the GLB origin is the LGL building centre at its ground
+// height, Blender X/Y/Z = game x/-z/y, so it drops in at (c[0], g, c[1]). The LoD2 walls/roofs are hidden via CUSTOM.
+function glbLandmark(file, id, name, fallback) {
+  const bi = LGL.list.findIndex((b) => b.id === id); if (bi < 0) { console.warn('glbLandmark: no building', id); return; }
+  const b = LGL.list[bi]; CUSTOM.add(bi);
+  const grp = new THREE.Group(); grp.position.set(b.c[0], b.g, b.c[1]); grp.name = name; scene.add(grp);
+  (window.__restyled ||= []).push({ name, bi, g0: b.g, walls: [], grp, glb: file });
+  new GLTFLoader().load(`assets/landmarks/${file}.glb`, (gl) => {
+    gl.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.map ? 0xffffff : m.color });
+      if (o.material.map) { o.material.map.anisotropy = 4; }
+      o.castShadow = true; o.receiveShadow = true;
+    });
+    grp.add(gl.scene); grp.updateMatrixWorld(true);
+  }, undefined, (e) => { console.warn('glbLandmark failed, using fallback', file, e); scene.remove(grp); if (fallback) fallback(); });
+}
 function buildRestyled() {
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
   const SAND = { kind: 'ashlar', cols: ['#c4b596', '#b6a789', '#cdbfa1', '#ab9d82', '#c0af8f', '#a09480', '#b9ab90'], mortar: '#cfc5ae' };
   const tower = (W) => W.top > 24;
-  restyle([-120, -224], {
-    seed: 1083, wall: SAND,
-    rows: [
-      { when: (W) => W.top < 9.5 && !tower(W), y: 2.4, h: 2.3, w: 1.05, arch: 'round', bay: 4.4, margin: 1.6, surround: '#d6cbb0', sw: 0.1, minL: 3 },
-      { when: (W) => W.top >= 9.5 && W.top < 20 && !tower(W), y: -3.4, h: 1.7, w: 0.8, arch: 'round', bay: 3.6, margin: 1.4, surround: '#d6cbb0', sw: 0.1, minL: 3 },
-      { when: tower, kind: 'arcade', y: -3.2, h: 2.2, n: 5, bay: 1.05, margin: 0.9, surround: '#d9cfb4', col: 0.24, louvre: true },
-      { when: tower, kind: 'arcade', y: -7.2, h: 2.5, n: 4, bay: 1.25, margin: 0.9, surround: '#d9cfb4', col: 0.3, louvre: true },
-      { when: tower, y: 9, h: 1.0, w: 0.28, n: 1, arch: 'round', sill: false },
-      { when: tower, y: 16, h: 1.0, w: 0.28, n: 1, arch: 'round', sill: false },
-    ],
-    ledges: [
-      { when: tower, y: -3.85, h: 0.22, d: 0.18, col: '#cbbfa2' },
-      { when: tower, y: -7.85, h: 0.22, d: 0.18, col: '#cbbfa2' },
-      { when: tower, y: -10.9, h: 0.22, d: 0.18, col: '#cbbfa2' },
-    ],
-    doors: [{ at: [-139.3, -224], w: 1.9, h: 3.3, arch: 'round', col: '#4a3222', surround: '#d6cbb0' }],
-    tower: { min: 24, pyramid: { h: 3.4, over: 0.45, kind: 'slate', ball: true } },
-    roof: { kind: 'dark', alt: { kind: 'slate', when: (c) => c[0] > -104.2 } },
-    extras(ctx) {
-      for (const W of ctx.walls) if (tower(W) && W.L > 5) wallClock(ctx.grp, W, W.L / 2, ctx.g0 + W.top - 9.6, 1.05, { face: '#b5432c', ring: '#2b4f9b', hands: '#e0bb52' });
-    },
+  // Blender model (blender/martinskirche.py -> assets/landmarks/martinskirche.glb); the painted restyle stays as the fallback
+  glbLandmark('martinskirche', 'DEBW_001000spCkW', 'Martinskirche', () => {
+    restyle([-120, -224], {
+      seed: 1083, wall: SAND,
+      rows: [
+        { when: (W) => W.top < 9.5 && !tower(W), y: 2.4, h: 2.3, w: 1.05, arch: 'round', bay: 4.4, margin: 1.6, surround: '#d6cbb0', sw: 0.1, minL: 3 },
+        { when: (W) => W.top >= 9.5 && W.top < 20 && !tower(W), y: -3.4, h: 1.7, w: 0.8, arch: 'round', bay: 3.6, margin: 1.4, surround: '#d6cbb0', sw: 0.1, minL: 3 },
+        { when: tower, kind: 'arcade', y: -3.2, h: 2.2, n: 5, bay: 1.05, margin: 0.9, surround: '#d9cfb4', col: 0.24, louvre: true },
+        { when: tower, kind: 'arcade', y: -7.2, h: 2.5, n: 4, bay: 1.25, margin: 0.9, surround: '#d9cfb4', col: 0.3, louvre: true },
+        { when: tower, y: 9, h: 1.0, w: 0.28, n: 1, arch: 'round', sill: false },
+        { when: tower, y: 16, h: 1.0, w: 0.28, n: 1, arch: 'round', sill: false },
+      ],
+      ledges: [
+        { when: tower, y: -3.85, h: 0.22, d: 0.18, col: '#cbbfa2' },
+        { when: tower, y: -7.85, h: 0.22, d: 0.18, col: '#cbbfa2' },
+        { when: tower, y: -10.9, h: 0.22, d: 0.18, col: '#cbbfa2' },
+      ],
+      doors: [{ at: [-139.3, -224], w: 1.9, h: 3.3, arch: 'round', col: '#4a3222', surround: '#d6cbb0' }],
+      tower: { min: 24, pyramid: { h: 3.4, over: 0.45, kind: 'slate', ball: true } },
+      roof: { kind: 'dark', alt: { kind: 'slate', when: (c) => c[0] > -104.2 } },
+      extras(ctx) {
+        for (const W of ctx.walls) if (tower(W) && W.L > 5) wallClock(ctx.grp, W, W.L / 2, ctx.g0 + W.top - 9.6, 1.05, { face: '#b5432c', ring: '#2b4f9b', hands: '#e0bb52' });
+      },
+    });
   });
   // ---- Mittleres Rathaus (19th c., now Galerie der Stadt): cream plaster, rusticated grey stone ground floor,
   // round-arched windows with light surrounds, cornice, hipped tile roof with small hipped dormers, clock turret.
