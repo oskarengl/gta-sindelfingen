@@ -1976,6 +1976,13 @@ function oldTown() {
   // Hintere Gasse 39 ("Hintere Gasse 39 (Sindelfingen)"): dark-brown timber on cream, blue window frames, stone steps
   fw([-230.2, -143.9], { name: 'Hintere Gasse 39', pal: 'darkbrown', timber: 'all', infill: '#efe6cf', col: '#efe6cf', frame: '#3f6fa8', plinth: 0.9,
     door: { u: 0.4, w: 1.1, h: 2.2, col: '#7a4a2a' } });
+  // Pfarrhaus Stiftstraße 3 ("Pfarrhaus Stiftstraße Nr. 3 Sindelfingen 01"): ochre villa around 1900, green shutters,
+  // sandstone window surrounds and plinth, red tile roof with a dormer
+  fw([-78.3, -263.8], { name: 'Pfarrhaus Stiftstraße 3', pal: 'ochre', timber: 'none', col: '#d9b978', shutter: '#3f6a3c', surround: '#cdb28a', frame: '#f2efe6',
+    base: 'stone', baseH: 1.1, win: [1.0, 1.45], bay: 2.6, door: { u: 0.8, w: 1.2, h: 2.4, col: '#5a3b27' }, roof: { kind: 'tiles' },
+    dormers: { w: 1.6, h: 1.1, bay: 5.0, col: '#d9b978', roofCol: '#a5492b' } });
+  // Stiftstraße 12 ("Gebäude Stiftstraße Nr 12, Sindelfingen 01"): steep-gabled house, brown timber on white, green shutters
+  fw([-58.5, -231.0], { name: 'Stiftstraße 12', pal: 'brown', timber: 'upper', shutter: '#3f6a3c', plinth: 0.6, roof: { kind: 'tiles', tint: '#ffd2b0' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
