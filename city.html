@@ -2445,6 +2445,22 @@ function buildRestyled() {
       ...[4.0, 6.8, 9.6, 12.4].map((y) => ({ y, h: 1.5, w: 1.4, bay: 2.8, margin: 1.0, frame: '#f6f6f2', when: (W) => W.top > y + 1.8 }))],
     ledges: [3.6, 6.4, 9.2, 12.0].map((y) => ({ y, h: 0.2, d: 1.2, col: '#d4d6d4', when: (W) => W.L > 10 && W.top > y + 2 })),
     doors: [], roof: { kind: 'gravel' } });
+  // ---- Marktplatz 11, Kochlöffel ("Kochlöffel am Marktplatz 11 Sindelfingen 01"): cream post-war house with a sandstone
+  // ground floor, shop windows and a passage, brown tile roof
+  restyle([-35.9, 83.2], { name: 'Marktplatz 11', seed: 1956, wall: { kind: 'plaster', col: '#efe6cc', noise: '100,98,90' },
+    zones: [{ y0: -2, y1: 3.4, mat: { kind: 'ashlar', cols: ['#c9a874', '#bf9d68', '#d2b27e'], mortar: '#b39668', ch: [0.5, 0.7] } }],
+    rows: [{ kind: 'ribbon', y: 0.4, h: 2.5, minL: 4, margin: 0.8, mull: 2.0, frame: '#e9e6dc' },
+      ...[4.2, 7.0].map((y) => ({ y, h: 1.5, w: 1.2, bay: 2.6, margin: 1.0, frame: '#f6f4ee', when: (W) => W.top > y + 1.8 }))],
+    bands: [{ y: 3.4, h: 0.45, col: '#2aa39c', when: (W) => W.L > 6 }], doors: [], roof: { kind: 'brown' } });
+  // ---- Marktplatz 5, former Hotel Linde ("Ehemaliges Hotel Linde am Marktplatz Sindelfingen 01"): salmon-pink four-storey
+  // hotel with a dark slate top floor, shop canopy and a sandstone pier
+  restyle([-58.8, 135.9], { name: 'Marktplatz 5 (Hotel Linde)', seed: 1960, wall: { kind: 'plaster', col: '#e8c4b4', noise: '100,94,90' },
+    zones: [{ y0: -2, y1: 3.3, mat: { kind: 'plaster', col: '#ddd6cc', noise: '60,60,60' } },
+      { y0: -3.0, y1: 'top', mat: { kind: 'plaster', col: '#3d3f44', noise: '40,40,40' } }],
+    rows: [{ kind: 'ribbon', y: 0.3, h: 2.6, minL: 4, margin: 0.6, mull: 2.0, frame: '#3a3d40' },
+      ...[4.0, 6.9, 9.8].map((y) => ({ y, h: 1.5, w: 1.2, bay: 2.6, margin: 1.0, frame: '#f6f4ee', when: (W) => W.top > y + 4.2 })),
+      { y: -2.3, h: 1.3, w: 1.1, bay: 2.6, margin: 1.0, frame: '#d8dadc' }],
+    ledges: [{ y: 3.3, h: 0.2, d: 1.4, col: '#e6e3dc' }], doors: [], roof: { kind: 'slate' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
