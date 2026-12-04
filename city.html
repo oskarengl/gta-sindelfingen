@@ -1969,6 +1969,13 @@ function oldTown() {
   // Calwer Straße 1 (photo 64, IGMG): long white two-storey house with shop windows below, dark-red tile roof
   fw([-390.8, 248.9], { name: 'Calwer Straße 1', pal: 'grey', timber: 'none', col: '#f1f0ec', frame: '#f4f3ef', gfWin: [1.8, 1.7], gfY: 0.5, gfBay: 3.0,
     door: { u: 0.5, w: 1.6, h: 2.3, col: '#3e3e3e' }, roof: { kind: 'tiles', tint: '#b07a70' } });
+  // Hintere Gasse 11 ("Hintere Gasse 11 (Sindelfingen)"): dark-red half-timbering on white over a stone ground floor,
+  // red-framed dormers in a steep tile roof
+  fw([-274.3, -40.9], { name: 'Hintere Gasse 11', pal: 'darkred', timber: 'upper', base: 'stone', baseH: 1.2, frame: '#f2efe8',
+    dormers: { w: 1.0, h: 1.0, bay: 3.0, col: '#9a3a2c', roofCol: '#8a3a26' } });
+  // Hintere Gasse 39 ("Hintere Gasse 39 (Sindelfingen)"): dark-brown timber on cream, blue window frames, stone steps
+  fw([-230.2, -143.9], { name: 'Hintere Gasse 39', pal: 'darkbrown', timber: 'all', infill: '#efe6cf', col: '#efe6cf', frame: '#3f6fa8', plinth: 0.9,
+    door: { u: 0.4, w: 1.1, h: 2.2, col: '#7a4a2a' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
