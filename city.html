@@ -2205,6 +2205,20 @@ function buildRestyled() {
     zones: [{ y0: -3.0, y1: 'top', mat: { kind: 'ribbed', col: '#7d8187', pitch: 0.3 } }],
     rows: [0.9, 3.8, 6.7, 9.6, 12.5].map((y) => ({ y, h: 1.5, w: 1.2, bay: 2.6, margin: 0.9, frame: '#5a5e63', sill: false, when: (W) => W.top > y + 1.8 })),
     ledges: [{ y: 'top', any: true, h: 0.3, d: 0.4, col: '#55595e' }], doors: [{ w: 1.3, h: 2.3, col: '#4a4e53' }], roof: { kind: 'slate', tint: '#b8bcc0' } });
+  // ---- Gartenstraße 1 ("Gebäude Gartenstraße 1 Sindelfingen 01"): white villa around 1900, ochre storey bands and
+  // plinth, round-arched ground-floor windows, ochre shutters above, red tile roof with dormers
+  restyle([90.7, 244.6], { name: 'Gartenstraße 1', seed: 1902, wall: { kind: 'plaster', col: '#f1efe8', noise: '110,105,95' },
+    zones: [{ y0: -2, y1: 0.9, mat: { kind: 'plaster', col: '#d6a64a', noise: '120,90,40' } }],
+    bands: [{ y: 3.4, h: 0.3, col: '#d6a64a' }, { y: 6.4, h: 0.3, col: '#d6a64a' }],
+    rows: [{ y: 1.2, h: 1.9, w: 1.0, bay: 2.2, margin: 1.0, arch: 'round', surround: '#d6a64a', sw: 0.12, frame: '#f4f2ec' },
+      { y: 4.1, h: 1.6, w: 1.0, bay: 2.2, margin: 1.0, frame: '#f4f2ec', shutter: '#c99a3e' }, { y: 7.1, h: 1.1, w: 0.8, bay: 2.0, margin: 1.4, frame: '#f4f2ec', minL: 3 }],
+    doors: [{ w: 1.2, h: 2.4, col: '#6a4a2e', arch: 'round' }], roof: { kind: 'tiles' }, dormers: { w: 1.1, h: 1.1, bay: 3.0, col: '#f1efe8', roofCol: '#a5492b' } });
+  // ---- Haus der Donauschwaben ("Haus der Donauschwaben Sindelfingen 01"): low hall clad in silver ribbed metal over a
+  // grey concrete base, long window bands, flat roof
+  restyle([806.8, 760.7], { name: 'Haus der Donauschwaben', seed: 1970, wall: { kind: 'ribbed', col: '#b4b8bb', pitch: 0.35 },
+    zones: [{ y0: -2, y1: 0.8, mat: { kind: 'concrete', col: '#a9aaa8' } }],
+    rows: [{ kind: 'ribbon', y: 1.0, h: 1.8, minL: 6, margin: 1.0, mull: 1.6, frame: '#6a6e72' }, { kind: 'ribbon', y: 4.6, h: 1.8, minL: 8, margin: 1.5, mull: 1.6, frame: '#6a6e72', when: (W) => W.top > 7 }],
+    ledges: [{ y: 'top', any: true, h: 0.5, d: 0.2, col: '#8f9396' }], doors: [{ w: 2.0, h: 2.4, col: '#5a5e62' }], roof: { kind: 'gravel' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
