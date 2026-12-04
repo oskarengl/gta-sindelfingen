@@ -1580,7 +1580,7 @@ function skinMesh(F, kind, tint) {
 function restyle(ref, st) {
   const bi = typeof ref === 'number' ? ref : findBuilding(ref);
   if (bi < 0) { console.warn('restyle: building not found', ref); return null; }
-  const b = LGL.list[bi], g0 = st.ground ?? b.g, R = rng(st.seed || bi), pos = LGL.wallGeo.attributes.position.array;
+  const b = LGL.list[bi], g0 = st.ground ?? b.g + (st.lift || 0), R = rng(st.seed || bi), pos = LGL.wallGeo.attributes.position.array;
   CUSTOM.add(bi);
   const grp = new THREE.Group(), acc = new SolidAcc(g0), walls = [];
   // tower with its own roof: walls are cut at the tower's eave (the lowest top among walls taller than tower.min)
@@ -1862,6 +1862,7 @@ function fw(at, o = {}) {
     zones: o.base === 'stone' || o.base === 'rubble' ? [{ y0: -2, y1: o.baseH ?? gf, mat: o.base === 'stone' ? { kind: 'ashlar', cols: TIMBER.stone, mortar: '#b9ad96' } : { kind: 'rubble' } }] : o.plinth ? [{ y0: -2, y1: o.plinth, mat: { kind: 'ashlar', cols: TIMBER.stone, mortar: '#b9ad96', ch: [0.25, 0.35] } }] : [],
     doors: o.door === false ? [] : [{ u: 0.5, w: 1.1, h: 2.2, col: '#5a3b27', ...(o.door || {}) }],
     roof: o.roof || { kind: 'tiles' }, dormers: o.dormers, ledges: o.ledges, bands: o.bands, name: o.name };
+  if (o.lift) st.lift = o.lift;
   return restyle(at, st);
 }
 function oldTown() {
@@ -2025,6 +2026,10 @@ function oldTown() {
   // Gartenstraße 26, Restaurant Sangam ("Restaurant Sangam Gartenstraße 26 Sindelfingen 01"): pale grey render, brown hip roof, dormers
   fw([-272.8, 209.6], { name: 'Gartenstraße 26', timber: 'none', col: '#e2e2de', frame: '#f6f6f2', win: [1.0, 1.3], plinth: 0.4,
     roof: { kind: 'brown' }, dormers: { w: 1.2, h: 1.1, bay: 4, col: '#e2e2de', roofCol: '#5a3a2e' } });
+  // Hanns-Martin-Schleyer-Straße 7 ("Hanns-Martin-Schleyer-Straße 7 Sindelfingen 01"): plain pale grey house over a dark
+  // grey plinth, brown tile roof
+  fw([-199.1, 590.1], { name: 'Hanns-Martin-Schleyer-Straße 7', lift: 1.6, timber: 'none', col: '#e3e4e2', frame: '#f6f6f2', win: [1.1, 1.2],
+    bands: [{ y: 0, h: 0.8, col: '#5e6466' }], roof: { kind: 'brown' } });
   // Calwer Straße 15 ("Calwer Straße 15 Sindelfingen 01"): red-brick house around 1900, yellow brick bands, sandstone
   // plinth, brown tile roof with dormers
   restyle([-493.0, 219.5], { name: 'Calwer Straße 15', seed: 1900, wall: { kind: 'brick' },
@@ -2383,7 +2388,7 @@ function buildRestyled() {
     rows: [{ kind: 'ribbon', y: 0.4, h: 2.6, minL: 4, margin: 0.4, mull: 2.0, frame: '#5a5e62' },
       ...[4.2, 7.6, 11.0, 14.4].map((y) => ({ kind: 'ribbon', y, h: 2.2, minL: 4, margin: 0.3, mull: 1.5, frame: '#3c4146', when: (W) => W.top > y + 2.6 }))],
     bands: [{ y: 3.3, h: 0.5, col: '#c43a34', when: (W) => W.L > 10 }], doors: [], roof: { kind: 'gravel' } });
-  // ---- Bahnhofstraße 44 ("Gebäude Bahnhofstraße 42-44 Sindelfingen 03"): cream 1990s block with grey glazed oriel towers,
+  // ---- Bahnhofstraße 44 ("Gebäude Bahnhofstraße 42-44 Sindelfingen 03"; the same LoD2 footprint as Hanns-Martin-Schleyer-Straße 6): cream 1990s block with grey glazed oriel towers,
   // dark shop ground floor, grey roof
   restyle([-53.8, 616.7], { name: 'Bahnhofstraße 44', seed: 1994, wall: { kind: 'plaster', col: '#ece4c8', noise: '100,98,90' },
     zones: [{ y0: -2, y1: 6.6, mat: { kind: 'plaster', col: '#3a3d40', noise: '30,30,30' } }],
@@ -2391,6 +2396,18 @@ function buildRestyled() {
       ...[7.4, 10.2, 13.0, 15.8, 18.6].map((y) => ({ y, h: 2.0, w: 2.6, bay: 6.5, margin: 1.4, frame: '#5c6670', when: (W) => W.top > y + 2.2 })),
       ...[7.7, 10.5, 13.3, 16.1, 18.9].map((y) => ({ y, h: 1.3, w: 1.0, bay: 3.2, margin: 4.4, frame: '#f2f2ee', minL: 12, when: (W) => W.top > y + 1.8 }))],
     ledges: [{ y: 6.6, h: 0.25, d: 0.8, col: '#cfc8b4' }], doors: [], roof: { kind: 'slate' } });
+  // ---- Calwer Straße 36, pavilion / Kindervilla ("Pavillon Calwer Straße 36 Sindelfingen 01"): 1920s ochre pavilion
+  // with tall round-arched windows and a copper-orange dome
+  restyle([-707.1, 148.9], { name: 'Calwer Straße 36', seed: 1925, wall: { kind: 'plaster', col: '#dcc07e', noise: '100,95,80' },
+    zones: [{ y0: -2, y1: 0.6, mat: { kind: 'plaster', col: '#a39470', noise: '60,60,60' } }],
+    rows: [{ y: 1.1, h: 2.4, w: 1.3, bay: 2.4, margin: 1.0, frame: '#f2efe6', arch: 'round', surround: '#efe3bd', sw: 0.15 }],
+    ledges: [{ y: 'top', h: 0.3, d: 0.35, col: '#efe3bd' }], roof: { kind: 'tiles', tint: '#d98a50' } });
+  // ---- Hanns-Martin-Schleyer-Straße 4, BoConcept ("Hanns-Martin-Schleyer-Straße 4 Sindelfingen 01"): rust-red Corten
+  // furniture store with a glazed ground floor
+  restyle([71.7, 735.0], { name: 'Hanns-Martin-Schleyer-Straße 4', seed: 2008, wall: { kind: 'plaster', col: '#8e3b26', noise: '120,90,80' },
+    rows: [{ kind: 'ribbon', y: 0.3, h: 4.6, minL: 4, margin: 0.4, mull: 2.2, frame: '#3a3330' },
+      { y: 6.6, h: 1.6, w: 3.2, bay: 8, margin: 2.0, frame: '#5a3a2c', when: (W) => W.top > 9 }],
+    doors: [], roof: { kind: 'gravel' } });
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
