@@ -2143,26 +2143,41 @@ function buildRestyled() {
   // corner, a narrow blue-tiled entrance bay, blue lettering FRIEDENSKIRCHE / BAPTISTEN-GEMEINDE on the end wall.
   { const isBay = (W) => W.L > 2.4 && W.L < 6;
     const lettering = (g, txt, u, y, h) => { g.save(); g.translate(u, y); g.scale(1, -1); g.font = `bold ${h}px Arial, Helvetica, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = '#26409a'; g.fillText(txt, 0, 0); g.restore(); };
-    restyle([-206, 535], { name: 'Friedenskirche', seed: 1966, wall: { kind: 'plaster', col: '#f0efea', noise: '110,110,110' },
+    restyle([-206, 535], { name: 'Friedenskirche', seed: 1966, wall: { kind: 'plaster', col: '#e4e1da', noise: '105,105,105' },
       wallFor: (W) => isBay(W) ? { kind: 'concrete', col: '#2b45a6' } : null,
-      rows: [{ kind: 'ribbon', y: 0.5, h: 2.7, minL: 6, margin: 1.4, mull: 1.3, frame: '#f4f4f2' },
-             { kind: 'ribbon', y: 4.3, h: 1.8, minL: 6, margin: 1.6, mull: 0.95, frame: '#2b45a6' },
-             { kind: 'ribbon', y: 7.5, h: 1.6, minL: 6, margin: 1.8, mull: 0.95, frame: '#2b45a6', when: (W) => W.top > 9.5 }],
+      rows: [{ kind: 'ribbon', y: 0.3, h: 2.9, minL: 6, margin: 1.0, mull: 1.3, frame: '#3a4250' }],
       doors: [{ w: 1.8, h: 2.6, col: '#f4f4f2', glass: true, when: isBay }],
-      ledges: [{ y: 'top', any: true, h: 0.35, d: 0.15, col: '#f6f5f2' }],
+      ledges: [{ y: 'top', any: true, h: 0.45, d: 0.2, col: '#f4f3ef' }],
       paint: (g, W, ctx) => {
         if (isBay(W)) { g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 0.03; g.beginPath(); for (let y = 0; y < W.top; y += 0.3) { g.moveTo(0, y); g.lineTo(W.L, y); } for (let x = 0; x < W.L; x += 0.3) { g.moveTo(x, 0); g.lineTo(x, W.top); } g.stroke();
           for (let y = 4.0; y < W.top - 1.5; y += 3.2) box2(g, W.L / 2 - 0.5, y, W.L / 2 + 0.5, y + 1.6, '#cfd8e6'); }
+        if (!isBay(W) && W.L >= 6) {   // window groups: tall glazed grids with a blue sill and lintel
+          const n = Math.max(1, Math.floor((W.L - 2.4) / 5.6)), gw = 3.5, step = (W.L - 2.4) / n;
+          for (const [y, h, on] of [[4.0, 2.2, true], [7.2, 2.1, W.top > 9.5]]) if (on) for (let k = 0; k < n; k++) {
+            const u = 1.2 + step * (k + 0.5) - gw / 2;
+            box2(g, u, y, u + gw, y + h, '#8fa4c0');
+            g.fillStyle = '#e4e1da'; for (const q of [gw / 4, gw / 2, 3 * gw / 4]) g.fillRect(u + q - 0.05, y, 0.1, h); g.fillRect(u, y + h * 0.62, gw, 0.08);
+            g.fillStyle = '#2a3f9e'; g.fillRect(u - 0.15, y - 0.2, gw + 0.3, 0.2); g.fillRect(u - 0.15, y + h, gw + 0.3, 0.32);
+          } }
         if (W === ctx.front && W.L >= 6) { lettering(g, 'FRIEDENSKIRCHE', W.L * 0.55, 3.55, 0.55); lettering(g, 'BAPTISTEN-GEMEINDE', W.L * 0.55, 3.05, 0.4); }
       },
       extras: (ctx) => {
         for (const W of ctx.walls) {
           if (W.L < 6) continue;
-          for (const [y, m, on] of [[6.1, 1.6, true], [9.1, 1.8, W.top > 9.5]]) if (on) { ctx.acc.box(W, m - 0.1, W.L - m + 0.1, y, y + 0.32, 0, 0.55, '#2b45a6'); }
-          if (W === ctx.front) for (const u of [0.45, W.L - 0.45]) ctx.acc.box(W, u - 0.25, u + 0.25, 0, 3.6, 0.2, 0.7, '#f4f4f2');
+          if (W !== ctx.front) continue;
+          // ground-floor arcade: slim square pillars in front of the dark glazing, slab over them
+          const np = Math.max(3, Math.round(W.L / 3.2));
+          for (let k = 0; k <= np; k++) { const u = 0.35 + (W.L - 0.7) * k / np; ctx.acc.box(W, u - 0.25, u + 0.25, 0, 3.3, 1.3, 1.8, '#d8d0be'); }
+          ctx.acc.box(W, 0, W.L, 3.3, 3.75, 0, 1.9, '#e4e1da');
+          // blue glass stair / entrance tower at the left end, one storey above the roof edge
+          ctx.acc.box(W, -3.2, 0.1, 0, W.top + 2.8, -3.0, 0.4, '#2b3fa8');
+          ctx.acc.box(W, -2.1, -1.1, 4.0, 5.0, 0.4, 0.45, '#cfd8e6'); ctx.acc.box(W, -2.2, -1.0, 0, 2.4, 0.4, 0.45, '#9fb3c9');
+          ctx.acc.box(W, -3.25, 0.15, W.top + 2.8, W.top + 3.1, -3.05, 0.45, '#2b3fa8');
+          // blue sign board with white text at the entrance
+          ctx.acc.box(W, 0.5, 2.7, 2.2, 3.0, 1.95, 2.05, '#2b3fa8');
         }
       },
-      roof: { kind: 'slate' } }); }
+      roof: { kind: 'gravel', tint: '#9c9a95' } }); }
   // ---- Erlöserkirche (Methodist, 1960s): steep A-frame slate roof almost to the ground, glazed gable triangle, low white
   // entrance annex with orange doors and a timber canopy ("Erlöserkirche Sindelfingen 01/02")
   restyle([-424, -419], { name: 'Erlöserkirche', seed: 1962, wall: { kind: 'plaster', col: '#eceae4', noise: '110,110,110' },
