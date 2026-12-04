@@ -3460,6 +3460,7 @@ function spawnParked() {
 let actx = null, engOsc, engGain, engFilter, hornNodes = null;
 function initAudio() {
   if (actx) return;
+  if (new URLSearchParams(location.search).has('mute')) return; // ?mute: silent, for agent test runs
   actx = new (window.AudioContext || window.webkitAudioContext)();
   engOsc = actx.createOscillator(); engOsc.type = 'sawtooth';
   engFilter = actx.createBiquadFilter(); engFilter.type = 'lowpass'; engFilter.frequency.value = 500;
