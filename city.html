@@ -82,10 +82,6 @@
 <div id="start">
   <h1><span>Open City</span>SINDELFINGEN</h1>
   <p>Echte Straßen. Jedes Haus aus amtlichen 3D-Daten, Gelände und Luftbild vom Landesamt.</p>
-  <div class="token">
-    <label for="tok">Optional: Cesium-ion-Token für echte Google-Fassaden auf den Häusern (bleibt nur in diesem Browser)</label>
-    <input id="tok" type="password" placeholder="leer lassen = Häuser mit Farbe und Fenstern" autocomplete="off" spellcheck="false">
-  </div>
   <div class="go" id="go3d">SPIELEN</div>
   <div class="credit">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Modelle: Kenney (CC0) · Ein Hobby-Prototyp</div>
 </div>
@@ -452,7 +448,7 @@ function followGround(obj, x, z, dt, rate = 12) {
 }
 function spawnY(x, z) { return REAL ? terrH(x, z) : 0; }
 
-// ---------------------------------------------------------------- Google facades on the LoD2 walls (optional, needs a Cesium ion token)
+// ---------------------------------------------------------------- Google facades on the LoD2 walls (DISABLED since 2026-12-04: no token input any more)
 // The Google photoreal tiles are loaded into a separate, never-shown scene. Each LoD2 wall near the player gets
 // an orthographic snapshot of the scan, painted from the scan surface NEAREST to the wall plane (in front or behind,
 // up to GF.RANGE m): during the snapshot the tile shader writes |distance to the wall plane| as its depth, so the
@@ -3613,8 +3609,7 @@ async function init(real, token) {
   requestAnimationFrame(frame);
 }
 async function startGame(real) {
-  const token = $('tok').value.trim();
-  if (token) try { localStorage.setItem('cesiumIonToken', token); } catch (e) {}
+  const token = '';   // Google facades switched off for now (2026-12-04): default + custom-built houses only
   $('start').style.display = 'none'; initAudio();
   try { await init(real, token); } catch (e) { console.error(e); $('loading').textContent = 'Fehler beim Laden: ' + e.message; return; }
   started = true;
@@ -3622,9 +3617,6 @@ async function startGame(real) {
   showMsg('Willkommen in Sindelfingen', 2200);
   missionCooldown = 4;
 }
-try { $('tok').value = localStorage.getItem('cesiumIonToken') || ''; } catch (e) {}
-if (!GOOGLE_MODE) document.querySelector('label[for=tok]').textContent = 'Optional: Cesium-ion-Token für echte Google-Fassaden an Rathäusern, Kirchen und in der Altstadt (bleibt nur in diesem Browser)';
-$('tok').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') startGame(true); });
 $('go3d').addEventListener('click', () => startGame(true));
 </script>
 </body>
