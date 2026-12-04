@@ -1466,6 +1466,15 @@ function paintRibbon(g, x0, x1, y, h, o) {
   g.moveTo(x0, y + h * 0.78); g.lineTo(x1, y + h * 0.78); g.stroke();
   if (o.blinds) for (let k = 0; k < n; k++) if ((k * 7 + Math.round(x0)) % 5 < 2) { g.fillStyle = 'rgba(205,200,185,0.85)'; g.fillRect(x0 + (x1 - x0) * k / n + 0.04, y + h * (0.35 + (k % 3) * 0.15), (x1 - x0) / n - 0.08, h * (0.65 - (k % 3) * 0.15) - 0.02); }
 }
+// curtain wall: tinted glass with a light mullion grid (mx, my = grid pitch)
+function curtain0(g, a, b, y0, y1, mx = 1.5, my = 1.8, tint = '#2e4a66', frame = '#c9d0d6') {
+  if (b - a < 0.5) return;
+  box2(g, a, y0, b, y1, tint);
+  const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(110,150,185,0.10)'); gr.addColorStop(1, 'rgba(170,205,230,0.45)'); g.fillStyle = gr; g.fillRect(a, y0, b - a, y1 - y0);
+  g.strokeStyle = frame; g.lineWidth = 0.08; g.beginPath();
+  const n = Math.max(1, Math.round((b - a) / mx)); for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; g.moveTo(x, y0); g.lineTo(x, y1); }
+  for (let y = y0; y <= y1 + 1e-3; y += my) { g.moveTo(a, y); g.lineTo(b, y); } g.stroke();
+}
 // arcade of openings (belfry, arcades): n arches between x0 and x1 with columns between
 function paintArcade(g, x0, x1, y, h, n, o) {
   const col = o.col ?? 0.22, w = (x1 - x0 - col * (n - 1)) / n;
@@ -2129,12 +2138,31 @@ function buildRestyled() {
     bands: [{ y: 7.0, h: 0.25, col: '#8f9396' }],
     rows: [{ kind: 'ribbon', y: 0.3, h: 2.9, minL: 8, margin: 1.0, mull: 1.8, frame: '#5d6266' }, { kind: 'ribbon', y: 4.2, h: 1.4, minL: 14, margin: 2.0, mull: 2.2, frame: '#6a6e72', when: (W) => W.top > 7 }],
     ledges: [{ y: 'top', any: true, h: 0.4, d: 0.2, col: '#9da1a4' }], doors: [], roof: { kind: 'gravel' } });
-  // ---- Friedenskirche (Methodist church, Goethestraße): white rendered block, window bands with blue frames and blue
-  // spandrels, a blue entrance bay ("Friedenskirche Sindelfingen 01/05")
-  restyle([-206, 535], { name: 'Friedenskirche', seed: 1966, wall: { kind: 'plaster', col: '#ecebe6', noise: '110,110,110' },
-    rows: [{ kind: 'ribbon', y: 0.6, h: 2.2, minL: 6, margin: 1.0, mull: 1.2, frame: '#2b3f8c' }, { kind: 'ribbon', y: 3.9, h: 1.7, minL: 6, margin: 1.2, mull: 1.0, frame: '#2b3f8c' }, { kind: 'ribbon', y: 7.0, h: 1.5, minL: 6, margin: 1.4, mull: 1.0, frame: '#2b3f8c' }],
-    bands: [{ y: 5.95, h: 0.35, col: '#2e47a0', when: (W) => W.L >= 6 }, { y: 8.85, h: 0.35, col: '#2e47a0', when: (W) => W.L >= 6 }],
-    doors: [{ w: 1.8, h: 2.5, col: '#2e47a0', glass: true }], ledges: [{ y: 'top', any: true, h: 0.3, d: 0.15, col: '#f2f1ed' }], roof: { kind: 'slate' } });
+  // ---- Friedenskirche (Baptist church, Altinger Straße 4; "Friedenskirche Sindelfingen 01/05/12/13"): white rendered
+  // block, window groups in blue frames under projecting blue caps, tall glazed ground floor, white columns at the open
+  // corner, a narrow blue-tiled entrance bay, blue lettering FRIEDENSKIRCHE / BAPTISTEN-GEMEINDE on the end wall.
+  { const isBay = (W) => W.L > 2.4 && W.L < 6;
+    const lettering = (g, txt, u, y, h) => { g.save(); g.translate(u, y); g.scale(1, -1); g.font = `bold ${h}px Arial, Helvetica, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = '#26409a'; g.fillText(txt, 0, 0); g.restore(); };
+    restyle([-206, 535], { name: 'Friedenskirche', seed: 1966, wall: { kind: 'plaster', col: '#f0efea', noise: '110,110,110' },
+      wallFor: (W) => isBay(W) ? { kind: 'concrete', col: '#2b45a6' } : null,
+      rows: [{ kind: 'ribbon', y: 0.5, h: 2.7, minL: 6, margin: 1.4, mull: 1.3, frame: '#f4f4f2' },
+             { kind: 'ribbon', y: 4.3, h: 1.8, minL: 6, margin: 1.6, mull: 0.95, frame: '#2b45a6' },
+             { kind: 'ribbon', y: 7.5, h: 1.6, minL: 6, margin: 1.8, mull: 0.95, frame: '#2b45a6', when: (W) => W.top > 9.5 }],
+      doors: [{ w: 1.8, h: 2.6, col: '#f4f4f2', glass: true, when: isBay }],
+      ledges: [{ y: 'top', any: true, h: 0.35, d: 0.15, col: '#f6f5f2' }],
+      paint: (g, W, ctx) => {
+        if (isBay(W)) { g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 0.03; g.beginPath(); for (let y = 0; y < W.top; y += 0.3) { g.moveTo(0, y); g.lineTo(W.L, y); } for (let x = 0; x < W.L; x += 0.3) { g.moveTo(x, 0); g.lineTo(x, W.top); } g.stroke();
+          for (let y = 4.0; y < W.top - 1.5; y += 3.2) box2(g, W.L / 2 - 0.5, y, W.L / 2 + 0.5, y + 1.6, '#cfd8e6'); }
+        if (W === ctx.front && W.L >= 6) { lettering(g, 'FRIEDENSKIRCHE', W.L * 0.55, 3.55, 0.55); lettering(g, 'BAPTISTEN-GEMEINDE', W.L * 0.55, 3.05, 0.4); }
+      },
+      extras: (ctx) => {
+        for (const W of ctx.walls) {
+          if (W.L < 6) continue;
+          for (const [y, m, on] of [[6.1, 1.6, true], [9.1, 1.8, W.top > 9.5]]) if (on) { ctx.acc.box(W, m - 0.1, W.L - m + 0.1, y, y + 0.32, 0, 0.55, '#2b45a6'); }
+          if (W === ctx.front) for (const u of [0.45, W.L - 0.45]) ctx.acc.box(W, u - 0.25, u + 0.25, 0, 3.6, 0.2, 0.7, '#f4f4f2');
+        }
+      },
+      roof: { kind: 'slate' } }); }
   // ---- Erlöserkirche (Methodist, 1960s): steep A-frame slate roof almost to the ground, glazed gable triangle, low white
   // entrance annex with orange doors and a timber canopy ("Erlöserkirche Sindelfingen 01/02")
   restyle([-424, -419], { name: 'Erlöserkirche', seed: 1962, wall: { kind: 'plaster', col: '#eceae4', noise: '110,110,110' },
@@ -2297,6 +2325,38 @@ function buildRestyled() {
           const S = F([x, z], [x + 1, z]); A.box(S, -w / 2, w / 2, H, H + h, -d / 2, d / 2, '#9da3a8');
         }
       } }); }
+  // ---- IKEA (Hanns-Martin-Schleyer-Straße 2). Photos: Commons "IKEA Sindelfingen 01-06". Blue box, dark glazed top
+  // storey, plain light-grey stair blocks and round towers at the corners, yellow IKEA letters standing on the roof edge,
+  // glass entrance with canopy towards the car park.
+  { const ENT = [236, 790];
+    const isCore = (W) => W.L < 9;
+    const yellowSign = (ctx, W, txt) => {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const q = c.getContext('2d');
+      q.font = 'bold 250px Arial Black, Arial, Helvetica, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#ffda1a'; q.fillText(txt, 512, 140);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      const w = Math.min(30, W.L * 0.6), m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
+      const sg = (W.mid[0] - ctx.b.c[0]) * W.n[0] + (W.mid[1] - ctx.b.c[1]) * W.n[1] < 0 ? -1 : 1;
+      const P = WP(W, W.L * 0.5, ctx.g0 + W.top - 4.6 - w / 8 + 2.2, 0.18 * sg); m.position.set(P[0], P[1], P[2]); m.rotation.y = Math.atan2(W.n[0] * sg, W.n[1] * sg); ctx.grp.add(m); };
+    restyle('DEBW_001000spB8U', { name: 'IKEA', seed: 1977, roof: { kind: 'gravel', tint: '#b9b7ae' },
+      wallFor: (W) => isCore(W) ? { kind: 'concrete', col: '#e8e8e4' } : { kind: 'plaster', col: '#0a55b8', noise: '0,40,120' },
+      zones: [{ y0: -2, y1: 1.0, mat: { kind: 'concrete', col: '#3a3f45' }, when: (W) => !isCore(W) }, { y0: -1.4, y1: 'top', mat: { kind: 'concrete', col: '#203047' }, when: (W) => !isCore(W) && W.L > 12 }],
+      bands: [],
+      ledges: [{ y: 'top', any: true, h: 0.6, d: 0.15, col: '#d9dbdc', when: (W) => !isCore(W) }, { y: 'top', any: true, h: 0.8, d: 1.0, col: '#4a4f55', when: isCore }],
+      paint: (g, W, ctx) => {
+        if (isCore(W)) { for (let x = 0.2; x < W.L - 0.3; x += 1.2) curtain0(g, x, x + 0.6, 1.0, W.top - 1.2, 0.6, 3.0, '#41566b', '#e8e8e4'); return; }
+        if (W.L < 12) return;
+        const H = W.top; curtain0(g, 0.6, W.L - 0.6, H - 3.5, H - 1.5, 3.0, 2.0, '#9db8cc', '#d9dbdd');
+        const hit = ctx.wallAt(ENT[0], ENT[1]);
+        if (hit && hit.W === W) { const u = hit.u; curtain0(g, u - 8, u + 8, 0, 6.5, 2.0, 3.25, '#3b4f62'); box2(g, u - 8.2, 6.5, u + 8.2, 7.1, '#d9dbdc'); }
+      },
+      extras: (ctx) => {
+        const road = [110, 900], longW = ctx.walls.filter((W) => W.L > 25 && !isCore(W)).map((W) => { const dx = road[0] - W.mid[0], dz = road[1] - W.mid[1], d = Math.hypot(dx, dz); const sg = (W.mid[0] - ctx.b.c[0]) * W.n[0] + (W.mid[1] - ctx.b.c[1]) * W.n[1] < 0 ? -1 : 1; return [W, sg * (dx * W.n[0] + dz * W.n[1]) / d * W.L]; }).sort((a, b) => b[1] - a[1]).slice(0, 2).map((r) => r[0]);
+        for (const W of longW) yellowSign(ctx, W, 'IKEA');
+        const hit = ctx.wallAt(ENT[0], ENT[1]); if (hit) ctx.acc.box(hit.W, hit.u - 9, hit.u + 9, 6.5, 7.0, 0, 4.0, '#d0d2d4');
+      } });
+    for (const id of ['DEBW_001000spJk3', 'DEBW_001000spzhu'])
+      restyle(id, { name: 'IKEA (annex ' + id.slice(-3) + ')', seed: 1978, roof: { kind: 'gravel', tint: '#b9b7ae' }, wall: { kind: 'plaster', col: '#0a55b8', noise: '0,40,120' },
+        ledges: [{ y: 'top', any: true, h: 0.5, d: 0.12, col: '#d9dbdc' }] }); }
   // ---- Klostergartenschule ("Klostergartenschule Sindelfingen 18"): 1970s school blocks, beige exposed concrete with
   // window bands in red frames; one block clad in silver ribbed metal
   { const school = (id, name, seed, wall, roof = { kind: 'gravel' }) => restyle(id, { name, seed, wall, roof,
