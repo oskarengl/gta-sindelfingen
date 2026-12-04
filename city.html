@@ -2219,6 +2219,13 @@ function buildRestyled() {
     zones: [{ y0: -2, y1: 0.8, mat: { kind: 'concrete', col: '#a9aaa8' } }],
     rows: [{ kind: 'ribbon', y: 1.0, h: 1.8, minL: 6, margin: 1.0, mull: 1.6, frame: '#6a6e72' }, { kind: 'ribbon', y: 4.6, h: 1.8, minL: 8, margin: 1.5, mull: 1.6, frame: '#6a6e72', when: (W) => W.top > 7 }],
     ledges: [{ y: 'top', any: true, h: 0.5, d: 0.2, col: '#8f9396' }], doors: [{ w: 2.0, h: 2.4, col: '#5a5e62' }], roof: { kind: 'gravel' } });
+  // ---- Schillerstraße garden-city row ("Gebäude in der Schillerstraße Sindelfingen 02-13"): 1920s semi-detached
+  // houses, white render, steep orange tile roofs, small windows with teal, green or blue-grey shutters
+  { const SH = ['#3f7f86', '#4f7a4a', '#5d6f86'];
+    for (const [n, x, z] of [[1, 566.6, -53.6], [2, 562.1, -81.9], [3, 563.9, -95.3], [4, 561.9, -103.3], [5, 553.1, -110.5], [6, 547.6, -122.2], [7, 546.3, -132.9], [8, 541.6, -142.1], [9, 532.1, -149.1], [10, 521.4, -162.4], [11, 517.4, -173.2], [12, 511.4, -174.6], [13, 508.6, -180.2], [14, 503.5, -183.5], [15, 496.3, -188.2], [16, 484.5, -196.1], [17, 478.2, -203.1], [18, 473.7, -205.7], [19, 468.6, -208.2], [20, 463.9, -212.2], [21, 453.3, -211.7], [22, 433.6, -214.5]])
+      fw([x, z], { name: 'Schillerstraße ' + n, seed: 1925 + n, pal: 'grey', timber: 'none', col: n % 3 ? '#f3f1ea' : '#efe9dc', frame: '#f4f2ec', shutter: SH[n % 3],
+        win: [0.85, 1.2], bay: 2.5, plinth: 0.5, door: { u: 0.3, w: 1.0, h: 2.1, col: '#5a3b27' }, roof: { kind: 'tiles' },
+        dormers: n % 2 ? { w: 1.0, h: 0.9, bay: 4.0, col: '#f3f1ea', roofCol: '#b8532a' } : undefined }); }
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
