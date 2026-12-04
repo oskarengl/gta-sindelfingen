@@ -2315,6 +2315,31 @@ function buildRestyled() {
     rows: [{ kind: 'ribbon', y: 0.4, h: 2.2, minL: 4, margin: 1.0, mull: 2.0, frame: '#8a9096' },
       ...[3.8, 6.6, 9.4, 12.2].map((y) => ({ y, h: 1.4, w: 1.1, bay: 2.5, margin: 0.9, frame: '#f4f4f0', when: (W) => W.top > y + 1.8 }))],
     doors: [{ w: 1.6, h: 2.4, col: '#6a7076', glass: true }], roof: { kind: 'tiles' } });
+  // ---- Calwer Straße 12 ("Calwer Straße 12 Sindelfingen 01"): blue-grey five-storey corner house with balconies,
+  // dark café floor, red tile roof
+  restyle([-511.7, 180.1], { name: 'Calwer Straße 12', seed: 1970, wall: { kind: 'plaster', col: '#b7bfc6', noise: '95,100,105' },
+    zones: [{ y0: -2, y1: 3.1, mat: { kind: 'plaster', col: '#34383c', noise: '30,30,30' } }],
+    rows: [{ kind: 'ribbon', y: 0.4, h: 2.3, minL: 4, margin: 0.6, mull: 1.6, frame: '#24282c' },
+      ...[3.9, 6.7, 9.5, 12.3].map((y) => ({ y, h: 1.4, w: 1.2, bay: 2.5, margin: 0.9, frame: '#f2f2ee', when: (W) => W.top > y + 1.8 }))],
+    ledges: [3.6, 6.4, 9.2].map((y) => ({ y, h: 0.2, d: 1.1, col: '#d8dadc', when: (W) => W.L > 8 && W.top > y + 2 })),
+    doors: [], roof: { kind: 'tiles' } });
+  // ---- Calwer Straße 28 and 30 ("Gebäude Calwer Straße 28 und 30 Sindelfingen 01"): red-brick pair around 1900 over a
+  // sandstone base, green shutters, brown tile roofs
+  for (const [at, n] of [[[-658.6, 176.5], '28'], [[-670.9, 175.6], '30']]) {
+    restyle(at, { name: 'Calwer Straße ' + n, seed: 1905 + +n, wall: { kind: 'brick' },
+      zones: [{ y0: -2, y1: 0.9, mat: { kind: 'ashlar', cols: ['#c8b38e', '#bfa985', '#d1bd97'], mortar: '#b9ab90' } }],
+      rows: [1.3, 4.1].map((y) => ({ y, h: 1.4, w: 0.9, bay: 2.3, margin: 1.0, frame: '#f2efe8', shutter: '#3f7a45', when: (W) => W.top > y + 1.6 })),
+      doors: [{ w: 1.1, h: 2.2, col: '#5a3a28' }], roof: { kind: 'brown' } });
+  }
+  // ---- Calwer Straße 31-35 ("Gebäude Calwer Straße 31-35 Sindelfingen 01"): 1980s terrace, white render, orange-red
+  // bay boxes, dark arcade floor, red tile roofs with dormers
+  for (const [at, n] of [[[-630.8, 216.1], '31'], [[-641.9, 212.2], '33'], [[-658.5, 206.3], '35']]) {
+    restyle(at, { name: 'Calwer Straße ' + n, seed: 1985 + +n, wall: { kind: 'plaster', col: '#f2f1ec', noise: '110,110,110' },
+      zones: [{ y0: -2, y1: 2.9, mat: { kind: 'plaster', col: '#4a4e52', noise: '30,30,30' } }],
+      rows: [{ kind: 'ribbon', y: 0.4, h: 2.1, minL: 3, margin: 0.8, mull: 1.4, frame: '#2e3236' },
+        ...[3.6, 6.4].map((y) => ({ y, h: 1.4, w: 1.4, bay: 3.0, margin: 1.0, frame: '#f4f3ef', surround: '#d0602c', sw: 0.3, when: (W) => W.top > y + 1.6 }))],
+      doors: [], roof: { kind: 'tiles' }, dormers: { w: 1.4, h: 1.2, bay: 3.4, col: '#3a3532', roofCol: '#8a4430' } });
+  }
   // ---- Neuapostolische Kirche (Calwer Straße): white box, tall windows between white fins, dark fascia on top
   restyle([-102, 548], { name: 'Neuapostolische Kirche', seed: 1968, wall: { kind: 'plaster', col: '#eeeeea', noise: '110,110,110' },
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
