@@ -2197,10 +2197,10 @@ function buildRestyled() {
   // hall with grey stone strips on the corners, a steep dark slate gable roof, a tall narrow glass grid and a round rose
   // window in the street gable, a flat porch on slim columns, a slim cream tower with a louvre band and a dark spire.
   { const isTower = (W) => W.top > 22;
-    restyle([411, 181], { name: 'Dreifaltigkeitskirche', seed: 1958, wall: { kind: 'plaster', col: '#d8d2c2', noise: '105,100,92' },
-      wallFor: (W) => isTower(W) ? { kind: 'plaster', col: '#d4cfc0', noise: '105,100,92' } : null,
-      quoins: { col: '#a9a699', w: 0.5, h: 99 },
-      rows: [{ y: 2.0, h: 5.2, w: 0.7, bay: 2.6, margin: 1.6, minL: 10, frame: '#c9c3b2', glass0: '#56677a', glass1: '#7c90a6', glass2: '#a7b9cb', sill: false, when: (W) => !isTower(W) && W.top < 22 },
+    restyle([411, 181], { name: 'Dreifaltigkeitskirche', seed: 1958, wall: { kind: 'plaster', col: '#c9c3b4', noise: '100,98,92' },
+      wallFor: (W) => isTower(W) ? { kind: 'plaster', col: '#cfc9ba', noise: '100,98,92' } : null,
+      quoins: { col: '#8f8a80', w: 0.8, h: 99 },
+      rows: [{ y: 2.0, h: 5.2, w: 0.7, bay: 2.6, margin: 1.6, minL: 10, frame: '#c9c3b2', glass0: '#3a4a5e', glass1: '#4a5a6e', glass2: '#6a7c92', sill: false, when: (W) => !isTower(W) && W.top < 22 },
         { when: isTower, kind: 'arcade', y: -4.2, h: 3.0, n: 2, bay: 1.4, margin: 0.9, surround: '#5a5a5a', col: 0.35, louvre: true, minL: 4 }],
       doors: [],
       paint: (g, W) => {   // street gable: tall glass grid with a rose window above
@@ -2221,7 +2221,7 @@ function buildRestyled() {
         }
       },
       tower: { min: 22, pyramid: { h: 7, over: 0.3, kind: 'slate', tint: '#6a7078', ball: true } },
-      roof: { kind: 'slate', tint: '#8a9098' } }); }
+      roof: { kind: 'slate', tint: '#727884' } }); }
   // ---- Bahnhof (1914): yellow sandstone ashlar, round-arched windows below, framed windows above, red hipped roofs,
   // a small round stair tower ("Bahnhof Sindelfingen 01")
   restyle([-274, 558], { name: 'Bahnhof', seed: 1914, wall: { kind: 'ashlar', cols: ['#c9a35e', '#bf9852', '#d1ad6a', '#c49c58'], mortar: '#a88a52', ch: [0.4, 0.55] },
