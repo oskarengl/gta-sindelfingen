@@ -6331,6 +6331,7 @@ function spawnParked() {
 let actx = null, engOsc, engGain, engFilter, hornNodes = null;
 function initAudio() {
   if (actx) return;
+  if (new URLSearchParams(location.search).has('mute')) return; // ?mute: silent, for agent test runs
   actx = new (window.AudioContext || window.webkitAudioContext)();
   if (!QS.has('sound')) actx.suspend();   // sound is off for now (user's wish, 2026-12-05); city.html?sound turns it on
   engOsc = actx.createOscillator(); engOsc.type = 'sawtooth';
