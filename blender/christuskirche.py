@@ -16,7 +16,7 @@ from lib import _solid
 reset()
 B = os.path.dirname(os.path.abspath(__file__))
 BASE = 2.9                                        # top of the glazed ground strip / white beam
-brick = material('ck_brick', tex_rubble('ck_brick', ['#9a4a36', '#8f4230', '#a5553e', '#874030', '#93473a'], '#b49a86',
+brick = material('ck_brick', tex_rubble('ck_brick', ['#a8603c', '#9c5634', '#b06a44', '#94502f', '#a35c3a'], '#c2a88e',
                                         metres=2, course=(0.075, 0.075), block=(0.24, 0.26)), rough=0.9, metres=2)
 base = material('ck_base', tex_facade('ck_base', 1.1, 4.0, [
     (0.0, 1.1, 0.3, 2.4, '#3d4a54'), (0.0, 0.08, 0.3, 2.4, '#ecebe5'), (0.0, 1.1, 0.25, 0.32, '#ecebe5'),
@@ -28,12 +28,14 @@ copper = material('ck_copper', tex_facade('ck_copper', 0.55, 4.0, [(0.0, 0.04, 0
                   rough=0.5, metal=0.3, metres=(0.55, 4.0))
 green = material('ck_green', tex_flat('ck_green', '#7f8c5c', 0.12), rough=0.95, metres=4)
 white = material('ck_white', color='#ebe9e2', rough=0.6)
-slab = material('ck_slab', tex_flat('ck_slab', '#d6cfb6', 0.025), rough=0.85, metres=3)
+slab = material('ck_slab', tex_flat('ck_slab', '#dccb98', 0.025), rough=0.85, metres=3)
 dark = material('ck_dark', color='#2b2b2b', rough=0.8)
 glass = material('ck_glass', color='#38444d', rough=0.2, metal=0.3)
 clockm = material('ck_clock', color='#4f8f7a', rough=0.5)
 hand = material('ck_hand', color='#e8e2c8', rough=0.5)
-door = material('ck_door', color='#5a4a3a', rough=0.8)
+door = material('ck_door', color='#3e3128', rough=0.8)
+louv = material('ck_louv', color='#4a4038', rough=0.8)
+slit = material('ck_slit', color='#231d19', rough=0.6)
 
 # ---- tower frame: footprint corners from LoD2 (-223.7,-789.1) (-228.4,-786.2) (-230.2,-789.2) -> long axis U, short V
 TU = Vector((4.7, 2.9, 0)).normalized(); TV = Vector((-TU.y, TU.x, 0)); TC = Vector((0.35, -9.65, 0))
@@ -110,22 +112,22 @@ def tbox(name, u0, u1, v0, v1, z0, z1, mat):
 
 BEL = H - 8.0                                    # belfry from here up
 for s in (-1, 1):                                # the two long concrete slabs, proud of the brick ends
-    tbox('slab', -HL - 0.25, HL + 0.25, s * (HS - 0.32), s * HS, 0.0, H, slab) if s > 0 else \
-        tbox('slab', -HL - 0.25, HL + 0.25, -HS, -HS + 0.32, 0.0, H, slab)
+    tbox('slab', -HL - 0.4, HL + 0.4, s * (HS - 0.32), s * HS, 0.0, H, slab) if s > 0 else \
+        tbox('slab', -HL - 0.4, HL + 0.4, -HS, -HS + 0.32, 0.0, H, slab)
 tbox('core', -HL, HL, -HS + 0.3, HS - 0.3, 0.0, BEL, brick)
 tbox('belfry_back', -HL + 0.5, HL - 0.5, -HS + 0.3, HS - 0.3, BEL, H - 0.7, dark)
 tbox('cap', -HL - 0.1, HL + 0.1, -HS + 0.3, HS - 0.3, H - 0.7, H, slab)
 for s in (-1, 1):
     e = s * HL
-    for k in range(int((H - 0.9 - BEL) / 0.42)):          # louvres in the open belfry
-        z = BEL + 0.25 + k * 0.42
-        tbox('louvre', min(e, e - s * 0.18), max(e, e - s * 0.18), -HS + 0.32, HS - 0.32, z, z + 0.09, slab)
+    for k in range(int((H - 1.0 - BEL) / 0.6)):           # louvres in the open belfry: few, thick, dark
+        z = BEL + 0.3 + k * 0.6
+        tbox('louvre', min(e, e - s * 0.2), max(e, e - s * 0.2), -HS + 0.32, HS - 0.32, z, z + 0.16, louv)
     tbox('belfry_sill', min(e, e + s * 0.12), max(e, e + s * 0.12), -HS + 0.32, HS - 0.32, BEL - 0.25, BEL, white)
     for z in range(4, int(BEL) - 1, 4):                   # white storey bands on the brick end
         tbox('band', min(e, e + s * 0.06), max(e, e + s * 0.06), -HS + 0.32, HS - 0.32, z - 0.12, z + 0.06, white)
     for i, z in enumerate(range(6, int(BEL) - 6, 4)):     # small staggered windows
         v = 0.55 if (i % 2) else -0.55
-        tbox('win', min(e, e + s * 0.03), max(e, e + s * 0.03), v - 0.3, v + 0.3, z - 1.4, z - 0.6, glass)
+        tbox('win', min(e, e + s * 0.03), max(e, e + s * 0.03), v - 0.2, v + 0.2, z - 2.0, z - 0.8, slit)
     # clock just under the belfry
     cz = BEL - 1.6
     cylinder_y('clock', TC + TU * (e + s * 0.06) + Vector((0, 0, cz)), 0.85, 0.08, clockm, axis=tuple(TU))
