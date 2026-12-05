@@ -96,6 +96,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=1';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -173,10 +174,17 @@ function buildingKind(b) {
 }
 async function setupLGL() {
   const get = (n) => fetch('city/' + n).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r; });
-  const [meta, list, ter, wp, wuv, wb, rp, rb, tr, wpid] = await Promise.all([
+  const [meta, list, ter, wp, wuv, wb, rp, rb, tr, wpid, tr2, bu] = await Promise.all([
     get('meta.json').then((r) => r.json()), get('buildings.json').then((r) => r.json()),
-    ...['terrain.bin', 'walls_pos.bin', 'walls_uv.bin', 'walls_bid.bin', 'roofs_pos.bin', 'roofs_bid.bin', 'trees.bin', 'walls_pid.bin'].map((n) => get(n).then((r) => r.arrayBuffer())),
+    ...['terrain.bin', 'walls_pos.bin', 'walls_uv.bin', 'walls_bid.bin', 'roofs_pos.bin', 'roofs_bid.bin', 'trees.bin', 'walls_pid.bin', 'trees2.bin', 'bushes.bin'].map((n) => get(n).then((r) => r.arrayBuffer())),
   ]);
+  // green map (helper scripts/green.py): 1 m class map and the photo colour at 2 m, rows from north to south
+  const loadTex = (n, nearest) => new Promise((res, rej) => new THREE.TextureLoader().load('city/' + n, (t) => {
+    t.flipY = false; t.generateMipmaps = !nearest; t.magFilter = t.minFilter = nearest ? THREE.NearestFilter : THREE.LinearFilter;
+    if (!nearest) { t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; }
+    t.needsUpdate = true; res(t);
+  }, undefined, rej));
+  const [vegTex, vegColTex] = await Promise.all([loadTex('veg.png', true), loadTex('vegcol.jpg', false)]);
   CM = meta;
   const tu = new Uint16Array(ter);
   TH = new Float32Array(tu.length);
@@ -189,6 +197,8 @@ async function setupLGL() {
   const photos = await Promise.all(Array.from({ length: P.TX * P.TY }, (_, q) => new Promise((res, rej) =>
     texLoader.load(`city/ground_${q % P.TX}_${Math.floor(q / P.TX)}.jpg`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; res(t); }, undefined, rej))));
   const photoMats = photos.map((t) => new THREE.MeshLambertMaterial({ map: t }));
+  const vegRect = [X0, Z0, meta.W, meta.H];
+  for (const pm of photoMats) groundDetail(pm, vegTex, vegRect);
   const quadOf = (x, z) => clamp(Math.floor((x - X0) / QW), 0, P.TX - 1) + clamp(Math.floor((z - Z0) / QH), 0, P.TY - 1) * P.TX;
   const photoUV = (q, x, z) => [(x - X0 - (q % P.TX) * QW) / QW, 1 - (z - Z0 - Math.floor(q / P.TX) * QH) / QH];
   // the city is split into CELL-sized blocks, so the GPU skips blocks outside the view (and the shadow pass only draws near the car)
@@ -311,34 +321,16 @@ async function setupLGL() {
       chunkMeshes(g, so.keys, rm, LGL.roofMeshes);
     });
   }
-  // trees from the surface model: real positions, heights and crown sizes
-  {
-    const t = LGL.trees, n = t.length / 5;
-    const trunkG = new THREE.CylinderGeometry(0.12, 0.2, 1, 6); trunkG.translate(0, 0.5, 0);
-    const crownG = new THREE.IcosahedronGeometry(1, 1);
-    { const a = crownG.attributes.position; for (let v = 0; v < a.count; v++) { const k = 0.82 + hash(Math.round(a.getX(v) * 7) * 13 + Math.round(a.getY(v) * 7) * 7 + Math.round(a.getZ(v) * 7)) * 0.3; a.setXYZ(v, a.getX(v) * k, a.getY(v) * k, a.getZ(v) * k); } crownG.computeVertexNormals(); }
-    const trunkM = new THREE.MeshLambertMaterial({ color: 0x5e4630 }), crownM = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-    const tcell = (i) => { const c = cellOf(t[i * 5], t[i * 5 + 2]); return Math.floor((c % 100) / 2) + Math.floor(Math.floor(c / 100) / 2) * 100; };
-    const groups = new Map();
-    for (let i = 0; i < n; i++) { const c = tcell(i); if (!groups.has(c)) groups.set(c, []); groups.get(c).push(i); }
-    LGL.treeMeshes = [];
-    const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
-    const greens = ['#4d7a35', '#5b8a3c', '#3f6b2e', '#6a9443', '#557f3a', '#466f30', '#62863f'];
-    for (const ids of groups.values()) {
-    const trunks = new THREE.InstancedMesh(trunkG, trunkM, ids.length);
-    const crowns = new THREE.InstancedMesh(crownG, crownM, ids.length);
-    ids.forEach((i, j) => {
-      const x = t[i * 5], gy = terrH(x, t[i * 5 + 2]), z = t[i * 5 + 2], h = t[i * 5 + 3], r = Math.min(t[i * 5 + 4] * 0.85, h * 0.36);
-      const ch = clamp(h * 0.34, r * 0.9, h * 0.42);               // crown half height
-      const trunkH = Math.max(1, h - ch * 1.6);
-      m.compose(p.set(x, gy, z), qt.identity(), s.set(1 + h / 30, trunkH, 1 + h / 30)); trunks.setMatrixAt(j, m);
-      qt.setFromAxisAngle(Y, hash(i) * 6.28);
-      m.compose(p.set(x, gy + h - ch, z), qt, s.set(r, ch, r * (0.85 + hash(i + 9) * 0.3))); crowns.setMatrixAt(j, m);
-      crowns.setColorAt(j, c.set(greens[Math.floor(hash(i * 1.3) * greens.length)]));
-      TREE_INST[i] = [trunks, crowns, j, x, gy, z, h];
-    });
-    for (const im of [trunks, crowns]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); LGL.treeMeshes.push(im); }
-    }
+  // trees from the surface model: real positions, heights and crown sizes; type and crown colour from the aerial photo (foliage.js)
+  LGL.treeMeshes = buildFoliageTrees(scene, new Float32Array(tr2), terrH, (i, bm, id, x, gy, z, h) => { TREE_INST[i] = [bm, bm, id, x, gy, z, h]; }).map((r) => r.bm);
+  buildBushes(scene, new Float32Array(bu), terrH);
+  {                                                                 // grass and flowers near the camera: heights at 2 m for the GPU
+    const hw = Math.ceil(meta.W / 2), hh = Math.ceil(meta.H / 2), hd = new Float32Array(hw * hh);
+    for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) hd[j * hw + i] = terrH(X0 + i * 2 + 1, Z0 + j * 2 + 1);
+    const hTex = new THREE.DataTexture(hd, hw, hh, THREE.RedFormat, THREE.FloatType);
+    hTex.magFilter = hTex.minFilter = renderer.extensions.has('OES_texture_float_linear') ? THREE.LinearFilter : THREE.NearestFilter; hTex.needsUpdate = true;
+    LGL.grass = buildGrass(scene, { vegTex, colTex: vegColTex, hTex, rect: vegRect });
+    LGL.vegRect = vegRect;
   }
   buildLGLRoads();
   $('attrib').textContent = 'Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Karte © OpenStreetMap-Mitwirkende';
@@ -444,8 +436,8 @@ function updateFallingTrees(dt) {
     _fr.makeRotationAxis(f.axis, f.a);
     _ft.makeTranslation(f.base.x, f.base.y + 0.15, f.base.z);
     _fm.copy(_ft).multiply(_fr).multiply(_ft.clone().invert());
-    trunks.setMatrixAt(j, _ft.copy(_fm).multiply(f.m0[0])); trunks.instanceMatrix.needsUpdate = true;
-    crowns.setMatrixAt(j, _ft.copy(_fm).multiply(f.m0[1])); crowns.instanceMatrix.needsUpdate = true;
+    trunks.setMatrixAt(j, _ft.copy(_fm).multiply(f.m0[0])); if (trunks.instanceMatrix) trunks.instanceMatrix.needsUpdate = true;
+    if (crowns !== trunks) { crowns.setMatrixAt(j, _ft.copy(_fm).multiply(f.m0[1])); crowns.instanceMatrix.needsUpdate = true; }
     if (done) { trunks.computeBoundingSphere(); crowns.computeBoundingSphere(); fallingTrees.splice(k, 1); }
   }
 }
@@ -4354,6 +4346,12 @@ function updateAttrib() {
   }
 }
 let shownTileErr = false, tileFrame = 0;
+// foliage: wind time, the grass field follows the camera, tree and bush detail by distance a few times a second
+function foliageTick(t, force) {
+  if (!FOL.trees.length) return;
+  FOL.time.value = t / 1000; FOL.cam.value.copy(camera.position);
+  if (force || t - FOL.lodT > 300) { FOL.lodT = t; treeLods(camera.position); bushLods(camera.position); }
+}
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
   const t0 = performance.now();
@@ -4367,6 +4365,7 @@ function frame(t) {
     if (++tileFrame % 30 === 1) updateAttrib();
   }
   if (window.__cam) { camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld(); }   // debug view
+  foliageTick(t);
   if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
     gMaskOnU.value = 0;
@@ -4431,7 +4430,7 @@ async function init(real, token) {
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
   spawnTraffic(); spawnPeds();
   $('loading').style.display = 'none';
-  window.__game = { FAC, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(frame);
 }
 async function startGame(real) {
