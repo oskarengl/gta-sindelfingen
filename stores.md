@@ -4,7 +4,7 @@ Source: Google Maps searches (restaurant / café / Bäckerei / Imbiss / Pizzeria
 
 Only the old town / city-centre ring was searched (about 60 places). Outer districts (Maichingen side, Breuningerland, Eschenried) are not covered yet. Overpass was down, so OSM POIs were not used.
 
-**Done:** Evren Kebap (pilot, `shops.js`), Köz, 3 Mohren, Wirtshaus Zum Erdinger (Erdinger colours from brand, not yet Street-View-checked).  Supermarket fascias already exist via `shopFascia` (REWE, Kaufland, Netto, Al-Sham, Yazgülü, Parsian, Makawi, Hak Verdi); Stern Center, Lidl and Aldi have custom buildings.
+**Done:** Evren Kebap (pilot), Köz, 3 Mohren, Erdinger, Fráula individually; all other places in the table below (except malls/supermarkets/market) got bulk-generated type-palette storefronts without tables (exteriors not individually Street-View-checked).
 
 | # | Name | Type | Address | Rating (reviews) | Game x, z | LGL id |
 |---|---|---|---|---|---|---|
