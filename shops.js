@@ -255,6 +255,8 @@ export function addShop(env, spec) {
 }
 
 export const SHOPS = [
+  // 4. Wirtshaus Zum Erdinger, Wettbachstraße 1: Bavarian-style Wirtshaus (Erdinger Weißbräu blue/white, dark timber, small terrace). Colours from brand, not yet checked against Street View.
+  { name: 'Erdinger', sign: 'Wirtshaus Zum Erdinger', sub: '', at: [-244.4, 97.2], len: 10, h: 3.4, fascia: '#173a73', text: '#f6f3ea', frame: '#3b2e24', glassFrame: '#4a3a2c', glass: ['#d8b274', '#a98450', '#5c4630'], glow: 0.7, signH: 0.7, bayW: 2.3, door: 0.5, tables: 4, rows: 1, umbrella: '#1d4f9a', tableCol: '#8a6a44', chairCol: '#4a3a2c', weight: 'bold', fontFamily: 'Georgia, serif' },
   // 3. 3 Mohren, Lange Straße 25 (Maps photo 06/2020): half-timbered house with a big shaded courtyard terrace (wicker chairs, wooden tables, white parasols).
   { name: '3 Mohren', sign: '3 MOHREN', sub: 'Restaurant', at: [-160.9, -108.1], len: 9, h: 3.6, fascia: '#3a2a20', text: '#efe2c4', frame: '#3b2e24', pil2: '#5b4636', glassFrame: '#6a4a2c', glass: ['#caa564', '#9a7a44', '#5a4528'], glow: 0.7, signH: 0.7, bayW: 2.2, door: 0.5, tables: 4, rows: 2, rowGap: 2.6, umbrella: '#f1eee2', tableCol: '#8a6a44', chairCol: '#6a5038', weight: '600', fontFamily: 'Georgia, serif' },
   // 2. Köz Restaurant & Cafe, Mercedesstraße 14 (Street View 04/2022): dark glass ground floor under the first-floor slab of a 1970s slab block,
