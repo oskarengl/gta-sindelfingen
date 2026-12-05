@@ -28,7 +28,11 @@ function utm32(lat, lon) {
 }
 const [E0, N0] = utm32(48.709, 9.003);
 // crop (UTM), whole metres
-const EMIN = 499200, EMAX = 501250, NMIN = 5394050, NMAX = 5396150;
+// 2026-12-05: widened from E 499200-501250 / N 5394050-5396150 (2 x 2 km) to the whole town inside the ring the user
+// drew: Maichingen side / Gottlieb-Daimler-Strasse in the west, Viehweide and Breuningerland in the east, A81 in the south
+const EMIN = 497600, EMAX = 503000, NMIN = 5393200, NMAX = 5397000;
+// the old crop keeps the sharp aerial photo; the new outer ring gets a coarser one (GPU memory)
+const CORE = { EMIN: 499200, EMAX: 501250, NMIN: 5394050, NMAX: 5396150 };
 const W = EMAX - EMIN, H = NMAX - NMIN;           // 1 m grid: column i, row j (north → south)
 const meta = fs.existsSync(path.join(OUT, 'meta.json')) ? JSON.parse(fs.readFileSync(path.join(OUT, 'meta.json'))) : {};
 Object.assign(meta, { E0, N0, EMIN, EMAX, NMIN, NMAX, W, H, source: 'Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0' });
@@ -244,41 +248,41 @@ async function trees() {
 }
 
 // ---------- ground photos (DOP20) ----------
+// TX x TY tiles of equal size in metres; each tile has its own resolution: 0.4 m/px where it touches the old core
+// crop, 0.8 m/px in the outer ring
 async function photos() {
   const sharp = require('sharp');
   sharp.cache(false);
-  const MPP = 0.25;                                  // metres per pixel in the game textures
-  const PW = Math.round(W / MPP), PH = Math.round(H / MPP);
   const dir = path.join(SRC, 'dop');
+  const TX = 4, TY = 3, QW = W / TX, QH = H / TY, mpp = [];
   const pieces = [];
   for (const file of fs.readdirSync(dir).filter(n => /\.tif$/.test(n))) {
     const [, e, n] = file.match(/_(\d{3})_(\d{4})_/);
-    const e0 = +e * 1000, n1 = +n * 1000 + 1000;     // piece covers [e0, e0+1000] x [n1-1000, n1]
-    const left = Math.round((e0 - EMIN) / MPP), top = Math.round((NMAX - n1) / MPP), size = Math.round(1000 / MPP);
-    // visible part of this piece inside the crop
-    const x0 = Math.max(0, -left), y0 = Math.max(0, -top), x1 = Math.min(size, PW - left), y1 = Math.min(size, PH - top);
-    if (x1 <= x0 || y1 <= y0) continue;
-    pieces.push({ file: path.join(dir, file), left, top, size, x0, y0, x1, y1 });
+    const f = path.join(dir, file), md = await sharp(f, { limitInputPixels: false }).metadata();
+    pieces.push({ file: f, e0: +e * 1000, n0: +n * 1000, res: 1000 / md.width });
   }
-  // 2 x 2 textures
-  const TX = 2, TY = 2, tw = Math.ceil(PW / TX), th = Math.ceil(PH / TY);
   for (let ty = 0; ty < TY; ty++) for (let tx = 0; tx < TX; tx++) {
-    const ox = tx * tw, oy = ty * th;
-    const comps = [];
+    const e0 = EMIN + tx * QW, e1 = e0 + QW, n1 = NMAX - ty * QH, n0 = n1 - QH;
+    const core = e1 > CORE.EMIN && e0 < CORE.EMAX && n1 > CORE.NMIN && n0 < CORE.NMAX, M = core ? 0.4 : 0.8;
+    const tw = Math.round(QW / M), th = Math.round(QH / M), comps = [];
     for (const p of pieces) {
-      const ax = Math.max(p.left + p.x0, ox), ay = Math.max(p.top + p.y0, oy);
-      const bx = Math.min(p.left + p.x1, ox + tw), by = Math.min(p.top + p.y1, oy + th);
-      if (bx <= ax || by <= ay) continue;
-      const buf = await sharp(p.file, { limitInputPixels: false }).resize(p.size, p.size)
-        .extract({ left: ax - p.left, top: ay - p.top, width: bx - ax, height: by - ay }).removeAlpha().toBuffer();
-      comps.push({ input: buf, left: ax - ox, top: ay - oy });
+      const oe0 = Math.max(e0, p.e0), oe1 = Math.min(e1, p.e0 + 1000), on0 = Math.max(n0, p.n0), on1 = Math.min(n1, p.n0 + 1000);
+      if (oe1 - oe0 < 0.5 || on1 - on0 < 0.5) continue;
+      const left = Math.round((oe0 - p.e0) / p.res), top = Math.round((p.n0 + 1000 - on1) / p.res);
+      const width = Math.max(1, Math.round((oe1 - oe0) / p.res)), height = Math.max(1, Math.round((on1 - on0) / p.res));
+      const dl = Math.round((oe0 - e0) / M), dt = Math.round((n1 - on1) / M);
+      const dw = Math.min(tw - dl, Math.round((oe1 - oe0) / M)), dh = Math.min(th - dt, Math.round((on1 - on0) / M));
+      if (dw < 1 || dh < 1) continue;
+      const buf = await sharp(p.file, { limitInputPixels: false }).extract({ left, top, width, height }).resize(dw, dh).removeAlpha().toBuffer();
+      comps.push({ input: buf, left: dl, top: dt });
     }
     const name = `ground_${tx}_${ty}.jpg`;
     await sharp({ create: { width: tw, height: th, channels: 3, background: { r: 96, g: 104, b: 88 } }, limitInputPixels: false })
       .composite(comps).jpeg({ quality: 82, mozjpeg: true }).toFile(path.join(OUT, name));
-    console.log('photo', name, tw, 'x', th, comps.length, 'pieces');
+    mpp.push(M);
+    console.log('photo', name, tw, 'x', th, comps.length, 'pieces', M, 'm/px');
   }
-  meta.photo = { MPP, TX, TY, tw, th };
+  meta.photo = { TX, TY, QW, QH, mpp, MPP: mpp[0], tw: Math.round(QW / mpp[0]), th: Math.round(QH / mpp[0]) };
 }
 
 (async () => {
