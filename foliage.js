@@ -23,7 +23,7 @@ function finish(g, col, leaf) {
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', ...(g.userData.keepUV ? ['uv'] : [])].includes(k)) g.deleteAttribute(k);
   const n = g.attributes.position.count;
   if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => col[i % 3]), 3));
-  if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).map((_, i) => (i % 2 ? 0.5 : 0.92)), 2));
+  if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).map((_, i) => (i % 2 ? 0.5 : 0.985)), 2));
   g.setAttribute('leaf', new THREE.BufferAttribute(new Float32Array(n).fill(leaf), 1));
   return g;
 }
@@ -53,6 +53,19 @@ function clump(R, c, center, detail, rnd, ao, tint, bend = 0.55) {
     col[v * 3] = a * tint[0]; col[v * 3 + 1] = a * tint[1]; col[v * 3 + 2] = a * tint[2];
   }
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  // per-face planar uv into the tiling leaf pattern (no pole stretching); each face gets its own random offset
+  const uv = new Float32Array(n * 2), sc = 1.6 / Math.max(R.x, R.y, R.z, 0.01);
+  for (let t = 0; t < n; t += 3) {
+    const ax = [], ay = [], az = [];
+    for (let q = 0; q < 3; q++) { ax.push(p.getX(t + q)); ay.push(p.getY(t + q)); az.push(p.getZ(t + q)); }
+    const ux = ax[1] - ax[0], uy = ay[1] - ay[0], uz = az[1] - az[0], vx = ax[2] - ax[0], vy = ay[2] - ay[0], vz = az[2] - az[0];
+    const fx = Math.abs(uy * vz - uz * vy), fy = Math.abs(uz * vx - ux * vz), fz = Math.abs(ux * vy - uy * vx);
+    const A = fy >= fx && fy >= fz ? [ax, az] : fx >= fz ? [az, ay] : [ax, ay];
+    const U = A[0].map((x) => x * sc), V = A[1].map((y) => y * sc);
+    const ou = rnd() * 0.5 - Math.min(...U), ov = rnd() * 0.5 - Math.min(...V);
+    for (let q = 0; q < 3; q++) { uv[(t + q) * 2] = 0.845 + 0.11 * Math.min(1, U[q] + ou); uv[(t + q) * 2 + 1] = 0.02 + 0.96 * Math.min(1, V[q] + ov); }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.userData.keepUV = true;
   return finish(g, null, 1);
 }
 // leaf atlas: [0, 0.42] broadleaf clusters, [0.42, 0.84] needle sprays, the rest solid white (blobs, bark)
@@ -61,12 +74,26 @@ export function leafAtlas() {
   if (ATLAS) return ATLAS;
   const W = 1024, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), r = rng(5);
-  g.fillStyle = '#fff'; g.fillRect(0.84 * W, 0, W, H);
+  g.fillStyle = '#fff'; g.fillRect(0.96 * W, 0, W, H);
+  { const x0 = 0.84 * W, w = 0.12 * W; g.fillStyle = 'rgb(112,116,96)'; g.fillRect(x0, 0, w, H);
+    g.save(); g.beginPath(); g.rect(x0, 0, w, H); g.clip();
+    for (let k = 0; k < 2600; k++) {
+      const x = r() * w, y = r() * H, L = 8 + r() * 8, l = Math.round(90 + r() * 120);
+      for (const dx of [-w, 0, w]) for (const dy of [-H, 0, H]) {
+        g.save(); g.translate(x0 + x + dx, y + dy); g.rotate(r() * 6.28);
+        g.fillStyle = `rgb(${Math.round(l * 0.92)},${l},${Math.round(l * 0.8)})`; g.beginPath(); g.ellipse(0, 0, L * 0.5, L * 0.24, 0, 0, 6.28); g.fill(); g.restore();
+      }
+    }
+    g.restore(); }
   // broadleaf: a round cluster of small leaves on twigs
   const cl = (x0, w) => {
-    const cx = x0 + w / 2, cy = H / 2;
+    const cx = x0 + w / 2, cy = H / 2, sp = [[0, 0, 0.2]];
+    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28 + r() * 0.5, d = 0.22 + r() * 0.1; sp.push([Math.cos(a) * d, Math.sin(a) * d, 0.1 + r() * 0.07]); }
     for (let k = 0; k < 4200; k++) {
-      const a = r() * 6.28, d = Math.pow(r(), 0.7) * 0.47, x = cx + Math.cos(a) * d * w, y = cy + Math.sin(a) * d * H;
+      const S = sp[Math.floor(r() * sp.length)], a = r() * 6.28, dd = Math.pow(r(), 0.6) * S[2];
+      const ox = S[0] + Math.cos(a) * dd, oy = S[1] + Math.sin(a) * dd, d = Math.hypot(ox, oy);
+      if (d > 0.48) continue;
+      const x = cx + ox * w, y = cy + oy * H;
       const L = 9 + r() * 9, l = Math.round(170 + r() * 85 - d * 60), yy = Math.round(l * (0.94 + r() * 0.08));
       g.save(); g.translate(x, y); g.rotate(r() * 6.28);
       g.fillStyle = `rgb(${Math.round(l * (0.86 + r() * 0.12))},${yy},${Math.round(l * 0.8)})`;
@@ -95,8 +122,8 @@ function cards(R, c, center, count, size, rnd, ao, needle = false) {
   const pos = [], nor = [], col = [], uv = [], u0 = needle ? 0.42 : 0, u1 = needle ? 0.84 : 0.42;
   const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion();
   for (let k = 0; k < count; k++) {
-    v.set(rnd() * 2 - 1, rnd() * 1.6 - 0.6, rnd() * 2 - 1).normalize();
-    const p = new THREE.Vector3(c.x + v.x * R.x * 0.9, c.y + v.y * R.y * 0.9, c.z + v.z * R.z * 0.9);
+    v.set(rnd() * 2 - 1, needle ? rnd() * 1.6 - 0.6 : rnd() * 1.8 - 0.9, rnd() * 2 - 1).normalize(); const dep = needle ? 0.9 : 0.55 + Math.pow(rnd(), 0.5) * 0.45;
+    const p = new THREE.Vector3(c.x + v.x * R.x * dep, c.y + v.y * R.y * dep, c.z + v.z * R.z * dep);
     q.setFromEuler(new THREE.Euler(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28)); a.set(1, 0, 0).applyQuaternion(q); b.set(0, 1, 0).applyQuaternion(q);
     if (needle) { b.set(0, -1, 0); a.set(v.x, 0, v.z).normalize(); a.set(-a.z, 0, a.x); }
     const s = size * (0.8 + rnd() * 0.4), sy = needle ? s * 1.3 : s;
@@ -159,11 +186,11 @@ function treeGeo(type, A, lod, seed) {
     return normY(mergeGeometries(parts), A);
   }
   // round crowns
-  let cb, rx = 1, rz = 1, n = 6, cr = 0.55, bark = BARK, tr = 0.09;
+  let cb, rx = 1, rz = 1, n = 6, cr = 0.55, bark = BARK, tr = 0.065;
   if (type === 0) { cb = A - Math.min(Math.max(2.1, A * 0.45), A * 0.8); }
   else if (type === 2) { cb = A * 0.12; n = 7; cr = 0.62; rx = rz = 1; }
-  else if (type === 3) { cb = A * 0.35; n = 7; cr = 0.42; bark = BIRCH; tr = 0.07; }
-  else { cb = A * 0.32; n = 6; cr = 0.5; tr = 0.11; }
+  else if (type === 3) { cb = A * 0.35; n = 7; cr = 0.42; bark = BIRCH; tr = 0.05; }
+  else { cb = A * 0.32; n = 6; cr = 0.5; tr = 0.08; }
   const ch = A - cb, center = new THREE.Vector3(0, cb + ch * 0.5, 0);
   const ao = (x, y, z) => { const up = (y - cb) / ch, rad = Math.hypot(x, z); return Math.min(1.08, 0.5 + 0.38 * up + 0.3 * rad); };
   const lowTrunk = lod === 2 ? 4 : 6;
@@ -183,10 +210,10 @@ function treeGeo(type, A, lod, seed) {
       if (type === 2) c.y = cb + ch * (0.12 + 0.76 * (k + 0.5) / cnt);
       const R = type === 2 ? new THREE.Vector3(cr * 0.9, ch * 0.2, cr * 0.9) : new THREE.Vector3(cr, Math.min(cr * A * 0.33, ch * 0.42), cr);
       if (lod === 1) R.multiplyScalar(0.85);
-      parts.push(clump(R.clone().multiplyScalar(lod === 0 ? 0.6 : 0.66), c, center, lod === 0 ? 1 : 0, rnd, (x, y, z) => ao(x, y, z) * (lod === 0 ? 0.5 : 0.6), tint()));
-      parts.push(cards(R, c, center, lod === 0 ? 15 : 9, (lod === 0 ? 0.78 : 0.95) * (type === 3 ? 0.8 : 1), rnd, ao));
+      parts.push(clump(R.clone().multiplyScalar(lod === 0 ? 0.48 : 0.6), c, center, lod === 0 ? 1 : 0, rnd, (x, y, z) => ao(x, y, z) * (lod === 0 ? 0.78 : 0.74), tint()));
+      parts.push(cards(R, c, center, lod === 0 ? 34 : 14, (lod === 0 ? 0.5 : 0.78) * (type === 3 ? 0.8 : 1), rnd, ao));
     }
-    if (lod === 0 && type !== 2) { const R = new THREE.Vector3(cr * 0.9, ch * 0.3, cr * 0.9), c = new THREE.Vector3(0, A - ch * 0.28, 0); parts.push(clump(R.clone().multiplyScalar(0.6), c, center, 1, rnd, (x, y, z) => ao(x, y, z) * 0.5, tint())); parts.push(cards(R, c, center, 12, 0.72, rnd, ao)); }
+    if (lod === 0 && type !== 2) { const R = new THREE.Vector3(cr * 0.9, ch * 0.3, cr * 0.9), c = new THREE.Vector3(0, A - ch * 0.28, 0); parts.push(clump(R.clone().multiplyScalar(0.52), c, center, 1, rnd, (x, y, z) => ao(x, y, z) * 0.78, tint())); parts.push(cards(R, c, center, 28, 0.48, rnd, ao)); }
   }
   return normY(mergeGeometries(parts), A);
 }

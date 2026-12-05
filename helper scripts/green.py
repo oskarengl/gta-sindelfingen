@@ -98,10 +98,12 @@ s = R + G + B + 1; exg = (2 * G - R - B) / s; lum = s / 3
 veg = (exg > 0.02) & (lum > 18)
 drylawn = (~veg) & (G >= R * 0.9) & (B < G * 0.86) & (lum > 40)
 dry = (~veg) & (R > G * 0.92) & (R < G * 1.35) & (lum > 70)                 # straw / dry grass colour
+browngrass = (~veg) & (R - B > 14) & (G > B + 6) & (G >= R * 0.8) & (lum > 45)   # summer-dry lawn and long grass: brownish, not grey
 cls = np.zeros((H, W), np.uint8)
 # 12 maize  1 lawn  2 meadow  3 green crop  4 stubble/bare field  5 bush  6 hedge  7 flowerbed  8 forest floor  9 garden mix  10 under tree  11 sports turf
 low = ndom < 0.45
-cls[(veg | drylawn) & low] = 1
+cls[(veg | drylawn | browngrass) & low] = 1
+cls[browngrass & low & np.isin(area, [2, 3, 7, 8, 10])] = 2
 cls[veg & low & np.isin(area, [2, 10, 8])] = 2
 cls[dry & low & np.isin(area, [2, 3, 8, 10])] = 2
 cls[veg & low & (area == 1)] = 3
@@ -111,7 +113,9 @@ from scipy.ndimage import binary_dilation
 canopy = binary_dilation(ndom >= 3.5, iterations=2)
 cls[veg & (ndom >= 0.45) & (ndom < 3.5) & ~canopy] = 5
 cls[veg & (ndom >= 0.45) & (ndom < 3.5) & canopy] = 10
-cls[(ndom >= 3.5)] = 10
+treeish = (exg > -0.01) | (lum < 60)
+nearb = binary_dilation(bmask, iterations=2)
+cls[(ndom >= 3.5) & treeish & ~(nearb & ~veg)] = 10
 cls[(ndom >= 3.5) & (area == 9)] = 8
 from scipy.ndimage import uniform_filter
 dense = uniform_filter((ndom >= 3.5).astype(np.float32), 31) > 0.72      # closed canopy: a wood, even where OSM has none
@@ -122,7 +126,7 @@ cls[(cls == 5) & (area == 1)] = 12                                          # ma
 cls[hedge & ~bmask] = 6
 # deep photo shadows (trees, houses) hide what is on the ground: take the grass class from the neighbours
 from scipy.ndimage import maximum_filter
-shadow = (lum < 55) & low & ~veg & ~bmask & (road == 0)
+shadow = ((lum < 55) | ((lum < 85) & (B >= G * 0.92) & (B >= R * 0.95))) & low & ~veg & ~bmask & (road == 0)   # dark or blue-tinted shade
 grassy = np.isin(cls, [1, 2, 3, 9, 11])
 for _ in range(25):
     cand = maximum_filter(np.where(grassy, cls, 0), 3)
