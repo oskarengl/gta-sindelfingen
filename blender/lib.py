@@ -340,6 +340,16 @@ def eave_strips(roofs, mat, out=0.7, inn=2.2, rise=0.75, drop=0.15, flat_above=0
     return obj_from_bm(name, sb, mat)
 
 
+def wall_probe(obj):
+    """Returns f(wall, u, z) -> offset (metres along wall.n) of the real surface of `obj` at (u, z), probing from outside."""
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get(); tree = BVHTree.FromObject(obj, dg)
+    def f(wall, u, z, start=6.0):
+        o = wall.p(u, z, start); hit = tree.ray_cast(o, -wall.n, start + 4)
+        return start - hit[3] if hit[0] is not None else 0.0
+    return f
+
+
 # ---------------------------------------------------------------- UVs, export, render
 def world_uv(ob):
     """Planar world-scale UVs: walls use (along-wall, height), roofs use (along-eave, up-slope)."""
