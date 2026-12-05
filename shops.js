@@ -235,8 +235,8 @@ export function addShop(env, spec) {
   const at = (u, d) => [corner[0] + tx * u + nx * d, corner[1] + tz * u + nz * d];
   const M = (c) => new THREE.MeshLambertMaterial({ color: c });
   if (spec.awning) {                                          // slanted striped awning over the glazing
-    const aw = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 1.5), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 4, 1, 40, (g) => { for (let i = 0; i < 8; i++) R(g, i * 0.5, 0, i * 0.5 + 0.5, 1, i % 2 ? '#f4f1e6' : spec.awning); }) }));
-    const p = at(len / 2, 0.75); aw.position.set(p[0], terrH(p[0], p[1]) + 3.0, p[1]); aw.rotation.y = Math.atan2(nx, nz) + Math.PI / 2; aw.rotation.z = 0; aw.castShadow = true; grp.add(aw);
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 1.5), spec.awningSolid ? new THREE.MeshLambertMaterial({ color: spec.awning }) : new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 4, 1, 40, (g) => { for (let i = 0; i < 8; i++) R(g, i * 0.5, 0, i * 0.5 + 0.5, 1, i % 2 ? '#f4f1e6' : spec.awning); }) }));
+    const p = at(len / 2, 0.75); aw.position.set(p[0], terrH(p[0], p[1]) + (spec.awningY ?? 3.0), p[1]); aw.rotation.y = Math.atan2(nx, nz); aw.rotation.z = 0; aw.castShadow = true; grp.add(aw);
   }
   const rows = spec.rows || 1, n = spec.tables || 0;
   for (let q = 0; q < n * rows; q++) {
@@ -357,7 +357,7 @@ const CUSTOM = {
     const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz], L = wl.L;
     const u = L / 2, p = [s0[0] + tx * u + nx * 1.2, s0[1] + tz * u + nz * 1.2];
     const aw = new THREE.Mesh(new THREE.BoxGeometry(L - 1, 0.05, 2.6), new THREE.MeshLambertMaterial({ color: '#e9e8e2' }));
-    aw.position.set(p[0], terrH(p[0], p[1]) + 3.0, p[1]); aw.rotation.y = Math.atan2(nx, nz) + Math.PI / 2; aw.rotation.z = 0.0; aw.rotation.x = 0.0; grp.add(aw);
+    aw.position.set(p[0], terrH(p[0], p[1]) + (spec.awningY ?? 3.0), p[1]); aw.rotation.y = Math.atan2(nx, nz); aw.rotation.z = 0.0; aw.rotation.x = 0.0; grp.add(aw);
     const sgn = canvasTex(THREE, 2.4, 0.4, 100, (g) => { R(g, 0, 0, 2.4, 0.4, '#efe9d8'); g.save(); g.scale(1, -1); g.fillStyle = '#2a2d30'; g.font = 'bold 0.2px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Ristorante & Pizzeria', 1.2, -0.2); g.restore(); });
     const sp = [s0[0] + tx * L * 0.5 + nx * 0.12, s0[1] + tz * L * 0.5 + nz * 0.12], sm = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.4), new THREE.MeshLambertMaterial({ map: sgn })); sm.position.set(sp[0], terrH(sp[0], sp[1]) + 3.5, sp[1]); sm.rotation.y = Math.atan2(nx, nz); grp.add(sm);
     return grp;
@@ -377,6 +377,26 @@ const CUSTOM = {
   // violet, dark wicker chairs, light-green glass-top tables, geraniums in large pots, climbing plants.
   schwejk(env, spec) {
     return CUSTOM.erdinger(env, { ...spec, terr: { paraCols: ['#efe3c0', '#efe3c0', '#d9cfae'], plainPara: true, chair: '#2c2520', back: '#2c2520', top: '#c4dccb', rows: 2, pots: 5, noSign: true } });
+  },
+  // Eiscafé Venedig (since 1955), Ziegelstraße 16 (Maps photo, viewed only): cream corner house, blue script "Eiscafe Venedig" on a cream board,
+  // yellow scalloped awning, glass shop front with white roller blinds and an ice-cream strip, giant ice-cream cone sculpture by the door,
+  // grey bench seats, pink petunia baskets on the side wall, small tables on the pavement.
+  venedig(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = addShop(env, { name: 'Eiscafe Venedig', sign: 'Eiscafe Venedig', sub: '', at: spec.at, len: 9, h: 3.6, fascia: '#f1ead8', text: '#1f8fe0', textLit: '#6fc0ff', frame: '#efe6d0', glassFrame: '#cfc6b0', pil2: '#efe6d0', glass: ['#fbf6ea', '#e6dcc4', '#9a8f78'], glow: 0.7, signH: 0.75, bayW: 4.5, door: 0.2, weight: 'italic bold', fontFamily: '"Brush Script MT", "Segoe Script", cursive', fontSize: 0.5, awning: '#f2c230', awningSolid: true, awningY: 2.5, tables: 2, rows: 1, tableCol: '#3a3a3c', chairCol: '#232426' });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(9, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    // giant ice-cream cone sculpture left of the door
+    { const p = at(0.4, 0.7), g = new THREE.Group(), cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 10), M('#d9a455')); cone.rotation.x = Math.PI; cone.position.y = 0.55;
+      [['#ff9a3c', 0.22, 1.0], ['#f6e07a', 0.2, 1.28], ['#f08cb0', 0.17, 1.52]].forEach(([c, r, y]) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), M(c)); b.position.y = y - 0.1; g.add(b); });
+      g.add(cone); g.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g); addCircle(p[0], p[1], 0.3); }
+    // two grey bench seats under the window
+    for (const u of [2.6, 4.2]) { const p = at(u, 0.5), b = new THREE.Group(), seat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.05, 0.4), M('#8c9096')), back = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 0.04), M('#8c9096')); seat.position.y = 0.45; back.position.set(0, 0.7, -0.18); b.add(seat, back); for (const x of [-0.6, 0.6]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.45, 0.35), M('#5b5f64')); l.position.set(x, 0.22, 0); b.add(l); }
+      b.position.set(p[0], terrH(p[0], p[1]), p[1]); b.rotation.y = Math.atan2(nx, nz); grp.add(b); }
+    // pink petunia baskets on the side wall
+    for (const u of [len + 0.4, len + 1.4]) { const p = at(u, 0.25), b = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), M('#c24a9a')); b.scale.set(1.3, 0.7, 0.8); b.position.set(p[0], terrH(p[0], p[1]) + 2.2, p[1]); grp.add(b); }
+    return grp;
   },
 };
 
@@ -402,7 +422,7 @@ export const SHOPS = [
   { name: 'Come Sempre', custom: 'comesempre', at: [-234.6, 53.3], len: 9 },
   {"name": "The House of Döner", "sign": "The House of Döner", "sub": "", "at": [-122.4, 194.1], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
   {"name": "Café Bar Mojo", "sign": "Café Bar Mojo", "sub": "", "at": [-220.6, -230.1], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2d3b34", "text": "#f4ecd8", "glass": ["#e0b980", "#b98f58", "#6a4e32"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
-  {"name": "Eiscafé Venedig", "sign": "Eiscafé Venedig", "sub": "", "at": [-17.8, -55.4], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#d8587a", "text": "#fffaf2", "glass": ["#f1d0bc", "#d7a88e", "#7a5a4a"], "umbrella": "#f6a9bd", "tableCol": "#f4eee6", "chairCol": "#d8587a", "tables": 0},
+  { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#3a2a20", "text": "#efe2c4", "glass": ["#d8b274", "#a98450", "#5c4630"], "tableCol": "#8a6a44", "chairCol": "#4a3a2c", "tables": 0},
   {"name": "Indian Palace", "sign": "Indian Palace", "sub": "", "at": [576.9, 4.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0},
   {"name": "klein imbiss", "sign": "klein imbiss", "sub": "", "at": [-205.1, 583.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
