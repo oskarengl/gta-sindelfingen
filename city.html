@@ -1584,11 +1584,24 @@ function skinMesh(F, kind, tint) {
   const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial(mats)); m.castShadow = true; m.receiveShadow = true; return m;
 }
 // main entry. style: see buildRestyled() for examples
+// LGL often adds "Bauwerk" parts (function 51009_*: stair towers, canopies, facade pieces) that overlap a building.
+// Once the building is restyled they sit in its walls and z-fight with them (Domo flicker), so hide every 51009 part
+// whose centre lies inside the restyled footprint.
+function hideInnerParts(bi) {
+  const host = LGL.list[bi].fp; if (!host) return;
+  const inside = (poly, x, z) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi + 1e-9) + xi) r = !r; } return r; };
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const R of host) for (const [x, z] of R) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  LGL.list.forEach((o, j) => {
+    if (j === bi || !o.f || !o.f.startsWith('51009') || !o.c) return;
+    const [cx, cz] = o.c; if (cx < x0 || cx > x1 || cz < z0 || cz > z1) return;
+    if (host.some((R) => inside(R, cx, cz))) CUSTOM.add(j);
+  });
+}
 function restyle(ref, st) {
   const bi = typeof ref === 'number' ? ref : findBuilding(ref);
   if (bi < 0) { console.warn('restyle: building not found', ref); return null; }
   const b = LGL.list[bi], g0 = st.ground ?? b.g + (st.lift || 0), R = rng(st.seed || bi), pos = LGL.wallGeo.attributes.position.array;
-  CUSTOM.add(bi);
+  CUSTOM.add(bi); hideInnerParts(bi);
   const grp = new THREE.Group(), acc = new SolidAcc(g0), walls = [];
   // tower with its own roof: walls are cut at the tower's eave (the lowest top among walls taller than tower.min)
   const plist = polysOf(bi); let towerEave = Infinity;
