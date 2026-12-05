@@ -29,7 +29,7 @@ export function storefront(env, spec) {
   const { THREE, scene, terrH } = env, grp = new THREE.Group(); scene.add(grp);
   const [cx, cz] = spec.corner, ppm = spec.ppm || 56, hgt = spec.height || 4.1, drop = 0.35;     // panel reaches `drop` m below the pavement
   for (const w of spec.walls) {
-    const [tx, tz] = w.t, [nx, nz] = w.n, mx = cx + tx * w.len / 2 + nx * 0.1, mz = cz + tz * w.len / 2 + nz * 0.1;
+    const [tx, tz] = w.t, [nx, nz] = w.n, mx = cx + tx * w.len / 2 + nx * 0.16, mz = cz + tz * w.len / 2 + nz * 0.16;
     const gy = Math.min(terrH(cx + nx * 1.2, cz + nz * 1.2), terrH(cx + tx * w.len + nx * 1.2, cz + tz * w.len + nz * 1.2), terrH(mx + nx, mz + nz)) - drop;
     const h = hgt + drop, map = canvasTex(THREE, w.len, h, ppm, (g) => w.draw(g, w.len, h, false, drop)), em = canvasTex(THREE, w.len, h, ppm, (g) => { R(g, 0, 0, w.len, h, '#000'); w.draw(g, w.len, h, true, drop); });
     const mat = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: em, emissiveIntensity: spec.glow ?? 0.85 });
@@ -313,4 +313,40 @@ export const SHOPS = [
   { name: 'Köz', sign: 'Köz Restaurant & Cafe', sub: '', at: [-257.7, 466.2], len: 14, fascia: '#3a1a18', text: '#f2ead8', textLit: '#fff3d0', frame: '#24272a', glass: ['#b9985a', '#8a6f40', '#4a3a22'], glow: 0.8, tables: 0, signH: 0.8, door: 0.5, bayW: 3.5, weight: 'bold', fontFamily: 'Georgia, serif' },
 ];
 
-export function buildMoreShops(env) { for (const sp of SHOPS) { try { addShop(env, sp); } catch (e) { console.warn('shop failed', sp.name, e); } } }
+// ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
+import AUTO from './shops_auto.js?v=1';
+const PAL = {
+  bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
+  restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
+  pharmacy: ['#16874a', '#ffffff', ['#eef3ee', '#c8d4c8', '#8a9a8a']], chemist: ['#e8671b', '#ffffff', ['#f4f0ea', '#d0c8bc', '#8a8478']], clothes: ['#3b3340', '#f6ecf2', ['#efe4da', '#cdbfae', '#8a7a68']], shoes: ['#3b3340', '#f6ecf2', ['#efe4da', '#cdbfae', '#8a7a68']],
+  hairdresser: ['#222a30', '#f4f0e8', ['#e8e2d8', '#c4bcae', '#807a6c']], beauty: ['#7a4a5e', '#fff2f6', ['#f1dde4', '#d2b4c0', '#85666f']], jewelry: ['#1c1f2b', '#e9cf8a', ['#e8dcc0', '#bfae84', '#6a5e3e']], optician: ['#1f4a6a', '#ffffff', ['#e6eef4', '#b8c8d4', '#6e7e8a']],
+  florist: ['#2f5a34', '#fff6e8', ['#dfe8d2', '#a9bd94', '#5e7650']], bank: ['#a01c1c', '#ffffff', ['#e8e4de', '#bcb4aa', '#7a746c']], butcher: ['#8a2a22', '#fff3e4', ['#f1e0cc', '#cbb08c', '#7a6446']], books: ['#3a2f22', '#f2e6cc', ['#e8d8b4', '#bfa878', '#6a5a3a']],
+  electronics: ['#1c3a6a', '#ffffff', ['#e4ecf6', '#b4c4da', '#6a7a90']], mobile_phone: ['#c0392b', '#ffffff', ['#f2ece6', '#cfc4ba', '#8a8076']], convenience: ['#2a6a3a', '#ffffff', ['#f2ecd8', '#cfc4a0', '#8a8060']],
+};
+const PALD = ['#3a3a40', '#f2efe6', ['#e2dccc', '#bdb59e', '#7a7462']];
+export const SHOPS_ALL = [];
+const COVER = []; let planned = false;
+export function shopCovers(x, z) {
+  for (const c of COVER) { const dx = x - c.o[0], dz = z - c.o[1], du = dx * c.tx + dz * c.tz, dn = dx * c.nx + dz * c.nz; if (du > -0.4 && du < c.len + 0.4 && Math.abs(dn) < 1.0) return true; }
+  return false;
+}
+export function planShops(env) {
+  if (planned) return; planned = true;
+  const all = SHOPS.map((s) => ({ ...s, hand: true }));
+  for (const [name, kind, x, z] of AUTO) {
+    if (SHOPS.some((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < 14)) continue;
+    const p = PAL[kind] || PALD, long = name.length > 22;
+    all.push({ name, sign: name, sub: '', at: [x, z], len: 8, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.7, door: 0.5, rows: 1, tables: 0, weight: 'bold', fontFamily: 'Georgia, serif', fascia: p[0], text: p[1], glass: p[2], ppm: 32, fontSize: long ? 0.3 : undefined });
+  }
+  for (const sp of all) {
+    const wl = pickWall(env, sp.at[0], sp.at[1]); if (!wl) continue;
+    const key = wl.id + ':' + Math.round(wl.ax) + ',' + Math.round(wl.az) + ':' + Math.round(wl.bx) + ',' + Math.round(wl.bz);
+    const tx = wl.nz, tz = -wl.nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(sp.len || 8, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (sp.at[0] - s0[0]) * tx + (sp.at[1] - s0[1]) * tz - len / 2));
+    const o = [s0[0] + tx * u0, s0[1] + tz * u0];
+    if (!sp.hand) { if (len < 3) continue; if (COVER.some((c) => c.key === key && Math.hypot(c.o[0] - o[0], c.o[1] - o[1]) < (c.len + len) * 0.55)) continue; }
+    COVER.push({ o, tx, tz, nx: wl.nx, nz: wl.nz, len, key }); SHOPS_ALL.push(sp);
+  }
+  console.log('shops planned', SHOPS_ALL.length, 'of', all.length);
+}
+export function buildMoreShops(env) { planShops(env); for (const sp of SHOPS_ALL) { try { addShop(env, sp); } catch (e) { console.warn('shop failed', sp.name, e); } } }

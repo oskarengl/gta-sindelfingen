@@ -196,7 +196,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=12';
-import { buildShops, buildMoreShops, shopsTick } from './shops.js?v=15';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=16';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -1231,6 +1231,7 @@ const FAC_STYLE = {
 const SHUTTER_COLS = ['#5b6e4f', '#7b5a3c', '#8c8f8a', '#4f6170', '#9a4a3a', '#6f7f66'].map((h) => new THREE.Color(h));
 const SIGN_COLS = ['#b8352e', '#2e5fa8', '#e0b43a', '#2f7d4f', '#d8d8d8', '#333539', '#8a3f8f', '#e07a2e'].map((h) => new THREE.Color(h));
 function buildFacades() {
+  if (!QS.has('noshops')) planShops({ LGL, CITY });
   const t0 = performance.now();
   const { polys } = wallPolys(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
   const pos = LGL.wallGeo.attributes.position.array, list = LGL.list, kinds = LGL.kinds, street = streetRaster();
@@ -1306,6 +1307,7 @@ function buildFacades() {
     let floorY = yBase, gotDoor = false, topBay = yBase;
     for (let i = 0; i < nb; i++) {
       const sc = p.s0 + (i + 0.5) * bw, floorY = bayY(sc, bw); topBay = Math.max(topBay, floorY);
+      if (!QS.has('noshops') && shopCovers(...xz(sc))) continue;
       if (i === doorBay || (kind === 'ind' && i === doorBay)) {
         const dw = kind === 'ind' ? Math.min(4, bw - 0.6) : kind === 'house' ? 1.05 : 1.6, dh = kind === 'ind' ? 4 : kind === 'house' ? 2.15 : 2.5;
         let y = floorY; while (!fits(sc - dw / 2, sc + dw / 2, y, y + dh, 0.05) && y < floorY + 1.2) y += 0.2;
@@ -1322,7 +1324,7 @@ function buildFacades() {
       const y = floorY + st.sill0;
       if (fits(sc - ww / 2, sc + ww / 2, y, y + wh)) addWin(sc, y);
     }
-    if (centre && facing) {                                       // one sign band over the shop fronts
+    if (centre && facing && !(!QS.has('noshops') && shopCovers(...xz((p.s0 + p.s1) / 2)))) {   // one sign band over the shop fronts
       const y = topBay + 3.0, s0 = p.s0 + 0.4, s1 = p.s1 - 0.4;
       if (s1 - s0 > 2 && fits(s0, s1, y, y + 0.6, 0.05)) put(blk.sign, (s0 + s1) / 2, y, Math.min(s1 - s0, 2 + hb(9) * 6), 0.6, SIGN_COLS[Math.floor(hash(p.start) * SIGN_COLS.length)]);
     }
