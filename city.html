@@ -1532,6 +1532,7 @@ function roofSkin(kind) {
   if (_skins[kind]) return _skins[kind];
   const R = rng(kind.length * 97 + 13);
   const t = metreCanvas(4, 4, 64, (g) => {
+    if (kind === 'metal') { box2(g, 0, 0, 4, 4, '#8d9194'); for (let x = 0; x < 4; x += 0.5) { box2(g, x, 0, x + 0.06, 4, '#a9adb0'); box2(g, x + 0.06, 0, x + 0.1, 4, '#6f7376'); } paintNoise(g, 4, 4, R, '60,62,64', 300, 0.2, 0.08); return; }
     if (kind === 'gravel') { box2(g, 0, 0, 4, 4, '#8a8986'); paintNoise(g, 4, 4, R, '60,60,58', 900, 0.35, 0.06); paintNoise(g, 4, 4, R, '175,172,165', 700, 0.35, 0.05); return; }
     if (kind === 'slate') {
       box2(g, 0, 0, 4, 4, '#26292d');
@@ -1695,7 +1696,7 @@ function restyle(ref, st) {
   for (const W of walls) {
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(W.ax - 2, W.ay - 2, W.wpx + 4, W.hpx + 4); g.clip();
     g.setTransform(ppm, 0, 0, -ppm, W.ax, W.ay + W.hpx + W.bot * ppm);          // y = 0 at the ground
-    paintWall(g, W, ctx); g.restore();
+    paintWall(g, W, ctx); if (st.paint) st.paint(g, W, ctx); g.restore();
   }
   // st.open = [x0, x1, z0, z1, h]: open ground floor (arcade) — the walls are see-through there up to h
   const opened = [];
@@ -1950,6 +1951,183 @@ function fw(at, o = {}) {
   if (o.lift) st.lift = o.lift;
   if (o.open) { st.open = o.open; st.arcade = o.arcade; }
   return restyle(at, st);
+}
+// ---------------------------------------------------------------- supermarkets
+// Shop positions from OpenStreetMap (shop=supermarket, queried 2026-12-05). Each brand's logo is drawn once on a
+// canvas (procedurally, from memory of the real signs) and reused at different sizes and places: on the facade, on a
+// free-standing sign pylon at the car park, or as a fascia over the shop front. Stand-alone halls (Lidl, Aldi) get
+// their walls repainted on the real LoD2 wall shapes (so the front follows the roof) with a glass entrance front.
+const _logos = {};
+function brandLogo(brand, name = '') {
+  const k = brand + '|' + name; if (_logos[k]) return _logos[k];
+  const aspect = { lidl: 1, aldi: 1, kaufland: 1, rewe: 2.6, netto: 2.3 }[brand] || Math.max(2.2, Math.min(5, name.length * 0.42));
+  const H = 256, W = Math.round(H * aspect), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fit = (txt, font, maxW) => { let sz = 200; do { g.font = font.replace('#', sz); sz -= 4; } while (g.measureText(txt).width > maxW && sz > 10); };
+  if (brand === 'lidl') {
+    g.fillStyle = '#0050aa'; g.fillRect(0, 0, W, H);
+    g.beginPath(); g.arc(W / 2, H / 2, H * 0.41, 0, 7); g.fillStyle = '#fff000'; g.fill(); g.lineWidth = H * 0.035; g.strokeStyle = '#e60a14'; g.stroke();
+    fit('LIDL', '900 #px Arial Black, Arial, sans-serif', H * 0.66); g.fillStyle = '#0050aa'; g.fillText('LIDL', W / 2, H * 0.52);
+  } else if (brand === 'aldi') {
+    g.fillStyle = '#0c1f5c'; g.fillRect(0, 0, W, H); g.lineWidth = H * 0.03; g.strokeStyle = '#f39200'; g.strokeRect(H * 0.05, H * 0.05, W - H * 0.1, H - H * 0.1);
+    const cols = ['#33b4e8', '#1d8fd1', '#f39200', '#f7b600', '#fde200'];
+    for (let i = 0; i < 5; i++) {               // stylised "A" from slanted stripes
+      g.fillStyle = cols[i]; const t = i * 0.055;
+      g.beginPath(); g.moveTo(W * (0.22 + t), H * 0.66); g.lineTo(W * (0.47 + t * 0.4), H * 0.14); g.lineTo(W * (0.51 + t * 0.4), H * 0.14); g.lineTo(W * (0.26 + t + 0.03), H * 0.66); g.fill();
+      g.beginPath(); g.moveTo(W * (0.78 - t), H * 0.66); g.lineTo(W * (0.53 - t * 0.4), H * 0.14); g.lineTo(W * (0.49 - t * 0.4), H * 0.14); g.lineTo(W * (0.74 - t - 0.03), H * 0.66); g.fill();
+    }
+    fit('ALDI', '900 #px Arial Black, Arial, sans-serif', W * 0.62); g.font = g.font.replace(/\d+px/, Math.round(H * 0.2) + 'px'); g.fillStyle = '#fff'; g.fillText('ALDI', W / 2, H * 0.8);
+  } else if (brand === 'rewe') {
+    g.fillStyle = '#cc071e'; g.fillRect(0, 0, W, H);
+    fit('REWE', 'italic 900 #px Arial Black, Arial, sans-serif', W * 0.8); g.fillStyle = '#fff'; g.fillText('REWE', W / 2, H * 0.53);
+  } else if (brand === 'netto') {
+    g.fillStyle = '#ffe500'; g.fillRect(0, 0, W, H);
+    fit('Netto', 'italic 900 #px Arial Black, Arial, sans-serif', W * 0.8); g.font = g.font.replace(/\d+px/, Math.min(parseInt(g.font.match(/(\d+)px/)[1]), Math.round(H * 0.56)) + 'px');
+    g.fillStyle = '#e2001a'; g.fillText('Netto', W / 2, H * 0.4);
+    g.font = `bold ${Math.round(H * 0.17)}px Arial, sans-serif`; g.fillText('Marken-Discount', W / 2, H * 0.82);
+  } else if (brand === 'kaufland') {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#e10915'; g.fillRect(H * 0.12, H * 0.06, W - H * 0.24, H * 0.62);
+    g.fillStyle = '#fff'; const x0 = W * 0.3, y0 = H * 0.13, y1 = H * 0.61;   // a blocky white K
+    g.fillRect(x0, y0, H * 0.1, y1 - y0);
+    g.beginPath(); g.moveTo(x0 + H * 0.12, (y0 + y1) / 2); g.lineTo(W * 0.68, y0); g.lineTo(W * 0.68 + H * 0.12, y0); g.lineTo(x0 + H * 0.24, (y0 + y1) / 2); g.lineTo(W * 0.68 + H * 0.12, y1); g.lineTo(W * 0.68, y1); g.fill();
+    fit('Kaufland', 'bold #px Arial, sans-serif', W * 0.86); g.font = g.font.replace(/\d+px/, Math.round(H * 0.2) + 'px'); g.fillStyle = '#e10915'; g.fillText('Kaufland', W / 2, H * 0.84);
+  } else {
+    g.fillStyle = '#1f6e3a'; g.fillRect(0, 0, W, H); g.fillStyle = '#f4c430'; g.fillRect(0, H * 0.84, W, H * 0.08);
+    fit(name, 'bold #px Arial, sans-serif', W * 0.88); g.font = g.font.replace(/\d+px/, Math.min(parseInt(g.font.match(/(\d+)px/)[1]), Math.round(H * 0.5)) + 'px');
+    g.fillStyle = '#fff'; g.fillText(name, W / 2, H * 0.45);
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  return (_logos[k] = { tex, aspect, mat: new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.28 }) });
+}
+// a logo panel: w metres wide, centred at p (world), facing direction n = [nx, nz]
+function logoPanel(grp, L, w, p, n, depth = 0.12) {
+  const h = w / L.aspect, m = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), [SIGN_EDGE, SIGN_EDGE, SIGN_EDGE, SIGN_EDGE, L.mat, L.mat]);
+  m.position.set(p[0] + n[0] * depth / 2, p[1], p[2] + n[1] * depth / 2); m.rotation.y = Math.atan2(n[0], n[1]); m.castShadow = true; grp.add(m); return m;
+}
+const SIGN_EDGE = new THREE.MeshLambertMaterial({ color: 0x5d6266 });
+// free-standing sign pylon (the tall post at a car-park entrance) with the logo on both faces
+function signPylon(L, x, z, face, H = 7, w = 2.4) {
+  const grp = new THREE.Group(), gy = terrH(x, z), h = w / L.aspect;
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, H - h, 0.45), SIGN_EDGE); post.position.set(0, (H - h) / 2, 0); post.castShadow = true; grp.add(post);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.5), SIGN_EDGE); box.position.y = H - h / 2; grp.add(box);
+  for (const sg of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), L.mat); m.position.set(0, H - h / 2, sg * 0.26); if (sg < 0) m.rotation.y = Math.PI; grp.add(m); }
+  grp.position.set(x, gy, z); grp.rotation.y = face; scene.add(grp); addCircle(x, z, 0.35);
+  return grp;
+}
+// glass entrance front painted on a wall between u0 and u1 (wall-local metres; y = 0 at the ground)
+function paintGlassFront(g, W, u0, u1, o = {}) {
+  // the hall may stand on a slope: glass starts at the terrain under each pane and stops under the wall's top edge
+  const base = (u) => { const q = WP(W, u, 0, 0.3); return terrH(q[0], q[2]) - (o.g0 ?? 0); };
+  const top = (u) => { let y = W.bot + 0.05; while (y < W.top && !W.inside(u, y)) y += 0.25; while (y < W.top - 0.1 && W.inside(u, y + 0.2)) y += 0.2; return y; };
+  const pitch = o.pitch || 1.35, n = Math.max(1, Math.round((u1 - u0) / pitch)), pw = (u1 - u0) / n, frame = o.frame || '#4a4f54';
+  for (let i = 0; i < n; i++) {
+    const a = u0 + i * pw, b = a + pw, y0 = Math.max(base(a), base(b)) + 0.05, yt = Math.min(top(a + 0.1), top(b - 0.1)) - (o.lintel ?? 0.7);
+    if (yt - y0 < 2.4) continue;
+    g.save(); g.translate(0, y0);
+    const ytl = yt - y0;
+    const gr = g.createLinearGradient(0, 0.2, 0, ytl); gr.addColorStop(0, '#24303a'); gr.addColorStop(0.55, '#3d5566'); gr.addColorStop(1, '#6f8798');
+    g.fillStyle = gr; g.fillRect(a, 0.15, pw, ytl - 0.15);
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(a + pw * 0.2, ytl); g.lineTo(a + pw * 0.55, ytl); g.lineTo(a + pw * 0.1, 0.15); g.lineTo(a, 0.15); g.lineTo(a, ytl * 0.7); g.fill();
+    box2(g, a, 0.1, a + 0.09, ytl, frame); box2(g, b - 0.05, 0.1, b, ytl, frame);
+    box2(g, a, ytl - 0.1, b, ytl, frame); box2(g, a, 0.1, b, 0.22, frame); box2(g, a, 2.55, b, 2.65, frame);
+    g.restore();
+  }
+  if (o.door != null) {                            // sliding doors
+    const c = o.door, dw = 2.6; g.save(); g.translate(0, base(c) + 0.05); box2(g, c - dw / 2 - 0.1, 0.1, c + dw / 2 + 0.1, 2.5, frame); box2(g, c - dw / 2, 0.15, c + dw / 2, 2.4, '#1c252c');
+    box2(g, c - 0.03, 0.15, c + 0.03, 2.4, frame); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(c - dw / 2 + 0.2, 0.3, 0.25, 1.9); g.fillRect(c + 0.25, 0.3, 0.25, 1.9);
+    g.restore();
+  }
+}
+// stand-alone supermarket hall: plain render, metal roof, glass front towards `front` (a world point, e.g. the car
+// park), logos on that front (and on the longest street side), optional sign pylon
+function supermarketHall(id, brand, o) {
+  const bi = LGL.list.findIndex((b) => b.id === id); if (bi < 0) { console.warn('supermarket: no building', id); return; }
+  const L = brandLogo(brand), score = (W, ctx) => { const dx = o.front[0] - W.mid[0], dz = o.front[1] - W.mid[1], d = Math.hypot(dx, dz) || 1; return ((dx * W.n[0] + dz * W.n[1]) / d) * Math.min(W.L, 40) / (1 + d / 60); };
+  const off = (W, F) => (W.mid[0] - F.mid[0]) * F.n[0] + (W.mid[1] - F.mid[1]) * F.n[1], par = (W, F) => W.n[0] * F.n[0] + W.n[1] * F.n[1] > 0.99;
+  const pickFront = (ctx) => {     // best-scoring wall, then the outermost parallel piece in front of it (LoD2 steps)
+    if (ctx.smFront) return ctx.smFront;
+    let F = ctx.walls.slice().sort((a, b) => score(b) - score(a))[0];
+    for (const W of ctx.walls) if (W !== F && par(W, F) && W.L > 8 && off(W, F) > 0.3 && off(W, F) < 4) F = W;
+    return (ctx.smFront = F);
+  };
+  const ctx = restyle(bi, {
+    name: o.name, seed: bi, ppm: 30, wall: { kind: 'plaster', col: o.wall || '#e8e8e4', noise: '110,110,110' }, rows: [], doors: [],
+    zones: [{ y0: -2, y1: 0.45, mat: { kind: 'concrete', col: '#9a9a96' } }],
+    bands: o.band ? [{ y: -0.1, h: 0.7, col: o.band, when: (W) => W.rect || W.L > 6 }] : [],
+    roof: { kind: o.roof || 'metal' },
+    paint: (g, W, c) => {
+      // LoD2 often has two or more overlapping wall pieces in the front plane: paint the glass on every one of them
+      const F = pickFront(c), a = F.L * (o.glass?.[0] ?? 0.12), b = F.L * (o.glass?.[1] ?? 0.55);
+      if (W !== F && par(W, F) && off(W, F) < -0.3 && off(W, F) > -4.5 && W.L > 15) {   // the long shop front behind the entrance block
+        const e0 = Math.hypot(W.o[0] - F.mid[0], W.o[1] - F.mid[1]), e1 = Math.hypot(W.o[0] + W.ux[0] * W.L - F.mid[0], W.o[1] + W.ux[1] * W.L - F.mid[1]);
+        const len = W.L * (o.ribbon ?? 0.4); paintGlassFront(g, W, e0 < e1 ? 0.5 : W.L - len, e0 < e1 ? len : W.L - 0.5, { frame: o.frame, g0: c.g0, lintel: 0.5 }); return;
+      }
+      if (W !== F && !(par(W, F) && Math.abs(off(W, F)) < 0.4)) return;
+      const toU = (u) => (F.o[0] + F.ux[0] * u - W.o[0]) * W.ux[0] + (F.o[1] + F.ux[1] * u - W.o[1]) * W.ux[1];
+      const ua = Math.max(0, Math.min(toU(a), toU(b))), ub = Math.min(W.L, Math.max(toU(a), toU(b))), ud = toU((a + b) / 2);
+      if (ub - ua > 1) paintGlassFront(g, W, ua, ub, { door: ud > ua + 1.5 && ud < ub - 1.5 ? ud : null, frame: o.frame, g0: c.g0 });
+    },
+    extras: (c) => {
+      const F = pickFront(c), W = F, a = W.L * (o.glass?.[0] ?? 0.12), b = W.L * (o.glass?.[1] ?? 0.55);
+      // big logo above the glass, a second one at the far end of the front, one on the longest street-facing side
+      const put = (W, u, size) => {
+        for (let w = size; w > 1.2; w *= 0.85) {
+          const h = w / L.aspect; let yt = W.bot + 0.05; while (yt < W.top && !W.inside(u, yt)) yt += 0.25; while (yt < W.top && W.inside(u, yt + 0.2)) yt += 0.2;
+          const y = yt - 0.5 - h / 2;
+          if (y - h / 2 > 2.9 && W.fits(u - w / 2, u + w / 2, y - h / 2, y + h / 2, 0.1)) { logoPanel(c.grp, L, w, WP(W, u, c.g0 + y), W.n); return true; }
+        }
+        return false;
+      };
+      put(W, (a + b) / 2, o.logo || 3.2);
+      if (W.L > 30) put(W, W.L * 0.82, (o.logo || 3.2) * 0.75);
+      const side = c.walls.filter((V) => V !== W && V.street < 30 && V.L > 12).sort((p, q) => q.L - p.L)[0];
+      if (side) put(side, side.L * 0.3, (o.logo || 3.2) * 0.9);
+    },
+  });
+  if (o.pylon) signPylon(L, o.pylon[0], o.pylon[1], o.pylonFace ?? 0, o.pylonH || 7, o.pylonW || 2.4);
+  return ctx;
+}
+// shop in a mixed building: a fascia sign over the ground floor of the wall that faces the street, near the OSM point
+function shopFascia(x, z, brand, name, o = {}) {
+  const inside = (poly, px, pz) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > pz) !== (zj > pz) && px < (xj - xi) * (pz - zi) / (zj - zi + 1e-9) + xi) r = !r; } return r; };
+  let bi = LGL.list.findIndex((b) => b.fp && b.fp.some((R) => inside(R, x, z)));
+  if (bi < 0) { let bd = 30; LGL.list.forEach((b, i) => { if (!b.c || !b.fp) return; const d = Math.hypot(b.c[0] - x, b.c[1] - z); if (d < bd) { bd = d; bi = i; } }); }
+  if (bi < 0) return;
+  const b = LGL.list[bi], roads = CITY.roads.filter((r) => !['track', 'path', 'footway', 'steps', 'service'].includes(r.t) && r.pts.some(([px, pz]) => Math.abs(px - x) < 90 && Math.abs(pz - z) < 90));
+  const roadDist = (mx, mz, nx, nz) => { let bd = 1e9; for (const r of roads) for (let k = 0; k < r.pts.length - 1; k++) { const [ax, az] = r.pts[k], [bx, bz] = r.pts[k + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((mx - ax) * dx + (mz - az) * dz) / L2)), qx = ax + dx * t - mx, qz = az + dz * t - mz, e = qx * nx + qz * nz, d = Math.hypot(qx, qz); if (e > 0.5 && e > d * 0.6 && d < bd) bd = d; } return bd; };
+  let best = null;
+  for (const R of b.fp) {
+    let A = 0; for (let i = 0, j = R.length - 1; i < R.length; j = i++) A += (R[j][0] - R[i][0]) * (R[j][1] + R[i][1]);
+    for (let i = 0; i < R.length; i++) {
+      const [ax, az] = R[i], [bx, bz] = R[(i + 1) % R.length], L = Math.hypot(bx - ax, bz - az); if (L < 4) continue;
+      let nx = (bz - az) / L, nz = -(bx - ax) / L; if (A < 0) { nx = -nx; nz = -nz; }
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2, rd = roadDist(mx, mz, nx, nz); if (rd > 60) continue;
+      const sc = rd + Math.hypot(mx - x, mz - z) * 0.5 - Math.min(L, 15) * 0.3;
+      if (!best || sc < best.sc) best = { sc, ax, az, bx, bz, nx, nz, L };
+    }
+  }
+  if (!best) return;
+  // check the outward normal really points away from the building
+  { const mx = (best.ax + best.bx) / 2 + best.nx * 1.5, mz = (best.az + best.bz) / 2 + best.nz * 1.5; if (b.fp.some((R) => inside(R, mx, mz))) { best.nx = -best.nx; best.nz = -best.nz; } }
+  const Lg = brandLogo(brand, name), w = Math.min(o.w || Lg.aspect * 0.95, best.L * 0.8), u = Math.min(0.75, Math.max(0.25, ((x - best.ax) * (best.bx - best.ax) + (z - best.az) * (best.bz - best.az)) / (best.L * best.L)));
+  const px = best.ax + (best.bx - best.ax) * u, pz = best.az + (best.bz - best.az) * u, gy = terrH(px + best.nx, pz + best.nz), h = w / Lg.aspect;
+  const grp = new THREE.Group(); scene.add(grp);
+  logoPanel(grp, Lg, w, [px, gy + Math.min(o.y || 2.95, (b.t - b.g) - h / 2 - 0.3) + h / 2 - 0.4, pz], [best.nx, best.nz], 0.18);
+  if (o.pylon) signPylon(Lg, o.pylon[0], o.pylon[1], o.pylonFace ?? Math.atan2(best.nx, best.nz), o.pylonH || 6.5, 2.2);
+}
+function supermarkets() {
+  // Lidl, Leonberger Straße 25: hall with a pitched metal roof, car park on its north side (smaller z)
+  supermarketHall('DEBW_001000spDFe', 'lidl', { name: 'Lidl', front: [-105, -800], wall: '#ececea', logo: 3.6, glass: [0.08, 0.5], pylon: [-62, -742], pylonFace: Math.PI / 2, pylonH: 8, pylonW: 2.8 });
+  // Aldi Süd, Mercedesstraße 15-19
+  supermarketHall('DEBW_001000spARv', 'aldi', { name: 'Aldi Süd', front: [-180, 400], wall: '#dcdddd', frame: '#3a3f44', logo: 3.0, glass: [0.15, 0.6] });
+  shopFascia(-209, -484, 'rewe', 'REWE', { w: 3.4 });
+  shopFascia(-428, 142, 'kaufland', 'Kaufland', { w: 3.6, y: 5 });
+  shopFascia(-156, 288, 'netto', 'Netto', { w: 2.9 });
+  shopFascia(-213, 233, 'shop', 'Al-Sham Market');
+  shopFascia(-178, 360, 'shop', 'Yazgülü Supermarkt');
+  shopFascia(-80, 190, 'shop', 'Parsian Supermarkt');
+  shopFascia(171, 76, 'shop', 'Makawi');
+  shopFascia(-33, -789, 'shop', 'Hak Verdi');
 }
 function oldTown() {
   // Hintere Gasse (Commons "Gebäude und Straßenansichten von Sindelfingen" 301, 376-388, 423)
@@ -2250,6 +2428,7 @@ function powerPylons() {
 }
 function buildRestyled() {
   powerPylons();
+  supermarkets();
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
