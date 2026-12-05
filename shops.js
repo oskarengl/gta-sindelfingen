@@ -255,6 +255,9 @@ export function addShop(env, spec) {
 }
 
 export const SHOPS = [
+  // clothing / hairdresser (Maps + Nominatim)
+  {"name": "Mode Klein", "sign": "Mode Klein", "sub": "", "at": [-61.6, 55.4], "len": 8, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.85, "signH": 0.7, "bayW": 2.6, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#4a3550", "text": "#f6ecf2", "glass": ["#efe4da", "#cdbfae", "#8a7a68"], "tables": 0},
+  {"name": "Ami Friseursalon", "sign": "Ami Friseursalon", "sub": "", "at": [15.5, 23.3], "len": 8, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.85, "signH": 0.7, "bayW": 2.6, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#222a30", "text": "#f4f0e8", "glass": ["#efe4da", "#cdbfae", "#8a7a68"], "tables": 0},
   // pharmacies (Maps + Nominatim)
   {"name": "Apotheke am Marktplatz", "sign": "Apotheke am Marktplatz", "sub": "", "at": [-11.5, 123.5], "len": 8, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#d8dcd8", "glow": 0.9, "signH": 0.7, "bayW": 2.6, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Arial, sans-serif", "fascia": "#16874a", "text": "#ffffff", "glass": ["#eef3ee", "#c8d4c8", "#8a9a8a"], "tables": 0},
   {"name": "Sonnen-Apotheke", "sign": "Sonnen-Apotheke", "sub": "", "at": [-183.2, 386.6], "len": 8, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#d8dcd8", "glow": 0.9, "signH": 0.7, "bayW": 2.6, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Arial, sans-serif", "fascia": "#16874a", "text": "#ffffff", "glass": ["#eef3ee", "#c8d4c8", "#8a9a8a"], "tables": 0},
