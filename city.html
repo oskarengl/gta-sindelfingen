@@ -94,6 +94,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -2129,6 +2130,53 @@ function supermarkets() {
   shopFascia(171, 76, 'shop', 'Makawi');
   shopFascia(-33, -789, 'shop', 'Hak Verdi');
 }
+// ---------------------------------------------------------------- high-rise blocks (1960s-70s: Rotbühl, Viehweide, ...)
+// Every tall residential LoD2 building (>= 19 m, ~7+ storeys) that has no custom style yet: a regular storey grid of
+// windows, stacked balconies (3D slabs with coloured parapets) on the long sides, a gravel roof with a lift housing.
+const HR_WALL = ['#e6e2d8', '#d9d6ce', '#ece5d3', '#cfd3d4', '#e9dfcf'], HR_PANEL = ['#c25a3e', '#3f6f8f', '#d9a640', '#6f8a55', '#e8e6e0', '#8b4f6e'];
+function highRise(bi) {
+  const b = LGL.list[bi], h = b.t - b.g, fh = 2.85, n = Math.max(6, Math.floor((h - 1.2) / fh)), R = rng(bi * 7 + 3);
+  const wall = HR_WALL[Math.floor(R() * HR_WALL.length)], panel = HR_PANEL[Math.floor(R() * HR_PANEL.length)], ww = 1.5 + R() * 0.45, bay = 2.3 + R() * 0.5;
+  const rows = [{ y: 0.95, h: 1.3, w: ww, bay, margin: 1.2, frame: '#f1f1ee', sill: true }];
+  for (let k = 1; k < n; k++) rows.push({ y: k * fh + 0.85, h: 1.5, w: ww, bay, margin: 1.2, frame: '#f1f1ee', sill: true });
+  const ctx = restyle(bi, {
+    name: 'Hochhaus', seed: bi, ppm: 16, wall: { kind: R() < 0.35 ? 'concrete' : 'plaster', col: wall, noise: '110,105,98' }, rows,
+    zones: [{ y0: -2, y1: 0.5, mat: { kind: 'concrete', col: '#8f8c86' } }],
+    bands: R() < 0.5 ? [{ y: -0.2, h: 0.6, col: '#bdb9b0' }] : [],
+    doors: [{ u: 0.5, w: 1.9, h: 2.5, col: '#3a3f44' }], roof: { kind: 'gravel' },
+    extras: (c) => {
+      // balconies on the two longest walls: stacks of slabs + parapets, one stack per ~7 m
+      const long = c.walls.filter((W) => W.L > 7 && W.top > 12).sort((p, q) => q.L - p.L).filter((W, i, A) => i === 0 || !A.slice(0, i).some((V) => V.n[0] * W.n[0] + V.n[1] * W.n[1] > 0.95)).slice(0, 3);
+      const pitch = 6 + R() * 2.5, bw = 3.2 + R() * 0.8, dep = 1.25, slab = '#d8d5ce';
+      for (const W of long) {
+        const m = Math.floor((W.L - 2) / pitch); if (m < 1) continue;
+        const off = (W.L - m * pitch) / 2;
+        for (let i = 0; i < m; i++) {
+          const u0 = off + i * pitch + (pitch - bw) / 2, u1 = u0 + bw;
+          for (let k = 1; k < n; k++) {
+            const y = k * fh - 0.05; if (!W.fits(u0, u1, y, y + 1.2, 0.05)) continue;
+            c.acc.box(W, u0, u1, y - 0.18, y, 0, dep, slab);                              // slab
+            c.acc.box(W, u0, u1, y, y + 1.05, dep - 0.08, dep, panel);                     // front parapet
+            c.acc.box(W, u0, u0 + 0.07, y, y + 1.05, 0, dep, panel); c.acc.box(W, u1 - 0.07, u1, y, y + 1.05, 0, dep, panel);
+          }
+        }
+      }
+      // lift / machine housing on the flat roof
+      const mh = new THREE.Mesh(new THREE.BoxGeometry(5 + R() * 2, 2.8, 4 + R() * 2), new THREE.MeshLambertMaterial({ color: 0xbdb9b2 }));
+      mh.position.set(b.c[0], b.t + 1.4, b.c[1]); mh.rotation.y = Math.atan2(long[0]?.ux[0] ?? 1, long[0]?.ux[1] ?? 0); mh.castShadow = true; c.grp.add(mh);
+    },
+  });
+  return ctx;
+}
+function highRises() {
+  const RES = /^31001_(1000|1010|1020|1021|1022|1023|1024|1025|1122)$/;
+  const area = (R) => { let a = 0; for (let i = 0, j = R.length - 1; i < R.length; j = i++) a += (R[j][0] - R[i][0]) * (R[j][1] + R[i][1]); return Math.abs(a / 2); };
+  LGL.list.forEach((b, i) => {
+    if (!b.f || !b.fp || CUSTOM.has(i)) return;
+    const h = b.t - b.g, tall = (RES.test(b.f) && h >= 19) || (b.f === '31001_1123' && h >= 26);
+    if (tall && b.fp.reduce((s, R) => s + area(R), 0) > 150) highRise(i);
+  });
+}
 function oldTown() {
   // Hintere Gasse (Commons "Gebäude und Straßenansichten von Sindelfingen" 301, 376-388, 423)
   fw([-231.9, -22.6], { name: 'Hintere Gasse 5', pal: 'brown', timber: 'all', shutter: '#3e7f7b', plinth: 0.7, door: { u: 0.5, w: 1.6, h: 2.4, arch: 'round', col: '#6a4a2c' } });
@@ -3211,6 +3259,7 @@ function buildRestyled() {
         },
         roof: { kind: 'gravel' } }); }
   }, ['DEBW_001000spJfi']);
+  highRises();             // last, so every hand-made building is already claimed
 }
 
 // ---------------------------------------------------------------- geometry helpers
@@ -3610,6 +3659,7 @@ async function loadModels() {
   CAR_SCALE = 1.95 / size.x;
   for (const t of CHAR_TYPES) {                 // every character 1.62-1.85 m tall, whatever its export scale
     const src = MODELS.chars[t]; src.scene.updateMatrixWorld(true);
+    mergeCharacter(src.scene);
     const cb = new THREE.Box3(); src.scene.traverse((o) => { if (o.isSkinnedMesh) { o.computeBoundingBox(); cb.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); if (cb.isEmpty()) cb.setFromObject(src.scene); const tall = /Woman/.test(t) ? 1.66 : 1.78;
     CHAR_SCALE[t] = tall / (cb.max.y - cb.min.y);
     // clip names differ per rig ("CharacterArmature|Walk", "HumanArmature|Female_Walk"): map to idle/walk/sprint/die
@@ -3620,6 +3670,26 @@ async function loadModels() {
       if (role) src.byRole[role] = clip;
     }
   }
+}
+// one draw call per person: the character's flat-coloured sub-meshes become one skinned mesh with vertex colours
+function mergeCharacter(root) {
+  const parts = []; root.traverse((o) => { if (o.isSkinnedMesh) parts.push(o); });
+  if (parts.length < 2) return;
+  const sk = parts[0].skeleton, bm = parts[0].bindMatrix;
+  if (parts.some((m) => m.skeleton.bones.length !== sk.bones.length || m.skeleton.bones.some((b, i) => b !== sk.bones[i]) || !m.bindMatrix.equals(bm))) return;
+  const geos = parts.map((m) => {
+    const g = m.geometry.clone(), c = (m.material.color || new THREE.Color(1, 1, 1)).clone(), n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (!g.index) g.setIndex([...Array(n).keys()]);
+    for (const k of ['skinIndex', 'skinWeight']) { const a = g.attributes[k]; if (a.normalized || !(a.array instanceof Float32Array)) g.setAttribute(k, new THREE.Float32BufferAttribute(Array.from({ length: a.count * 4 }, (_, i) => a.getComponent(Math.floor(i / 4), i % 4)), 4)); }
+    return g;
+  });
+  const merged = mergeGeometries(geos); if (!merged) return;
+  const mesh = new THREE.SkinnedMesh(merged, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.name = 'body'; mesh.position.copy(parts[0].position); mesh.quaternion.copy(parts[0].quaternion); mesh.scale.copy(parts[0].scale);
+  parts[0].parent.add(mesh); mesh.bind(sk, bm);
+  for (const m of parts) m.parent.remove(m);
 }
 function makeCarMesh(type) {
   const g = new THREE.Group();
