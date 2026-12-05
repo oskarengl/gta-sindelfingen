@@ -50,13 +50,13 @@ export function buildShops(env) {
   const { THREE, scene, terrH, addCircle } = env;
   // frame at the corner C = north-east corner of the building: the long wall runs south (east face), the short one west (north face)
   const C = [-55, -67.6], ex = [0.354, 0.935], ne = [0.935, -0.354], wx = [-0.935, 0.354], nn = [-0.354, -0.935];
-  const BLUE = '#1d48a6', NAVY = '#0e1d4a', GLASS_FR = '#0b1535', CREAM = '#efe4c8', GOLD = '#e8b73a';
+  const BLUE = '#2456bc', NAVY = '#17368a', GLASS_FR = '#0b1535', CREAM = '#efe4c8', GOLD = '#e8b73a';
   const stall = (g, x0, x1, ground) => { R(g, x0, 0, x1, ground + 0.62, NAVY); for (let x = x0 + 0.12; x < x1 - 0.1; x += 0.3) R(g, x, ground + 0.04, x + 0.014, ground + 0.58, '#25418a'); R(g, x0, ground + 0.6, x1, ground + 0.66, '#7d8fc0'); };
   // a picture window: frame, glowing interior (counter, salad bar, spit), glass sheen
   const win = (g, x0, y0, x1, y1, emis, kind) => {
     if (!emis) { R(g, x0 - 0.07, y0 - 0.07, x1 + 0.07, y1 + 0.07, GLASS_FR); }
     const gr = g.createLinearGradient(0, y1, 0, y0);
-    if (emis) { gr.addColorStop(0, '#e6c070'); gr.addColorStop(0.5, '#caa35a'); gr.addColorStop(1, '#8a6a38'); } else { gr.addColorStop(0, '#6b6a58'); gr.addColorStop(0.5, '#5a5545'); gr.addColorStop(1, '#2b2a25'); }
+    if (emis) { gr.addColorStop(0, '#9c8658'); gr.addColorStop(0.5, '#8a7548'); gr.addColorStop(1, '#5e4c2c'); } else { gr.addColorStop(0, '#6b6a58'); gr.addColorStop(0.5, '#5a5545'); gr.addColorStop(1, '#2b2a25'); }
     R(g, x0, y0, x1, y1, gr);
     const w = x1 - x0, h = y1 - y0;
     // back wall tiles and a dark ceiling strip
@@ -80,8 +80,8 @@ export function buildShops(env) {
     g.fillStyle = emis ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.16)'; g.beginPath(); g.moveTo(x0 + w * 0.15, y1); g.lineTo(x0 + w * 0.42, y1); g.lineTo(x0 + w * 0.12, y0); g.lineTo(x0, y0); g.lineTo(x0, y1 * 0.95); g.fill();
   };
   const plate = (g, cx0, cy, r, emis, i) => {                 // ornamental blue-white plate
-    const rings = i % 2 ? [['#f2f2ee', 1], ['#1d48a6', 0.78], ['#e8b73a', 0.5], ['#1d48a6', 0.38], ['#f2f2ee', 0.16]] : [['#e8e6dc', 1], ['#2c63c8', 0.8], ['#f2f2ee', 0.58], ['#13338a', 0.4], ['#e8b73a', 0.16]];
-    for (const [c, k] of rings) { g.fillStyle = emis ? (k > 0.7 ? '#4a4f60' : '#2a3050') : c; g.beginPath(); g.arc(cx0, cy, r * k, 0, 7); g.fill(); }
+    const rings = i % 2 ? [['#f4f4f0', 1], ['#2f6fd0', 0.8], ['#f4f4f0', 0.55], ['#1b3f9a', 0.32]] : [['#2f6fd0', 1], ['#f4f4f0', 0.78], ['#1b3f9a', 0.52], ['#f4f4f0', 0.24]];
+    for (const [c, k] of rings) { g.fillStyle = emis ? '#303a58' : c; g.beginPath(); g.arc(cx0, cy, r * k, 0, 7); g.fill(); }
   };
   const E_LEN = 12.0, N_LEN = 5.6, H0 = 0.35;               // panel height drop (ground line in the canvas is at y = H0)
   const gnd = H0;
@@ -95,16 +95,18 @@ export function buildShops(env) {
       if (!emis) { for (const [a, b] of bays) { /* pillars drawn by background; blue pilasters */ } }
       // blue pilasters
       for (const x of [0, 3.85, 7.6, 11.15]) if (!emis) { R(g, x, gnd, x + 0.35, h, BLUE); R(g, x + 0.04, gnd, x + 0.07, h, '#3a66c8'); }
-      bays.forEach(([a, b], i) => win(g, a, gnd + 0.72, b, gnd + 2.55, emis, i === 1 ? 'spit' : i === 0 ? 'salad' : 'plain'));
+      bays.forEach(([a, b], i) => win(g, a, gnd + 0.6, b, gnd + 2.68, emis, i === 1 ? 'spit' : i === 0 ? 'salad' : 'plain'));
       // lit fascia over the windows: dark navy board with the name
       const fy0 = gnd + 2.75, fy1 = h - 0.05;
-      R(g, 0, fy0, 8.0, fy1, emis ? '#0a1230' : NAVY);
-      R(g, 0, fy0, 8.0, fy0 + 0.05, emis ? '#000' : '#6f86c8'); R(g, 0, fy1 - 0.05, 8.0, fy1, emis ? '#000' : '#6f86c8');
-      TEXT(g, 'EVREN-KEBAP', 4.0, fy0 + 0.64, 0.82, emis ? '#fff6c8' : '#f0e6b8', { stroke: emis ? '#c88a00' : '#111c40', sw: 0.05, sx: 1.04 });
-      TEXT(g, 'Döner · Pizza · Pasta · Lahmacun', 4.0, fy0 + 0.17, 0.2, emis ? '#ffe08a' : '#d8cfa8', { weight: '600' });
+      R(g, 0, fy0, 8.0, fy1, emis ? '#0a1230' : '#1d4396');
+      for (let k = 0, x = 0.2; x < 8.0; k++, x += 0.4) if (x < 1.2 || x > 6.4) plate(g, x, (fy0 + fy1) / 2, 0.17, emis, k);
+      R(g, 1.3, fy0 + 0.08, 6.3, fy1 - 0.08, emis ? '#fff1c8' : '#efe6c9'); R(g, 1.3, fy0 + 0.08, 6.3, fy0 + 0.11, emis ? '#000' : '#b9ae8a');
+      TEXT(g, 'EVREN-KEBAP', 3.8, fy0 + 0.62, 0.7, emis ? '#6a4a10' : '#17368a', { sx: 1.0 });
+      TEXT(g, 'Döner · Pizza · Pasta · Lahmacun', 3.8, fy0 + 0.17, 0.17, emis ? '#6a4a10' : '#a2271f', { weight: '600' });
+      R(g, 0, fy0 - 0.06, 8.0, fy0, emis ? '#000' : '#f1ece0');
       // plate frieze towards the corner
-      R(g, 8.0, fy0, w, fy1, emis ? '#0a1230' : '#12275c');
-      for (let k = 0, x = 8.45; x < w - 0.3; k++, x += 0.78) plate(g, x, (fy0 + fy1) / 2, 0.34, emis, k);
+      R(g, 8.0, fy0, w, fy1, emis ? '#0a1230' : '#1d4396'); R(g, 8.0, fy0 - 0.06, w, fy0, emis ? '#000' : '#f1ece0');
+      for (let k = 0, x = 8.3; x < w - 0.3; k++, x += 0.4) plate(g, x, (fy0 + fy1) / 2, 0.17, emis, k);
       // window stickers
       if (!emis) { TEXT(g, 'DÖNER', 2.1, gnd + 1.2, 0.3, 'rgba(255,255,255,0.85)'); TEXT(g, 'PIZZA', 5.9, gnd + 1.0, 0.3, 'rgba(255,255,255,0.85)'); TEXT(g, 'HALAL', 9.55, gnd + 1.1, 0.26, 'rgba(255,230,140,0.9)'); }
     },
@@ -116,17 +118,17 @@ export function buildShops(env) {
       R(g, 0, 0, w, h, emis ? '#000' : NAVY); stall(g, 0, w, gnd);
       if (!emis) for (const x of [0, 2.45, 5.25]) { R(g, x, gnd, x + 0.35, h, BLUE); R(g, x + 0.04, gnd, x + 0.07, h, '#3a66c8'); }
       // glazed entrance: double glass door with a handle bar and menu posters beside it
-      win(g, 0.55, gnd + 0.72, 2.4, gnd + 2.55, emis, 'door');
+      win(g, 0.55, gnd + 0.6, 2.4, gnd + 2.68, emis, 'door');
       if (!emis) { R(g, 0.78, gnd + 0.05, 2.17, gnd + 2.5, '#0b1535'); }
       const dr = [[0.85, 1.48], [1.52, 2.12]];
       for (const [a, b] of dr) { const gr = g.createLinearGradient(0, gnd + 2.45, 0, gnd + 0.1); if (emis) { gr.addColorStop(0, '#f0d58a'); gr.addColorStop(1, '#a8803f'); } else { gr.addColorStop(0, '#79735c'); gr.addColorStop(1, '#30291f'); } R(g, a, gnd + 0.12, b, gnd + 2.45, gr); }
       if (!emis) { R(g, 1.46, gnd + 0.9, 1.54, gnd + 1.5, '#c9ccd0'); R(g, 1.5, gnd + 0.9, 1.56, gnd + 1.5, '#9aa0a6'); }
-      win(g, 2.8, gnd + 0.72, 5.2, gnd + 2.55, emis, 'salad');
+      win(g, 2.8, gnd + 0.6, 5.2, gnd + 2.68, emis, 'salad');
       // menu poster in the side window
       R(g, 4.3, gnd + 0.95, 5.05, gnd + 1.95, emis ? '#fff1c0' : '#d9cfa5'); if (!emis) { for (let k = 0; k < 8; k++) R(g, 4.38, gnd + 1.82 - k * 0.11, 4.95 - (k % 3) * 0.1, gnd + 1.85 - k * 0.11, '#6a2a1a'); }
       // fascia: plates
-      const fy0 = gnd + 2.75, fy1 = h - 0.05; R(g, 0, fy0, w, fy1, emis ? '#0a1230' : '#12275c');
-      for (let k = 0, x = 1.15; x < w - 0.3; k++, x += 0.78) plate(g, x, (fy0 + fy1) / 2, 0.34, emis, k + 1);
+      const fy0 = gnd + 2.75, fy1 = h - 0.05; R(g, 0, fy0, w, fy1, emis ? '#0a1230' : '#1d4396');
+      for (let k = 0, x = 0.6; x < w - 0.3; k++, x += 0.4) plate(g, x, (fy0 + fy1) / 2, 0.17, emis, k + 1);
       R(g, 0, fy0, w, fy0 + 0.05, emis ? '#000' : '#6f86c8'); R(g, 0, fy1 - 0.05, w, fy1, emis ? '#000' : '#6f86c8');
       if (!emis) TEXT(g, 'OFFEN', 3.9, gnd + 0.35, 0.2, 'rgba(255,255,255,0.0)');
     },
@@ -155,8 +157,8 @@ export function buildShops(env) {
     sign.rotation.y = rot; sign.position.set(C[0] + ne[0] * 0.34 + nn[0] * 0.34 + ex[0] * 0.5 * 0, gy0 + 0.35 + 1.9, C[1] + ne[1] * 0.34 + nn[1] * 0.34); sign.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     grp.add(sign); }
   // red lantern on a short bracket below the corner sign
-  { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 14), new THREE.MeshLambertMaterial({ color: '#b3261e', emissive: 0xff3a1a, emissiveIntensity: 0.55 }));
-    l.position.set(C[0] + ne[0] * 0.8 + nn[0] * 0.8, gy0 + 3.15, C[1] + ne[1] * 0.8 + nn[1] * 0.8); grp.add(l); }
+  { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.34, 12), new THREE.MeshLambertMaterial({ color: '#b3261e', emissive: 0xff3a1a, emissiveIntensity: 0.55 }));
+    l.position.set(C[0] + ne[0] * 0.8 + nn[0] * 0.8, gy0 + 2.55, C[1] + ne[1] * 0.8 + nn[1] * 0.8); grp.add(l); }
   // cornice over the shop front (navy cap, 0.2 m projecting) on both walls
   { const e = new THREE.Mesh(new THREE.BoxGeometry(E_LEN, 0.1, 0.34), M(NAVY)); place(e, E_LEN / 2, 0.22, gy0 + 3.78); e.position.set(C[0] + ex[0] * (E_LEN / 2) + ne[0] * 0.22, gy0 + 3.78, C[1] + ex[1] * (E_LEN / 2) + ne[1] * 0.22);
     const n = new THREE.Mesh(new THREE.BoxGeometry(N_LEN, 0.1, 0.34), M(NAVY)); n.position.set(C[0] + wx[0] * (N_LEN / 2) + nn[0] * 0.22, gy0 + 3.78, C[1] + wx[1] * (N_LEN / 2) + nn[1] * 0.22); n.rotation.y = rot + Math.PI / 2; grp.add(n); }
@@ -173,7 +175,7 @@ export function buildShops(env) {
     t.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     const p = [C[0] + ex[0] * u + ne[0] * d, C[1] + ex[1] * u + ne[1] * d]; t.position.set(p[0], terrH(p[0], p[1]), p[1]); t.rotation.y = rot + Math.PI / 2; grp.add(t); addCircle(p[0], p[1], 0.55);
   };
-  for (const u of [3.0, 5.6, 8.2]) table(u, 1.55);
+  for (const u of [1.6, 4.2, 6.8, 9.4]) table(u, 2.05);
   // A-frame menu board (Kundenstopper) near the door
   { const bd = new THREE.Group(), tex = canvasTex(THREE, 0.6, 0.95, 90, (g) => { R(g, 0, 0, 0.6, 0.95, '#1a2a1c'); R(g, 0.02, 0.02, 0.58, 0.93, '#2d4a30'); TEXT(g, 'Heute', 0.3, 0.84, 0.1, '#f4efd8'); for (let k = 0; k < 7; k++) R(g, 0.08, 0.7 - k * 0.09, 0.52 - (k % 3) * 0.08, 0.725 - k * 0.09, 'rgba(244,239,216,0.85)'); });
     const mat = new THREE.MeshLambertMaterial({ map: tex });
