@@ -2079,9 +2079,10 @@ function oldTown() {
 }
 // ---- Blender-made landmark models (see blender/README.md): the GLB origin is the LGL building centre at its ground
 // height, Blender X/Y/Z = game x/-z/y, so it drops in at (c[0], g, c[1]). The LoD2 walls/roofs are hidden via CUSTOM.
-function glbLandmark(file, id, name, fallback) {
+function glbLandmark(file, id, name, fallback, extra = []) {   // extra: further LGL ids the model replaces
   const bi = LGL.list.findIndex((b) => b.id === id); if (bi < 0) { console.warn('glbLandmark: no building', id); return; }
   const b = LGL.list[bi]; CUSTOM.add(bi);
+  for (const x of extra) { const j = LGL.list.findIndex((e) => e.id === x); if (j >= 0) CUSTOM.add(j); }
   const grp = new THREE.Group(); grp.position.set(b.c[0], b.g, b.c[1]); grp.name = name; scene.add(grp);
   (window.__restyled ||= []).push({ name, bi, g0: b.g, walls: [], grp, glb: file });
   new GLTFLoader().load(`assets/landmarks/${file}.glb`, (gl) => {
@@ -2144,6 +2145,8 @@ function buildRestyled() {
   glbLandmark('friedenskirche', 'DEBW_001000spyYU', 'Friedenskirche (Kirchsaal)');
   // Klosterseehalle: low event hall by the Klostersee, glass ground storey, pale metal roofs (blender/klosterseehalle.py)
   glbLandmark('klosterseehalle', 'DEBW_001000spCh4', 'Klosterseehalle');
+  // CityHotel (Bahnhofstraße 37): yellow house with red frames, HOTEL, arched dormers + white annex (blender/cityhotel.py)
+  glbLandmark('cityhotel', 'DEBW_001000spyU5', 'CityHotel', null, ['DEBW_001000spySj']);
   // ---- Mittleres Rathaus (19th c., now Galerie der Stadt): cream plaster, rusticated grey stone ground floor,
   // round-arched windows with light surrounds, cornice, hipped tile roof with small hipped dormers, clock turret.
   restyle([77, 77], {
