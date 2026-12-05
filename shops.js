@@ -272,9 +272,9 @@ const CUSTOM = {
     const su = Math.min(L - 2, Math.max(2, spec.signU ?? L * 0.3)), sp = at(su, 0.12), gy = terrH(sp[0], sp[1]);
     const tex = canvasTex(THREE, 3.4, 0.9, 120, (g) => {
       R(g, 0, 0, 3.4, 0.9, '#2a1a12'); R(g, 0.04, 0.04, 3.36, 0.86, '#3a261a'); R(g, 0.1, 0.1, 3.3, 0.8, '#2a1a12');
-      g.save(); g.scale(1, -1); g.fillStyle = '#e9dcb8'; g.font = 'bold 0.56px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FUNZEL', 2.0, -0.45); g.restore();
+      g.save(); g.scale(1, -1); g.fillStyle = '#e9dcb8'; g.font = 'bold 0.56px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(spec.title || 'FUNZEL', 2.0, -0.45); g.restore();
       g.fillStyle = '#f3efe4'; g.beginPath(); g.arc(0.5, 0.45, 0.32, 0, 7); g.fill(); g.strokeStyle = '#c9a63a'; g.lineWidth = 0.05; g.stroke();
-      g.save(); g.scale(1, -1); g.fillStyle = '#243a6a'; g.font = 'bold 0.1px Arial'; g.textAlign = 'center'; g.fillText('Würzburger', 0.5, -0.42); g.fillStyle = '#c9a63a'; g.fillText('Hofbräu', 0.5, -0.3); g.restore();
+      g.save(); g.scale(1, -1); g.fillStyle = '#243a6a'; g.font = 'bold 0.1px Arial'; g.textAlign = 'center'; g.fillText((spec.plq || ['Würzburger', 'Hofbräu'])[0], 0.5, -0.42); g.fillStyle = '#c9a63a'; g.fillText((spec.plq || ['Würzburger', 'Hofbräu'])[1], 0.5, -0.3); g.restore();
     });
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.9), new THREE.MeshLambertMaterial({ map: tex })); sg.position.set(sp[0], gy + 3.55, sp[1]); sg.rotation.y = Math.atan2(nx, nz); grp.add(sg);
     // hanging lantern at the corner of the sign
@@ -362,6 +362,22 @@ const CUSTOM = {
     const sp = [s0[0] + tx * L * 0.5 + nx * 0.12, s0[1] + tz * L * 0.5 + nz * 0.12], sm = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.4), new THREE.MeshLambertMaterial({ map: sgn })); sm.position.set(sp[0], terrH(sp[0], sp[1]) + 3.5, sp[1]); sm.rotation.y = Math.atan2(nx, nz); grp.add(sm);
     return grp;
   },
+  // Paulaner Bräuhaus, Mercedesstraße 9 (Maps photos, viewed only): Bavarian beer hall (copper brewing kettle inside); outside a round
+  // "Biergarten" sign on a blue-white striped pole and a beer garden of long dark tables with benches.
+  paulaner(env, spec) {
+    const { THREE, terrH } = env, grp = CUSTOM.funzel(env, { ...spec, title: 'Paulaner', plq: ['Paulaner', 'Biergarten'] });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const p = [s0[0] + tx * (wl.L - 1.0) + nx * 0.5, s0[1] + tz * (wl.L - 1.0) + nz * 0.5], y = terrH(p[0], p[1]);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.6, 10), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 1, 1, 32, (g) => { for (let i = 0; i < 8; i++) R(g, 0, i / 8, 1, (i + 1) / 8, i % 2 ? '#f3f1e8' : '#2a6fb8'); }) })); pole.position.set(p[0], y + 2.3, p[1]);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 20), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 1, 1, 96, (g) => { R(g, 0, 0, 1, 1, '#f3f1e8'); g.strokeStyle = '#2a6fb8'; g.lineWidth = 0.08; g.beginPath(); g.arc(0.5, 0.5, 0.4, 0, 7); g.stroke(); g.save(); g.scale(1, -1); g.fillStyle = '#1f6a3a'; g.font = 'bold 0.15px Arial'; g.textAlign = 'center'; g.fillText('Biergarten', 0.5, -0.47); g.restore(); }) })); disc.position.set(p[0] + nx * 0.2, y + 4.2, p[1] + nz * 0.2); disc.rotation.x = Math.PI / 2; disc.rotation.z = -Math.atan2(nx, nz); disc.rotation.order = 'YXZ'; disc.rotation.y = Math.atan2(nx, nz);
+    grp.add(pole, disc); return grp;
+  },
+  // Bei Schwejk, Zimmerstraße 49 (Maps photo 06/2017, viewed only): warm yellow walls, terrace in the evening with big cream parasols lit
+  // violet, dark wicker chairs, light-green glass-top tables, geraniums in large pots, climbing plants.
+  schwejk(env, spec) {
+    return CUSTOM.erdinger(env, { ...spec, terr: { paraCols: ['#efe3c0', '#efe3c0', '#d9cfae'], plainPara: true, chair: '#2c2520', back: '#2c2520', top: '#c4dccb', rows: 2, pots: 5, noSign: true } });
+  },
 };
 
 export const SHOPS = [
@@ -381,8 +397,8 @@ export const SHOPS = [
   {"name": "Sangam - Indisches Restaurant", "sign": "Sangam - Indisches Restaurant", "sub": "", "at": [-254.0, 207.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0},
   { name: 'Gustaggio', custom: 'gustaggio', cover: true, at: [-119.7, 243.8], len: 14 },
   { name: 'Funzel', custom: 'funzel', at: [-220.3, 61.2], len: 20 },
-  {"name": "Bei Schwejk", "sign": "Bei Schwejk", "sub": "", "at": [-516.9, -252.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#3a2a20", "text": "#efe2c4", "glass": ["#d8b274", "#a98450", "#5c4630"], "tableCol": "#8a6a44", "chairCol": "#4a3a2c", "tables": 0},
-  {"name": "Paulaner Sindelfingen", "sign": "Paulaner Sindelfingen", "sub": "", "at": [-173.2, 334.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#3a2a20", "text": "#efe2c4", "glass": ["#d8b274", "#a98450", "#5c4630"], "tableCol": "#8a6a44", "chairCol": "#4a3a2c", "tables": 0},
+  { name: 'Bei Schwejk', custom: 'schwejk', at: [-516.9, -252.7], len: 12 },
+  { name: 'Paulaner Sindelfingen', custom: 'paulaner', at: [-173.2, 334.5], len: 12 },
   { name: 'Come Sempre', custom: 'comesempre', at: [-234.6, 53.3], len: 9 },
   {"name": "The House of Döner", "sign": "The House of Döner", "sub": "", "at": [-122.4, 194.1], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
   {"name": "Café Bar Mojo", "sign": "Café Bar Mojo", "sub": "", "at": [-220.6, -230.1], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2d3b34", "text": "#f4ecd8", "glass": ["#e0b980", "#b98f58", "#6a4e32"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},

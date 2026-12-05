@@ -14,3 +14,5 @@ Findings so far
 - 3 Mohren: terrace is wide, under trees, ~15 m of wicker chairs, wooden tables and big cream parasols; blue/white half-timbered house behind. Spec widened (terraceW). Exact facade still unconfirmed (Street View pano at Eugen-Schempp-Platz 48.7101,9.0004 shows the plaza from the north-west).
 - Done detailed (round 1): Evren Kebap (3 rounds), Funzel (props), Gustaggio, Erdinger (terrace + blue timbered house; round 2 todo: the timbered wing and the terrace do not yet line up with the real front, check Wettbachplatz from the west).
 - Reminder cron (session-only) re-prompts every 17 min to keep going.
+- Paulaner (sign + Biergarten pole + beer benches) done round 1. Bei Schwejk terrace added (`schwejk`) but NOT visible in 4 test views at (-516.9,-252.7): check pin/geocode and the real facade next.
+- Fráula Café: Maps gallery has no exterior photo (only interior/food/cakes); needs Street View elsewhere.
