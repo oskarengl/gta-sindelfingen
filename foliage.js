@@ -371,13 +371,14 @@ void grassClass(float c, out float h, out float dens, out float w, out vec3 tint
   else if (c < 9.5) { h = 0.3; dens = 0.75; }                   // gardens
   else if (c < 10.5) { h = 0.14; dens = 0.7; tintc = vec3(0.85, 0.9, 0.85); }   // under trees
   else if (c < 11.5) { h = 0.07; dens = 1.0; tintc = vec3(1.0, 1.08, 0.95); }   // sports turf
-  else { h = 1.9; dens = 0.85; w = 2.6; }                       // maize
+  else if (c < 12.5) { h = 1.9; dens = 0.85; w = 2.6; }         // maize
+  // 13 water lilies: no grass (own field)
 }`;
 function grassGeo(blades, flower) {
   const pos = [], uv = [], nor = [];
   const r = rng(flower ? 99 : 42);
   for (let b = 0; b < blades; b++) {
-    const a = r() * Math.PI, ox = (r() - 0.5) * 0.55, oz = (r() - 0.5) * 0.55, lean = (r() - 0.5) * 0.6, hs = 0.6 + r() * 0.5, w = 0.032 + r() * 0.02;
+    const a = r() * Math.PI, ox = (r() - 0.5) * 0.55, oz = (r() - 0.5) * 0.55, lean = (r() - 0.5) * 0.6, hs = 0.6 + r() * 0.5, w = 0.044 + r() * 0.026;
     const ca = Math.cos(a), sa = Math.sin(a), lx = Math.cos(a + 1.57) * lean, lz = Math.sin(a + 1.57) * lean;
     const P = (s, t) => [ox + ca * s * w * (1 - t * 0.85) + lx * t * t * hs, t * hs, oz + sa * s * w * (1 - t * 0.85) + lz * t * t * hs];
     const tri = (A, B, C, ta, tb, tc) => { pos.push(...A, ...B, ...C); uv.push(0, ta, 0, tb, 0, tc); nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0); };
@@ -396,10 +397,31 @@ function grassGeo(blades, flower) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('bt', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   return g;
 }
+function lilyGeo() {                                                // two floating pads with a notch, one with a flower on it
+  const pos = [], uv = [], nor = [], r = rng(13);
+  for (let p = 0; p < 2; p++) {
+    const cx = p ? 0.42 : -0.18, cz = p ? -0.22 : 0.15, R = p ? 0.24 : 0.34, a0 = r() * 6.28, seg = 11;
+    for (let k = 1; k < seg; k++) {                                  // wedge 0 left out = the notch
+      const a = a0 + k / seg * 6.283, b = a0 + (k + 1) / seg * 6.283, e = k === seg - 1 ? 0.75 : 1;
+      pos.push(cx, 0.005, cz, cx + Math.cos(a) * R, 0, cz + Math.sin(a) * R, cx + Math.cos(b) * R * e, 0, cz + Math.sin(b) * R * e);
+      for (let q = 0; q < 3; q++) { uv.push(0, 0); nor.push(0, 1, 0); }
+    }
+  }
+  const hx = -0.18, hz = 0.15;
+  for (let k = 0; k < 8; k++) {                                      // flower: a cup of pointed petals
+    const a = k / 8 * 6.283, c = Math.cos(a), sn = Math.sin(a), w = 0.035;
+    pos.push(hx - sn * w, 0.01, hz + c * w, hx + sn * w, 0.01, hz - c * w, hx + c * 0.09, 0.07, hz + sn * 0.09);
+    for (let q = 0; q < 3; q++) { uv.push(1, 0); nor.push(0, 1, 0); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('bt', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
 export function buildGrass(scene, opts) {
   const { vegTex, colTex, hTex, rect } = opts;                     // rect = [X0, Z0, W, H] in metres
-  const make = (SP, R, blades, flower) => {
-    const n = Math.ceil(R * 2 / SP), base = grassGeo(blades, flower);
+  // ring > 0: only beyond that distance (sparse wide blades); ring < 0: only inside it (dense near field)
+  const make = (SP, R, blades, flower, lily = false, ring = 0) => {
+    const n = Math.ceil(R * 2 / SP), base = lily ? lilyGeo() : grassGeo(blades, flower);
     const g = new THREE.InstancedBufferGeometry(); g.index = null;
     for (const k in base.attributes) g.setAttribute(k, base.attributes[k]);
     const off = new Float32Array(n * n * 2); let k = 0;
@@ -425,39 +447,45 @@ export function buildGrass(scene, opts) {
           float cls = floor(texture2D(uVeg, uvj).r * 255.0 + 0.5);
           float gh, dens, gw; vec3 tc; grassClass(cls, gh, dens, gw, tc);
           float d = length(wp - uCam.xz);
-          float fade = 1.0 - smoothstep(R * 0.55, R * 0.98, d);
+          float fade = ${ring < 0 ? '1.0' : '1.0 - smoothstep(R * 0.55, R * 0.98, d)'};
           float flowerChance = cls > 6.5 && cls < 7.5 ? 0.9 : cls > 1.5 && cls < 2.5 ? 0.12 : cls > 8.5 && cls < 9.5 ? 0.12 : cls < 1.5 ? 0.03 : 0.0;
           ${flower ? 'if (h3 > flowerChance) dens = 0.0; gh = max(gh, 0.22) * (cls < 1.5 ? 0.6 : 1.0);' : ''}
-          float on = step(h3 * 0.999, dens) * step(0.001, gh);
+          ${lily ? 'dens = abs(cls - 13.0) < 0.5 ? 0.85 : 0.0; gh = 1.0; gw = 1.0;' : ''}
+          float on = step(h3 * 0.999, dens) * step(0.001, gh) * step(0.001, dens);
           float hh = gh * (0.65 + 0.7 * h1) * fade * on;
           float ang = h2 * 6.2832; float ca = cos(ang), sa = sin(ang);
           vec3 lp = vec3(position.x * ca - position.z * sa, position.y, position.x * sa + position.z * ca);
           lp.xz *= max(gw, 1.0) * (0.8 + 0.4 * h3); lp.y *= hh;
-          if (gw > 1.5) lp.x *= 1.0;
+          ${ring > 0 ? `lp.xz *= 1.8; if (d < ${ring}.0 - h1 * 3.0) lp = vec3(0.0);` : ring < 0 ? `if (d > ${-ring}.0 - h1 * 3.0) lp = vec3(0.0);` : ''}
+          ${lily ? 'lp = vec3(lp.x, position.y, lp.z) * on * fade * (0.8 + 0.5 * h1); if (bt.x > 0.5 && h1 > 0.3) lp = vec3(0.0);' : ''}
           float wind = (sin(uTime * 1.7 + wp.x * 0.35 + wp.y * 0.2) * 0.6 + sin(uTime * 3.1 + wp.x * 1.3) * 0.25) * bt.y * bt.y * hh * 0.35;
           lp.x += wind; lp.z += wind * 0.4;
-          float gy = texture2D(uH, uvm).r - 0.03;
+          float gy = texture2D(uH, uvm).r - ${lily ? '-0.04' : '0.03'};
           vec3 transformed = vec3(wp.x, gy, wp.y) + lp;
           vec3 pc = texture2D(uCol, uvm).rgb;
           vec3 base = cls > 3.5 && cls < 4.5 ? vec3(0.32, 0.26, 0.12) : cls > 1.5 && cls < 3.5 ? vec3(0.17, 0.2, 0.06) : vec3(0.09, 0.17, 0.04);
           float lpc = dot(pc, vec3(0.3, 0.55, 0.15)), lb = dot(base, vec3(0.3, 0.55, 0.15));
-          pc = mix(pc, base, 0.35); if (lpc < lb * 0.8) pc = mix(pc, base * 0.85, 0.6);
+          pc = mix(pc, base, 0.18); if (lpc < lb * 0.7) pc = mix(pc, base * 0.85, 0.5);
+          pc = mix(vec3(dot(pc, vec3(0.3, 0.55, 0.15))), pc, 0.95);
+          { float gn = pc.g - max(pc.r, pc.b) * 0.97;                   // photo not green here (path, shade, grey pixel): keep its brightness, take the grass hue
+            pc = mix(base * clamp(dot(pc, vec3(0.3, 0.55, 0.15)) / lb, 0.75, 1.5), pc, smoothstep(-0.005, 0.03, gn)); }
           if (cls > 7.5 && cls < 8.5 || cls > 9.5 && cls < 10.5) pc = base * vec3(0.85, 0.9, 0.8);
-          if (cls > 6.5 && cls < 7.5) pc = vec3(0.06, 0.15, 0.03);
+          if (cls > 6.5 && cls < 7.5) pc = mix(pc, vec3(0.06, 0.14, 0.035), 0.5);
+          ${lily ? 'pc = vec3(0.055, 0.12, 0.035) * (0.85 + 0.3 * h2);' : ''}
           vGC = pc * tc; vT = bt.y; vFl = min(bt.x, 1.0) * step(0.5, on); vCen = step(1.5, bt.x);
-          vFl *= 1.0 + floor(h1 * 4.0);                                  // flower colour pick
+          vFl *= ${lily ? '1.0 + step(0.5, h2) * 3.0' : '1.0 + floor(h1 * 4.0)'};                                  // flower colour pick
         `);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGC; varying float vT; varying float vFl; varying float vCen;')
         .replace('#include <color_fragment>', `#include <color_fragment>
-          { vec3 g = vGC * 1.1;
-            vec3 c = g * (0.78 + 0.5 * vT);
+          { vec3 g = vGC;
+            vec3 c = g * (0.58 + 0.55 * vT);
             if (vFl > 0.5) { float k = vFl; c = k < 1.5 ? vec3(0.95, 0.94, 0.88) : k < 2.5 ? vec3(0.95, 0.78, 0.12) : k < 3.5 ? vec3(0.55, 0.32, 0.75) : vec3(0.85, 0.18, 0.2); c = mix(c, vec3(0.95, 0.75, 0.1), vCen * 0.8); }
             diffuseColor.rgb = c; }`);
     };
-    m.customProgramCacheKey = () => `grass-${SP}-${R}-${flower}`;
+    m.customProgramCacheKey = () => `grass-${SP}-${R}-${flower}-${lily}-${ring}`;
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; scene.add(mesh); return mesh;
   };
-  return [make(0.36, 40, 14, false), make(0.9, 32, 4, true)];
+  return [make(0.34, 14, 24, false, false, -12), make(0.42, 40, 9, false, false, 12), make(0.9, 32, 4, true), make(0.7, 36, 0, false, true)];
 }
 
 // ---------------------------------------------------------------- ground detail on the aerial photo: crisper grass and fields up close
@@ -475,15 +503,15 @@ export function groundDetail(mat, vegTex, rect) {
           vec3 lawnC = vec3(0.075, 0.13, 0.035), soilC = vec3(0.11, 0.09, 0.05);
           if (c == 10.0 || c == 8.0 || c == 5.0 || c == 6.0) {          // the photo shows the crown from above here: paint shaded ground
             float n = fnoise(vec3(vGW.xz * 0.7, 2.0)) * 0.6 + fnoise(vec3(vGW.xz * 5.0, 3.0)) * 0.4;
-            vec3 under = mix(lawnC * 0.8, soilC, c == 8.0 ? 0.6 : 0.25 + 0.3 * n) * (0.8 + 0.4 * n);
+            vec3 under = mix(lawnC * 1.05, soilC * 1.15, c == 8.0 ? 0.6 : 0.25 + 0.3 * n) * (0.85 + 0.4 * n);
             diffuseColor.rgb = mix(diffuseColor.rgb, under, 0.85);
-          } else if (c > 0.5 && c != 4.0 && c != 12.0) {                // grass: lift photo shadows towards lawn colour
+          } else if (c > 0.5 && c != 4.0 && c != 12.0 && c != 13.0) {                // grass: lift photo shadows towards lawn colour
             float l = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
             if (l < 0.08) diffuseColor.rgb = mix(diffuseColor.rgb, lawnC, 0.65 * (1.0 - l / 0.08));
           }
           { float l = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
             if (l < 0.045) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l) , 0.5) * (0.045 / max(l, 0.006)) * mix(vec3(1.0), vec3(1.0, 0.97, 0.9), 0.5); }
-          if (c > 0.5 && c != 5.0 && c != 6.0 && f > 0.0) {
+          if (c > 0.5 && c != 5.0 && c != 6.0 && c != 13.0 && f > 0.0) {
             float n = fnoise(vec3(vGW.xz * 4.0, 0.0)) * 0.6 + fnoise(vec3(vGW.xz * 13.0, 1.0)) * 0.4;
             float k = c == 4.0 ? 0.86 + 0.28 * fnoise(vec3(vGW.x * 1.5, 0.0, vGW.z * 14.0)) : 0.8 + 0.4 * n;
             diffuseColor.rgb *= mix(1.0, k, f);

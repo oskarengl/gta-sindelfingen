@@ -96,7 +96,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=5';
+import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=11';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -172,6 +172,8 @@ function buildingKind(b) {
   if (code >= 2100 && code < 3000) return 'ind';
   return 'big';
 }
+const LOADT = (window.__loadTimes = []); let _lt0 = 0;
+function LT(label) { const t = performance.now(); LOADT.push([label, Math.round(t - _lt0)]); _lt0 = t; }
 async function setupLGL() {
   const get = (n) => fetch('city/' + n).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r; });
   const [meta, list, ter, wp, wuv, wb, rp, rb, tr, wpid, tr2, bu] = await Promise.all([
@@ -184,7 +186,9 @@ async function setupLGL() {
     if (!nearest) { t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; }
     t.needsUpdate = true; res(t);
   }, undefined, rej));
+  LT('fetch data');
   const [vegTex, vegColTex] = await Promise.all([loadTex('veg.png', true), loadTex('vegcol.jpg', false)]);
+  LT('veg textures');
   CM = meta;
   const tu = new Uint16Array(ter);
   TH = new Float32Array(tu.length);
@@ -196,6 +200,7 @@ async function setupLGL() {
   const X0 = meta.EMIN - meta.E0, Z0 = meta.N0 - meta.NMAX;           // local NW corner of the data
   const photos = await Promise.all(Array.from({ length: P.TX * P.TY }, (_, q) => new Promise((res, rej) =>
     texLoader.load(`city/ground_${q % P.TX}_${Math.floor(q / P.TX)}.jpg`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; res(t); }, undefined, rej))));
+  LT('photos');
   const photoMats = photos.map((t) => new THREE.MeshLambertMaterial({ map: t }));
   const vegRect = [X0, Z0, meta.W, meta.H];
   for (const pm of photoMats) groundDetail(pm, vegTex, vegRect);
@@ -322,8 +327,11 @@ async function setupLGL() {
     });
   }
   // trees from the surface model: real positions, heights and crown sizes; type and crown colour from the aerial photo (foliage.js)
+  LT('terrain+walls+roofs');
   LGL.treeMeshes = buildFoliageTrees(scene, new Float32Array(tr2), terrH, (i, bm, id, x, gy, z, h) => { TREE_INST[i] = [bm, bm, id, x, gy, z, h]; }).map((r) => r.bm);
+  LT('trees');
   buildBushes(scene, new Float32Array(bu), terrH);
+  LT('bushes');
   {                                                                 // grass and flowers near the camera: heights at 2 m for the GPU
     const hw = Math.ceil(meta.W / 2), hh = Math.ceil(meta.H / 2), hd = new Float32Array(hw * hh);
     for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) hd[j * hw + i] = terrH(X0 + i * 2 + 1, Z0 + j * 2 + 1);
@@ -1622,6 +1630,7 @@ function hideInnerParts(bi) {
     if (host.some((R) => inside(R, cx, cz))) CUSTOM.add(j);
   });
 }
+const RESTYLE_PIX = 1.6e6;
 function restyle(ref, st) {
   const bi = typeof ref === 'number' ? ref : findBuilding(ref);
   if (bi < 0) { console.warn('restyle: building not found', ref); return null; }
@@ -1678,14 +1687,17 @@ function restyle(ref, st) {
   ctx.wallAt = (x, z) => { let best = null, bd = 1e9; for (const W of walls) { const u = (x - W.o[0]) * W.ux[0] + (z - W.o[1]) * W.ux[1], e = (x - W.o[0]) * W.n[0] + (z - W.o[1]) * W.n[1]; if (u < -0.5 || u > W.L + 0.5) continue; const d = Math.abs(e) + (W.L < 2 ? 5 : 0); if (d < bd) { bd = d; best = { W, u }; } } return best; };
   // 2. atlas
   let area = 0; for (const W of walls) area += W.L * (W.top - W.bot);
-  const AW = 4096, ppm = Math.max(10, Math.min(st.ppm || 40, Math.floor(Math.sqrt(AW * AW * 0.7 / Math.max(area, 1)))));
+  // pixel budget per building (GPU upload time and memory): big buildings get fewer px per metre, the atlas is sized to fit
+  const maxL = Math.max(...walls.map((W) => W.L), 1);
+  let ppm = Math.max(8, Math.min(st.ppm || 32, Math.floor(Math.sqrt(RESTYLE_PIX * 0.75 / Math.max(area, 1))), Math.floor(4080 / maxL)));
+  const AW = Math.min(4096, Math.max(256, Math.pow(2, Math.ceil(Math.log2(Math.max(Math.sqrt(area) * ppm * 1.15, maxL * ppm + 12))))));
   let ax = 2, ay = 2, rowH = 0; const order = walls.slice().sort((a, c) => (c.top - c.bot) - (a.top - a.bot));
   for (const W of order) {
     const wpx = Math.ceil(W.L * ppm) + 4, hpx = Math.ceil((W.top - W.bot) * ppm) + 4;
     if (ax + wpx > AW) { ax = 2; ay += rowH + 2; rowH = 0; }
     W.ax = ax + 2; W.ay = ay + 2; W.wpx = wpx - 4; W.hpx = hpx - 4; ax += wpx + 2; rowH = Math.max(rowH, hpx);
   }
-  const AH = Math.min(8192, Math.pow(2, Math.ceil(Math.log2(ay + rowH + 4))));
+  const AH = Math.min(8192, Math.ceil((ay + rowH + 4) / 4) * 4);
   const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH; const g = cv.getContext('2d'); g.lineJoin = 'round';
   for (const W of walls) {
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(W.ax - 2, W.ay - 2, W.wpx + 4, W.hpx + 4); g.clip();
@@ -4618,7 +4630,9 @@ function frame(t) {
     tiles.update();
     if (++tileFrame % 30 === 1) updateAttrib();
   }
-  if (window.__cam) { camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld(); }   // debug view
+  if (window.__cam) {                                               // debug view: the sun's shadow box follows the debug camera
+    const [cx, , cz] = window.__cam.p; camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld();
+    sun.position.copy(SUN_OFF).add(new THREE.Vector3(cx, 0, cz)); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); }
   foliageTick(t);
   if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
@@ -4645,21 +4659,22 @@ async function init(real, token) {
   REAL = real;
   $('loading').style.display = 'flex';
   await new Promise((r) => setTimeout(r, 30));
-  await loadModels();
+  _lt0 = performance.now();
+  await loadModels(); LT('models');
   if (REAL) {
-    await setupLGL();
-    if (!QS.has('nolandmarks')) { buildLandmarks(); buildRestyled(); markLm((b) => (CUSTOM.has(b) ? 2 : 0)); }
+    await setupLGL(); LT('setupLGL rest');
+    if (!QS.has('nolandmarks')) { buildLandmarks(); LT('landmarks'); buildRestyled(); LT('restyled'); markLm((b) => (CUSTOM.has(b) ? 2 : 0)); }
     if (token) {
       // with a token: landmarks and the old town get the real Google facade, the rest keeps the generated 3D facades
       if (!GOOGLE_MODE) { FAC.skip = googleSet(); GF.noBake = true; landmarkMask(FAC.skip); }
       await setupGoogle(token); googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
     }
-    if (FAC.on) buildFacades();
+    if (FAC.on) buildFacades(); LT('facades');
     scene.fog = new THREE.Fog(SKY, 350, 1800);
     camera.far = 3000; camera.updateProjectionMatrix();
   }
   player.mesh = makeCharacter('Hoodie_Character'); scene.add(player.mesh);
-  buildCity();
+  buildCity(); LT('buildCity');
   segStamp = new Int32Array(segs.length + 8);
   circStamp = new Int32Array(200000);
   buildTrees();
@@ -4682,11 +4697,89 @@ async function init(real, token) {
   player.mesh.visible = false;
   camYaw = sp.h;
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
-  spawnTraffic(); spawnPeds();
+  LT('graphs+map');
+  spawnTraffic(); spawnPeds(); LT('traffic+peds');
+  try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); } LT('shaders');
+  { const seen = new Set(); scene.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'alphaMap']) if (m[k] && !seen.has(m[k])) { seen.add(m[k]); renderer.initTexture(m[k]); } }); } LT('textures');
   $('loading').style.display = 'none';
   window.__game = { FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  requestAnimationFrame(() => requestAnimationFrame(() => { LT('first frame'); console.log('load times', JSON.stringify(LOADT)); }));
   requestAnimationFrame(frame);
 }
+// ---------------------------------------------------------------- dev kit (for Claude / debugging): window.__dev, see the handoff
+// heights in p/t are relative to the terrain: [x, dy, z]. Screenshots go to __dev.sink (a tiny local receiver), name -> file.
+const DEV_CLASSES = ['none', 'lawn', 'meadow', 'green crop', 'stubble', 'bush', 'hedge', 'flowerbed', 'forest floor', 'garden', 'under tree', 'sports turf', 'maize', 'water lilies'];
+const __dev = (window.__dev = {
+  sink: 'http://127.0.0.1:8699/',
+  abs(p) { return [p[0], p[1] + terrH(p[0], p[2]), p[2]]; },
+  cam(p, t) { const P = this.abs(p), T = this.abs(t); window.__cam = { p: P, t: T }; camera.position.set(...P); camera.lookAt(...T); camera.updateMatrixWorld();
+    sun.position.copy(SUN_OFF).add(new THREE.Vector3(P[0], 0, P[2])); sun.target.position.set(P[0], 0, P[2]); sun.target.updateMatrixWorld(); foliageTick(performance.now() / 1000, true); return [P, T]; },
+  free() { window.__cam = null; },
+  async frames(n = 2) { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 60)); },
+  async grab(draw) {
+    renderer.render(scene, camera); const src = renderer.domElement; if (!draw) return src.toDataURL('image/jpeg', 0.85);
+    const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); draw(g, c); return c.toDataURL('image/jpeg', 0.85);
+  },
+  async post(name, url) { const r = await fetch(this.sink + name, { method: 'POST', body: url }); return r.text(); },
+  // one shot: await __dev.shot('name', [x, dy, z], [tx, dty, tz])
+  async shot(name, p, t) { this.cam(p, t); await this.frames(3); return this.post(name, await this.grab()); },
+  // many shots without waiting on the tool call: __dev.shots([[name, p, t], ...]); progress in __dev.done
+  shots(list) { this.done = []; return (async () => { for (const a of list) { this.done.push(await this.shot(...a)); } return this.done; })(); },
+  // shot with LGL building indices written over each building within R metres (red = restyled)
+  async labels(name, p, t, R = 120) {
+    this.cam(p, t); await this.frames(3); const done = new Set((window.__restyled || []).map((b) => b.bi)), V = new THREE.Vector3();
+    return this.post(name, await this.grab((g, c) => { g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.lineWidth = 4;
+      LGL.list.forEach((e, i) => { if (e.t - e.g < 3 || Math.hypot(e.c[0] - camera.position.x, e.c[1] - camera.position.z) > R) return;
+        V.set(e.c[0], e.t + 1, e.c[1]).project(camera); if (V.z > 1 || Math.abs(V.x) > 1 || Math.abs(V.y) > 1) return;
+        const x = (V.x + 1) / 2 * c.width, y = (1 - V.y) / 2 * c.height; g.strokeStyle = '#000'; g.strokeText(i, x, y); g.fillStyle = done.has(i) ? '#ff6060' : '#ffff40'; g.fillText(i, x, y); }); }));
+  },
+  _veg: null,
+  cls(x, z) {                                                    // green-map class at a point
+    if (!this._veg) { const u = LGL.grass?.[0]?.material && renderer.properties.get(LGL.grass[0].material).uniforms; const img = u?.uVeg.value.image; if (!img) return null;
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0);
+      this._veg = { d: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, x0: LGL.vegRect[0], z0: LGL.vegRect[1] }; }
+    const v = this._veg, i = Math.floor(x - v.x0), j = Math.floor(z - v.z0); if (i < 0 || j < 0 || i >= v.w || j >= v.h) return null;
+    const k = v.d[(j * v.w + i) * 4]; return k + ' ' + (DEV_CLASSES[k] || '?');
+  },
+  // what is at a point: terrain height, green class, nearest building (LGL index), nearest named road
+  at(x, z) {
+    let bi = -1, bd = 1e9; LGL.list.forEach((e, i) => { const d = Math.hypot(e.c[0] - x, e.c[1] - z); if (d < bd) { bd = d; bi = i; } });
+    let rn = null, rd = 1e9; for (const r of CITY.roads) for (const p of r.pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < rd) { rd = d; rn = r.n || r.t; } }
+    const b = LGL.list[bi]; return { h: +terrH(x, z).toFixed(2), cls: this.cls(x, z), building: { i: bi, id: b.id, f: b.f, dist: +bd.toFixed(1), height: +(b.t - b.g).toFixed(1) }, road: { name: rn, dist: +rd.toFixed(1) } };
+  },
+  // player and camera: position, heading (0 = north, 90 = east)
+  where() {
+    const o = player.car ? player.car.mesh || player.car.group || player.car : player.mesh, d = new THREE.Vector3(); camera.getWorldDirection(d);
+    return { player: o.position ? [Math.round(o.position.x), Math.round(o.position.z)] : null, inCar: !!player.car, cam: [camera.position.x, camera.position.y - terrH(camera.position.x, camera.position.z), camera.position.z].map((v) => +v.toFixed(1)),
+      heading: Math.round((Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360), look: this.pick() };
+  },
+  // the building / thing at the screen centre (or at ndc sx, sy)
+  pick(sx = 0, sy = 0) {
+    const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(sx, sy), camera); const h = rc.intersectObjects(scene.children, true).find((q) => q.object.visible && !q.object.isSprite);
+    if (!h) return null; const p = h.point; return { x: +p.x.toFixed(1), y: +(p.y - terrH(p.x, p.z)).toFixed(1), z: +p.z.toFixed(1), dist: +h.distance.toFixed(1), obj: h.object.name || h.object.type, ...this.at(p.x, p.z) };
+  },
+  // find places by name: restyled buildings, roads, mission targets
+  find(q) {
+    q = q.toLowerCase(); const out = [];
+    for (const b of window.__restyled || []) if ((b.name || '').toLowerCase().includes(q)) out.push({ kind: 'restyled', name: b.name, bi: b.bi, at: b.walls?.[0]?.o });
+    const seen = new Set(); for (const r of CITY.roads) if (r.n && r.n.toLowerCase().includes(q) && !seen.has(r.n)) { seen.add(r.n); const p = r.pts[Math.floor(r.pts.length / 2)]; out.push({ kind: 'road', name: r.n, at: p.map(Math.round) }); }
+    for (const t of targets || []) { const n = t.name || t.n || ''; if (n.toLowerCase().includes(q)) out.push({ kind: 'target', name: n, at: [Math.round(t.x), Math.round(t.z)] }); }
+    return out.slice(0, 30);
+  },
+  // show / hide layers: trees, grass, walls, roofs, terrain
+  toggle(what, on) {
+    const L = { trees: LGL.treeMeshes, grass: LGL.grass, walls: LGL.wallMeshes, roofs: LGL.roofMeshes, terrain: LGL.terrainMeshes }[what] || [];
+    for (const m of L) m.visible = on ?? !m.visible; return L.length;
+  },
+  // GPU time of one frame of the current view in ms (timer query), n samples
+  async gpu(n = 3) {
+    const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext) return 'no timer ext'; const out = [];
+    for (let k = 0; k < n; k++) { const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); renderer.render(scene, camera); gl.endQuery(ext.TIME_ELAPSED_EXT);
+      for (let i = 0; i < 200 && !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE); i++) await new Promise((r) => setTimeout(r, 10)); out.push(+(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6).toFixed(1)); }
+    return { ms: out, tris: renderer.info.render.triangles, calls: renderer.info.render.calls };
+  },
+  get load() { return window.__loadTimes; },
+});
 async function startGame(real) {
   const token = '';   // Google facades switched off for now (2026-12-04): default + custom-built houses only
   $('start').style.display = 'none'; initAudio();
@@ -4697,6 +4790,7 @@ async function startGame(real) {
   missionCooldown = 4;
 }
 $('go3d').addEventListener('click', () => startGame(true));
+if (QS.has('autostart')) startGame(true);                      // dev: skip the start screen
 </script>
 </body>
 </html>

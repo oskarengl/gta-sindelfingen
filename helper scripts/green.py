@@ -90,6 +90,14 @@ himg = Image.new('L', (W, H), 0); hd = ImageDraw.Draw(himg)
 for h in hedges:
     if h and len(h) > 1: hd.line(h, fill=1, width=2)
 hedge = np.array(himg) > 0
+wimg = Image.new('L', (W, H), 0); wd = ImageDraw.Draw(wimg); pimg = Image.new('L', (W, H), 0); pd = ImageDraw.Draw(pimg)
+for e in json.load(open(os.path.join(ROOT, 'raw', 'osm.json'), encoding='utf-8'))['elements']:
+    t = e.get('tags', {}); geo = e.get('geometry')
+    if e['type'] != 'way' or not geo or len(geo) < 3 or geo[0] != geo[-1]: continue
+    if t.get('natural') == 'water' and t.get('intermittent') != 'yes' and t.get('basin') != 'detention':
+        wd.polygon(gpts(geo), fill=2 if t.get('water') in (None, 'lake', 'pond') else 1)      # 2 = still water (lilies possible)
+    elif t.get('amenity') == 'parking' and not t.get('building'): pd.polygon(gpts(geo), fill=1)
+water = np.array(wimg); parking = np.array(pimg) > 0
 print('osm done', {c: len(layers[c]) for c in PRI}, 'hedges', len(hedges), 'tree nodes', len(tnodes))
 
 # ---- classify
@@ -100,7 +108,7 @@ drylawn = (~veg) & (G >= R * 0.9) & (B < G * 0.86) & (lum > 40)
 dry = (~veg) & (R > G * 0.92) & (R < G * 1.35) & (lum > 70)                 # straw / dry grass colour
 browngrass = (~veg) & (R - B > 14) & (G > B + 6) & (G >= R * 0.8) & (lum > 45)   # summer-dry lawn and long grass: brownish, not grey
 cls = np.zeros((H, W), np.uint8)
-# 12 maize  1 lawn  2 meadow  3 green crop  4 stubble/bare field  5 bush  6 hedge  7 flowerbed  8 forest floor  9 garden mix  10 under tree  11 sports turf
+# 13 water lilies  12 maize  1 lawn  2 meadow  3 green crop  4 stubble/bare field  5 bush  6 hedge  7 flowerbed  8 forest floor  9 garden mix  10 under tree  11 sports turf
 low = ndom < 0.45
 cls[(veg | drylawn | browngrass) & low] = 1
 cls[browngrass & low & np.isin(area, [2, 3, 7, 8, 10])] = 2
@@ -134,6 +142,13 @@ for _ in range(25):
     if not fill.any(): break
     cls[fill] = cand[fill]; grassy |= fill
 cls[bmask] = 0
+cls[parking & np.isin(cls, [1, 2, 3, 4, 9, 11])] = 0
+from scipy.ndimage import distance_transform_edt
+wet = water > 0
+cls[wet & ~(ndom >= 3.5)] = 0
+shore = distance_transform_edt(wet)
+patch = uniform_filter(np.random.default_rng(3).random((H, W)).astype(np.float32), 9)
+cls[(water == 2) & (shore > 0.8) & (shore < 6) & (patch > 0.52) & (lum < 120)] = 13               # water lilies
 cls[(road == 1)] = 0
 cls[(road == 2) & ~veg] = 0
 vc = rgb[:H // 2 * 2, :W // 2 * 2].reshape(H // 2, 2, W // 2, 2, 3).mean((1, 3)).astype(np.uint8)
@@ -166,8 +181,15 @@ t = np.fromfile(os.path.join(ROOT, 'city', 'trees.bin'), np.float32).reshape(-1,
 nodes = np.array([(x, z) for x, z, _ in tnodes]) if tnodes else np.zeros((0, 2))
 nodetag = [tt for _, _, tt in tnodes]
 res = []; stats = [0, 0, 0]
+moved = dropped = 0
 for x, gy, z, h, r in t:
     i, j = int(x - X0), int(z - Z0)
+    if 0 <= i < W and 0 <= j < H and (road[j, i] == 1 or water[j, i] > 0):
+        R6 = 6; a0, a1, b0, b1 = max(0, i - R6), min(W, i + R6 + 1), max(0, j - R6), min(H, j + R6 + 1)
+        ok = (road[b0:b1, a0:a1] == 0) & ~bmask[b0:b1, a0:a1] & (water[b0:b1, a0:a1] == 0)
+        if not ok.any(): dropped += 1; continue
+        jj, ii = np.nonzero(ok); k = int(np.argmin((ii + a0 - i) ** 2 + (jj + b0 - j) ** 2))
+        x += ii[k] + a0 - i; z += jj[k] + b0 - j; i, j = ii[k] + a0, jj[k] + b0; moved += 1
     rr = max(1, int(r * 0.6))
     i0, i1, j0, j1 = max(0, i - rr), min(W, i + rr + 1), max(0, j - rr), min(H, j + rr + 1)
     c = rgb[j0:j1, i0:i1].reshape(-1, 3).astype(np.float32)
@@ -194,4 +216,4 @@ for x, gy, z, h, r in t:
     stats[min(typ, 2)] += 1
     res += [x, gy, z, h, r, typ, int(cm[0]), int(cm[1]), int(cm[2])]
 np.array(res, np.float32).tofile(os.path.join(ROOT, 'city', 'trees2.bin'))
-print('trees', len(t), 'broad/conifer/col+', stats)
+print('trees', len(t), 'broad/conifer/col+', stats, 'moved off roads', moved, 'dropped', dropped)
