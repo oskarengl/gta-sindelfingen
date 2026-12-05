@@ -97,6 +97,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=11';
+import { WATER, setupWater, waterLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -193,6 +194,8 @@ async function setupLGL() {
   const tu = new Uint16Array(ter);
   TH = new Float32Array(tu.length);
   for (let k = 0; k < tu.length; k++) TH[k] = tu[k] / 100 + 380 - meta.HBASE;
+  setupWater(CITY.areas.filter((a) => a.k === 'water').map((a) => a.pts), TH, meta);   // lake beds carved below the real water level (water.js)
+  LT('water beds');
   LGL = { meta, list, trees: new Float32Array(tr) };
   const aniso = renderer.capabilities.getMaxAnisotropy();
   const texLoader = new THREE.TextureLoader();
@@ -334,12 +337,13 @@ async function setupLGL() {
   LT('bushes');
   {                                                                 // grass and flowers near the camera: heights at 2 m for the GPU
     const hw = Math.ceil(meta.W / 2), hh = Math.ceil(meta.H / 2), hd = new Float32Array(hw * hh);
-    for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) hd[j * hw + i] = terrH(X0 + i * 2 + 1, Z0 + j * 2 + 1);
+    for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) { const x = X0 + i * 2 + 1, z = Z0 + j * 2 + 1, wl = waterLevel(x, z); hd[j * hw + i] = wl === null ? terrH(x, z) : Math.max(terrH(x, z), wl); }   // lilies float on the surface
     const hTex = new THREE.DataTexture(hd, hw, hh, THREE.RedFormat, THREE.FloatType);
     hTex.magFilter = hTex.minFilter = renderer.extensions.has('OES_texture_float_linear') ? THREE.LinearFilter : THREE.NearestFilter; hTex.needsUpdate = true;
     LGL.grass = buildGrass(scene, { vegTex, colTex: vegColTex, hTex, rect: vegRect });
     LGL.vegRect = vegRect;
   }
+  LGL.waterMeshes = buildWaterMeshes(scene);
   buildLGLRoads();
   $('attrib').textContent = 'Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Karte © OpenStreetMap-Mitwirkende';
 }
@@ -4010,7 +4014,10 @@ function carGround(c, dt) {
   }
   c.miss = 0;
   if (yf === null) yf = yb; if (yb === null) yb = yf;
-  const target = (yf + yb) / 2, k = Math.min(1, dt * (c.driver === 'player' ? 14 : 30));
+  let target = (yf + yb) / 2;
+  const wl = waterLevel(c.x, c.z); c.depth = wl === null ? 0 : Math.max(0, wl - target);
+  if (c.depth > 0.95) { target = wl - 0.95 + Math.sin(performance.now() / 600 + c.gi) * 0.05; yf = yb = target; }   // too deep: the car floats, half sunk
+  const k = Math.min(1, dt * (c.driver === 'player' ? 14 : 30));
   c.y += (target - c.y) * k;
   c.pitch += (clamp(Math.atan2(yf - yb, 2 * L), -0.35, 0.35) - c.pitch) * k;
 }
@@ -4024,18 +4031,43 @@ function syncCar(c, dt) {
     w.o.quaternion.copy(_qy).multiply(w.base).multiply(_qs);
   }
 }
+// splashes and ripples for a car or walker in water (water.js does the particles and the surface rings)
+function waterFx(o, sp, wl, dt, foot) {
+  const dep = o.depth || 0;
+  if (wl === null || dep <= 0.02) { o.wasDry = true; return; }
+  const fx = Math.sin(o.h), fz = Math.cos(o.h), vx = foot ? fx * sp : o.vx, vz = foot ? fz * sp : o.vz, y = wl + 0.02;
+  if (o.wasDry && sp > 3) {                                          // fast entry: one big splash
+    splash(o.x + fx * 1.5, y, o.z + fz * 1.5, vx, vz, foot ? 25 : Math.min(260, 40 + sp * 12), 2 + sp * 0.35, 2 + sp * 0.15, foot ? 0.8 : 1.6);
+    ripple(o.x, o.z, Math.min(2.5, 0.8 + sp * 0.1));
+  }
+  o.wasDry = false;
+  o.wakeT = (o.wakeT || 0) - dt;
+  if (o.wakeT <= 0 && (sp > 0.3 || dep > 0.95)) { o.wakeT = foot ? 0.45 : Math.max(0.12, 0.4 - sp * 0.02); ripple(o.x - fx * (foot ? 0 : 1.5), o.z - fz * (foot ? 0 : 1.5), Math.min(1.4, 0.25 + sp * 0.08)); }
+  if (sp < 0.8) return;
+  if (foot) { o.spl = (o.spl || 0) + dt * sp * 2.2; for (; o.spl > 1; o.spl--) splash(o.x + fx * 0.3, y, o.z + fz * 0.3, vx, vz, 3, 1.4, 0.6, 0.6); return; }
+  // wheels throw water up and back, the bow pushes a wave; more spray when fast and when the water is shallow enough to churn
+  const L = o.mesh.userData.len * 0.36, rx = -fz, rz = fx, wade = dep < 0.95 ? 1 : 0.35;
+  o.spl = (o.spl || 0) + dt * sp * (6 + Math.min(dep, 0.8) * 10) * wade;
+  for (; o.spl > 1; o.spl--) {
+    const side = Math.random() < 0.5 ? -1 : 1, front = Math.random() < 0.55;
+    const px = o.x + fx * (front ? L : -L) + rx * side * 0.95, pz = o.z + fz * (front ? L : -L) + rz * side * 0.95;
+    if (front) splash(px + fx * 0.4, y, pz + fz * 0.4, vx + rx * side * sp * 0.25, vz + rz * side * sp * 0.25, 2, 1 + sp * 0.12, 0.8, 1.1);
+    else splash(px, y, pz, vx * 0.2 + rx * side * 1.5, vz * 0.2 + rz * side * 1.5, 2, 1.5 + sp * 0.18, 1.0, 1.2);
+  }
+}
 const IN0 = { throttle: 0, steer: 0, hb: 1 };
 function carPhysics(c, inp, dt) {
   const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = -fz, rz = fx;
   let vf = c.vx * fx + c.vz * fz, vl = c.vx * rx + c.vz * rz;
-  const t = inp.throttle;
+  const dep = c.depth || 0, wet = Math.min(1, dep / 0.9);
+  const t = inp.throttle * (1 - wet * 0.8);
   if (t > 0) { if (vf < -0.5) vf += 24 * t * dt; else vf += 13 * t * (1 - clamp(vf / 42, 0, 1)) * dt; }
   else if (t < 0) { if (vf > 0.5) vf += 26 * t * dt; else vf = Math.max(vf + 8 * t * dt, -10); }
   else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.2 * dt);
-  vf -= vf * 0.12 * dt;
+  vf -= vf * (0.12 + wet * 1.6 + (dep > 0.95 ? 1.2 : 0)) * dt;   // water drag
   vf -= 9.81 * Math.sin(c.pitch || 0) * 0.8 * dt; // hills
   if (inp.hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 9 * dt);
-  const grip = inp.hb ? 1.3 : 7.5;
+  const grip = (inp.hb ? 1.3 : 7.5) * (dep > 0.95 ? 0.25 : 1 - wet * 0.5);
   vl *= Math.exp(-grip * dt);
   const maxSteer = 0.62 / (1 + Math.abs(vf) * 0.045);
   c.steer += (inp.steer * maxSteer - c.steer) * Math.min(1, dt * 10);
@@ -4511,6 +4543,7 @@ function update(dt) {
     if (c.ai && c.stuck > 5) { removeCar(c); continue; }
     carGround(c, dt);
     syncCar(c, dt);
+    if (c.depth > 0 && (c.driver === 'player' || Math.abs(c.vx) + Math.abs(c.vz) > 1)) waterFx(c, Math.hypot(c.vx, c.vz), waterLevel(c.x, c.z), dt, false);
   }
   carCarCollisions();
   updateFallingTrees(dt);
@@ -4518,7 +4551,8 @@ function update(dt) {
   if (player.mode === 'foot') {
     const run = keys.ShiftLeft || keys.ShiftRight;
     player.h -= inp.steer * 2.8 * dt;
-    const sp = inp.throttle > 0 ? (run ? 8 : 4.2) : inp.throttle < 0 ? -2 : 0;
+    const wl0 = waterLevel(player.x, player.z), pdep = wl0 === null ? 0 : Math.max(0, wl0 - (player.gy ?? 0));
+    const sp = (inp.throttle > 0 ? (run ? 8 : 4.2) : inp.throttle < 0 ? -2 : 0) * (1 - Math.min(0.65, pdep * 0.6));   // wading is slow
     player.x += Math.sin(player.h) * sp * dt; player.z += Math.cos(player.h) * sp * dt;
     let r = collide(player.x, player.z, 0.4); player.x = r.x; player.z = r.z;
     for (const c of cars) for (const o of [1.25, -1.25]) {
@@ -4527,9 +4561,13 @@ function update(dt) {
       if (d < 1.4 && d > 1e-4) { player.x = cx + (dx / d) * 1.4; player.z = cz + (dz / d) * 1.4; }
     }
     if (sp) player.phase += dt * Math.abs(sp) * 4.5;
-    pedGround(player, true); player.y = player.gy;
+    pedGround(player, true);
+    const wl = waterLevel(player.x, player.z); player.depth = wl === null ? 0 : Math.max(0, wl - player.gy);
+    const by = player.depth > 1.25 ? wl - 1.25 + Math.sin(performance.now() / 500) * 0.04 : player.gy;   // deep: swim, head above water
+    player.y = by;
     player.mesh.position.set(player.x, 0, player.z); player.mesh.rotation.y = player.h;
-    animateWalker(player.mesh, player.phase, sp !== 0, false, 0, dt, sp > 5, player.gy);
+    animateWalker(player.mesh, player.phase, sp !== 0, false, 0, dt, sp > 5, by);
+    waterFx(player, Math.abs(sp), wl, dt, true);
   }
   frameNo++;
   for (const p of [...peds]) updatePed(p, dt);
@@ -4552,6 +4590,7 @@ function update(dt) {
     let cy = by + hgt;
     if (REAL) {
       const g = groundAt(cx, cz, cy + 20); if (g !== null && g + 1.4 > cy) cy = g + 1.4;
+      const wc = waterLevel(cx, cz); if (wc !== null && wc + 0.6 > cy) cy = wc + 0.6;
     }
     camPos.set(cx, cy, cz);
     camLook.set(P.x + Math.sin(camYaw) * 3, by + (player.mode === 'car' ? 1.2 : 1.5), P.z + Math.cos(camYaw) * 3);
@@ -4634,6 +4673,7 @@ function frame(t) {
     const [cx, , cz] = window.__cam.p; camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld();
     sun.position.copy(SUN_OFF).add(new THREE.Vector3(cx, 0, cz)); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); }
   foliageTick(t);
+  waterTick(Math.min(0.05, dt), t / 1000);
   if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
     gMaskOnU.value = 0;
