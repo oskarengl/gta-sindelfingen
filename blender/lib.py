@@ -344,7 +344,7 @@ def eave_strips(roofs, mat, out=0.7, inn=2.2, rise=0.75, drop=0.15, flat_above=0
 def world_uv(ob):
     """Planar world-scale UVs: walls use (along-wall, height), roofs use (along-eave, up-slope)."""
     me = ob.data
-    if not me.materials: return
+    if not me.materials or ob.get('keep_uv'): return
     metres = TILE.get(me.materials[0].name, 4.0)
     mu, mv = metres if isinstance(metres, (tuple, list)) else (metres, metres)
     if not me.uv_layers: me.uv_layers.new(name='UVMap')

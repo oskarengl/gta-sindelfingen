@@ -251,7 +251,9 @@ async function setupLGL() {
   }
   // a far ground plane, so the world doesn't end in the void
   const far = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x6f7d5a }));
-  far.position.set(X0 + meta.W / 2, -8, Z0 + meta.H / 2); scene.add(far);
+  // 2 m below the lowest terrain point: at a fixed -8 m it covered the low ground (e.g. the Floschenstadion) with flat green
+  let tMin = Infinity; for (const m of LGL.terrainMeshes) { const a = m.geometry.attributes.position.array; for (let i = 1; i < a.length; i += 3) if (a[i] < tMin) tMin = a[i]; }
+  far.position.set(X0 + meta.W / 2, Math.min(-8, tMin - 2), Z0 + meta.H / 2); scene.add(far);
 
   // per-building colours
   const kinds = list.map(buildingKind);
@@ -2087,9 +2089,17 @@ function glbLandmark(file, id, name, fallback) {
       if (!o.isMesh) return;
       const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.map ? 0xffffff : m.color });
       if (o.material.map) { o.material.map.anisotropy = 4; }
-      o.castShadow = true; o.receiveShadow = true;
+      o.castShadow = !o.name.startsWith('drape'); o.receiveShadow = true;
     });
     grp.add(gl.scene); grp.updateMatrixWorld(true);
+    // meshes named drape_* (tracks, pitches, paving) follow the terrain: each vertex sits 6 cm above the ground
+    gl.scene.traverse((o) => {
+      if (!o.isMesh || !o.name.startsWith('drape')) return;
+      const p = o.geometry.attributes.position, v = new THREE.Vector3(), inv = o.matrixWorld.clone().invert();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); v.y = terrH(v.x, v.z) + 0.06; v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); }
+      p.needsUpdate = true; o.geometry.computeBoundingSphere(); o.geometry.computeVertexNormals();
+      o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.material.polygonOffsetUnits = -2;
+    });
   }, undefined, (e) => { console.warn('glbLandmark failed, using fallback', file, e); scene.remove(grp); if (fallback) fallback(); });
 }
 function buildRestyled() {
@@ -2126,6 +2136,9 @@ function buildRestyled() {
   // ---- Gottlieb-Daimler-Schule (Böblinger Straße): white frame, orange spandrels, grey blinds, brown eaves, solar
   // panels ("Gottlieb-Daimler-Schule Sindelfingen 20/38"). Blender: blender/gds.py on the LoD2 shell.
   glbLandmark('gds', 'DEBW_001000spB0D', 'Gottlieb-Daimler-Schule');
+  // ---- Floschenstadion: covered south stand (LGL spz0n) + red 400 m track and pitch draped on the terrain
+  // ("Floschenstadion opposite stand / top"). Blender: blender/floschenstadion.py
+  glbLandmark('floschenstadion', 'DEBW_001000spz0n', 'Floschenstadion');
   // ---- Mittleres Rathaus (19th c., now Galerie der Stadt): cream plaster, rusticated grey stone ground floor,
   // round-arched windows with light surrounds, cornice, hipped tile roof with small hipped dormers, clock turret.
   restyle([77, 77], {
