@@ -333,6 +333,7 @@ async function setupLGL() {
       qt.setFromAxisAngle(Y, hash(i) * 6.28);
       m.compose(p.set(x, gy + h - ch, z), qt, s.set(r, ch, r * (0.85 + hash(i + 9) * 0.3))); crowns.setMatrixAt(j, m);
       crowns.setColorAt(j, c.set(greens[Math.floor(hash(i * 1.3) * greens.length)]));
+      TREE_INST[i] = [trunks, crowns, j, x, gy, z, h];
     });
     for (const im of [trunks, crowns]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); LGL.treeMeshes.push(im); }
     }
@@ -417,6 +418,35 @@ function surfaceTexture(kind) {
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
 }
+// tree index -> [trunk InstancedMesh, crown InstancedMesh, instance, x, ground y, z, height]
+const TREE_INST = [];
+// a tree hit hard enough snaps at the foot and falls the way the car was going; its trunk stops blocking
+const fallingTrees = [];
+const TREE_BREAK = 8.5;          // m/s into the trunk (about 30 km/h); bigger trees need more
+function breakTree(ti, cid, vx, vz) {
+  const T = TREE_INST[ti]; if (!T || T.broken) return; T.broken = true;
+  circles[cid][2] = -1e3;                                           // never collides again
+  const [trunks, crowns, j, x, gy, z] = T, sp = Math.hypot(vx, vz) || 1;
+  const axis = new THREE.Vector3(vz / sp, 0, -vx / sp);                 // tip over along the car's direction
+  const m0 = [new THREE.Matrix4(), new THREE.Matrix4()]; trunks.getMatrixAt(j, m0[0]); crowns.getMatrixAt(j, m0[1]);
+  fallingTrees.push({ T, axis, m0, a: 0, w: 0.25 + sp * 0.04, base: new THREE.Vector3(x, gy, z) });
+  noise(0.5, 0.35, 260);                                            // crack
+}
+const _fm = new THREE.Matrix4(), _fr = new THREE.Matrix4(), _ft = new THREE.Matrix4();
+function updateFallingTrees(dt) {
+  for (let k = fallingTrees.length - 1; k >= 0; k--) {
+    const f = fallingTrees[k], [trunks, crowns, j] = f.T;
+    f.w += dt * 2.6 * Math.sin(Math.max(0.15, f.a)); f.a += f.w * dt;     // falls faster the further it leans
+    let done = false;
+    if (f.a >= 1.48) { f.a = 1.48; done = true; }
+    _fr.makeRotationAxis(f.axis, f.a);
+    _ft.makeTranslation(f.base.x, f.base.y + 0.15, f.base.z);
+    _fm.copy(_ft).multiply(_fr).multiply(_ft.clone().invert());
+    trunks.setMatrixAt(j, _ft.copy(_fm).multiply(f.m0[0])); trunks.instanceMatrix.needsUpdate = true;
+    crowns.setMatrixAt(j, _ft.copy(_fm).multiply(f.m0[1])); crowns.instanceMatrix.needsUpdate = true;
+    if (done) { trunks.computeBoundingSphere(); crowns.computeBoundingSphere(); fallingTrees.splice(k, 1); }
+  }
+}
 // tree trunks block you, except where the trunk position falls onto a driving lane
 function lglTreeCollision() {
   const t = LGL.trees, CELLR = 20, g = new Map();
@@ -434,7 +464,7 @@ function lglTreeCollision() {
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, u = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
       if (Math.hypot(x - ax - dx * u, z - az - dz * u) < hw) { onRoad = true; break; }
     }
-    if (!onRoad) addCircle(x, z, 0.3 + t[i + 3] / 60);
+    if (!onRoad) { addCircle(x, z, 0.3 + t[i + 3] / 60); circles[circles.length - 1][3] = i / 5; }
   }
 }
 const groundRay = new THREE.Raycaster(); groundRay.firstHitOnly = true;
@@ -3049,7 +3079,7 @@ function addCircle(x, z, r) { const id = circles.length; circles.push([x, z, r])
 const colRes = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
 function collide(x, z, r) {
   stamp++;
-  colRes.hit = false; let nxs = 0, nzs = 0;
+  colRes.hit = false; colRes.seg = false; colRes.tree = -1; let nxs = 0, nzs = 0;
   const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), z0 = Math.floor((z - r - 3) / CELL), z1 = Math.floor((z + r + 3) / CELL);
   for (let ix = x0 - 0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
     const cell = grid.get(ckey(ix, iz)); if (!cell) continue;
@@ -3060,13 +3090,13 @@ function collide(x, z, r) {
       const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
       const qx = ax + dx * t, qz = az + dz * t;
       let ex = x - qx, ez = z - qz; const d = Math.hypot(ex, ez);
-      if (d < r && d > 1e-6) { ex /= d; ez /= d; x += ex * (r - d); z += ez * (r - d); nxs += ex; nzs += ez; colRes.hit = true; }
+      if (d < r && d > 1e-6) { ex /= d; ez /= d; x += ex * (r - d); z += ez * (r - d); nxs += ex; nzs += ez; colRes.hit = true; colRes.seg = true; }
     }
     for (const id of cell.c) {
       if (circStamp[id] === stamp) continue; circStamp[id] = stamp;
       const [cx, cz, cr] = circles[id];
       let ex = x - cx, ez = z - cz; const d = Math.hypot(ex, ez);
-      if (d < r + cr && d > 1e-6) { ex /= d; ez /= d; x += ex * (r + cr - d); z += ez * (r + cr - d); nxs += ex; nzs += ez; colRes.hit = true; }
+      if (d < r + cr && d > 1e-6) { ex /= d; ez /= d; x += ex * (r + cr - d); z += ez * (r + cr - d); nxs += ex; nzs += ez; colRes.hit = true; if (circles[id][3] !== undefined) { colRes.tree = circles[id][3]; colRes.cid = id; } else colRes.seg = true; }
     }
   }
   const l = Math.hypot(nxs, nzs) || 1;
@@ -3436,6 +3466,12 @@ function carPhysics(c, inp, dt) {
   for (const o of [1.05, -1.05]) {
     const px = c.x + Math.sin(c.h) * o, pz = c.z + Math.cos(c.h) * o;
     const r = collide(px, pz, 0.95);
+    if (r.hit && r.tree >= 0 && !r.seg) {                         // only a tree in the way: does it give?
+      const T = TREE_INST[r.tree], vn = c.vx * r.nx + c.vz * r.nz;
+      if (T && -vn > TREE_BREAK * Math.max(1, T[6] / 14)) {
+        breakTree(r.tree, r.cid, c.vx, c.vz); c.vx *= 0.62; c.vz *= 0.62; crash = Math.max(crash, -vn * 0.6); continue;
+      }
+    }
     if (r.hit) {
       c.x += r.x - px; c.z += r.z - pz;
       const vn = c.vx * r.nx + c.vz * r.nz;
@@ -3893,6 +3929,7 @@ function update(dt) {
     syncCar(c, dt);
   }
   carCarCollisions();
+  updateFallingTrees(dt);
   // on foot
   if (player.mode === 'foot') {
     const run = keys.ShiftLeft || keys.ShiftRight;
@@ -4068,7 +4105,7 @@ async function init(real, token) {
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
   spawnTraffic(); spawnPeds();
   $('loading').style.display = 'none';
-  window.__game = { FAC, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { FAC, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(frame);
 }
 async function startGame(real) {
