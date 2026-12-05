@@ -95,6 +95,15 @@ def tex_flat(name, base, var=0.06, px=128):
     return _img(name, a)
 
 
+def tex_facade(name, w, h, rects, base='#eeeeea', ppm=64, var=0.03):
+    """Facade tile w x h metres (one bay x one storey). rects: (u0, u1, v0, v1, colour), v measured from the bottom."""
+    W, H = int(w * ppm), int(h * ppm); a = np.ones((H, W, 3), np.float32) * np.array(hexcol(base)[:3])
+    for u0, u1, v0, v1, col in rects:
+        a[max(0, H - int(v1 * ppm)):H - int(v0 * ppm), int(u0 * ppm):int(u1 * ppm)] = np.array(hexcol(col)[:3])
+    a *= (1 - var + 2 * var * _noise(H, W, 6, 3))[..., None]
+    return _img(name, a)
+
+
 # ---------------------------------------------------------------- materials
 TILE = {}       # material name -> metres per texture tile (for world_uv)
 
@@ -291,22 +300,65 @@ class Openings:
         else: sbm.free()
 
 
+def import_shell(name):
+    """LoD2 shell from blender/ref/NAME_lod2.obj (written by lod2.py) -> (walls, roofs) objects."""
+    before = set(bpy.data.objects)
+    bpy.ops.wm.obj_import(filepath=os.path.join(ROOT, 'blender', 'ref', name + '_lod2.obj'), forward_axis='Y', up_axis='Z', use_split_groups=True)
+    new = [o for o in bpy.data.objects if o not in before]
+    walls = next(o for o in new if 'wall' in o.name); roofs = next((o for o in new if 'roof' in o.name), None)
+    for o in new:
+        o.data.materials.clear()
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.01); bm.to_mesh(o.data); bm.free()
+    return walls, roofs
+
+
+def split_roof_materials(roofs, pitched, flat, flat_below=0.97):
+    """Give flat roof faces one material and pitched faces another."""
+    roofs.data.materials.append(pitched); roofs.data.materials.append(flat)
+    for p in roofs.data.polygons: p.material_index = 1 if abs(p.normal.z) > flat_below else 0
+
+
+def eave_strips(roofs, mat, out=0.7, inn=2.2, rise=0.75, drop=0.15, flat_above=0.97, name='eaves'):
+    """Sloped roof band along the outer edges of flat roof areas: reads as a low hipped roof with overhang from the street."""
+    bm = bmesh.new(); bm.from_mesh(roofs.data); bm.edges.ensure_lookup_table()
+    flat = lambda f: abs(f.normal.z) > flat_above
+    sb = bmesh.new()
+    for e in bm.edges:
+        fl = [f for f in e.link_faces if flat(f)]
+        if len(fl) != 1 or (len(e.link_faces) > 1 and all(flat(f) for f in e.link_faces)): continue
+        a, b = e.verts[0].co.copy(), e.verts[1].co.copy(); d = (b - a); d.z = 0
+        if d.length < 0.3: continue
+        d.normalize(); nin = Vector((-d.y, d.x, 0))
+        if nin.dot(fl[0].calc_center_median() - a) < 0: nin = -nin
+        dd = d * 0.0
+        p = [a - nin * out + Vector((0, 0, -drop)) - d * out, b - nin * out + Vector((0, 0, -drop)) + d * out,
+             b + nin * inn + Vector((0, 0, rise)) - d * inn * 0.0, a + nin * inn + Vector((0, 0, rise))]
+        q = [v + Vector((0, 0, -0.18)) for v in p[:2]]
+        vs = [sb.verts.new(v) for v in p]; sb.faces.new(vs)
+        ws = [sb.verts.new(v) for v in (q[0], q[1], p[1], p[0])]; sb.faces.new(ws)     # fascia
+    bm.free(); _solid(sb)
+    return obj_from_bm(name, sb, mat)
+
+
 # ---------------------------------------------------------------- UVs, export, render
 def world_uv(ob):
     """Planar world-scale UVs: walls use (along-wall, height), roofs use (along-eave, up-slope)."""
     me = ob.data
     if not me.materials: return
     metres = TILE.get(me.materials[0].name, 4.0)
+    mu, mv = metres if isinstance(metres, (tuple, list)) else (metres, metres)
     if not me.uv_layers: me.uv_layers.new(name='UVMap')
     uv = me.uv_layers.active.data; mw = ob.matrix_world; R = mw.to_3x3()
     for poly in me.polygons:
+        mt = TILE.get(me.materials[poly.material_index].name, metres) if poly.material_index < len(me.materials) else metres
+        mu, mv = mt if isinstance(mt, (tuple, list)) else (mt, mt)
         n = (R @ poly.normal).normalized()
         if abs(n.z) < 0.6: t = Vector((-n.y, n.x, 0)).normalized(); b = Vector((0, 0, 1))
         elif abs(n.z) > 0.98: t = Vector((1, 0, 0)); b = Vector((0, 1, 0))
         else: t = Vector((-n.y, n.x, 0)).normalized(); b = n.cross(t).normalized()
         for li in poly.loop_indices:
             p = mw @ me.vertices[me.loops[li].vertex_index].co
-            uv[li].uv = (p.dot(t) / metres, p.dot(b) / metres)
+            uv[li].uv = (p.dot(t) / mu, p.dot(b) / mv)
 
 
 def export_glb(path, skip=('ground_preview',)):
@@ -328,8 +380,8 @@ def preview(views, size=(960, 640)):
     sc.render.resolution_x, sc.render.resolution_y = size
     sc.view_settings.view_transform = 'Standard'
     w = bpy.data.worlds.new('sky'); sc.world = w; w.use_nodes = True
-    bg = w.node_tree.nodes['Background']; bg.inputs['Color'].default_value = hexcol('#b9cde3'); bg.inputs['Strength'].default_value = 1.0
-    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 3.0
+    bg = w.node_tree.nodes['Background']; bg.inputs['Color'].default_value = hexcol('#b9cde3'); bg.inputs['Strength'].default_value = 0.7
+    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 2.2
     sun.rotation_euler = (math.radians(50), math.radians(10), math.radians(-35)); sc.collection.objects.link(sun)
     for ob in bpy.data.objects:
         if ob.type == 'MESH': world_uv(ob)
