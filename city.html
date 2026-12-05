@@ -2847,30 +2847,34 @@ function buildRestyled() {
     zones: [{ y0: -1.1, y1: 'top', mat: { kind: 'plaster', col: '#4a4c4e', noise: '30,30,30' } }],
     rows: [{ y: 0.9, h: 5.4, w: 0.9, bay: 1.7, margin: 1.4, minL: 8, frame: '#f4f4f2', sill: false }],
     doors: [{ w: 1.8, h: 2.4, col: '#6a6e72', glass: true }], roof: { kind: 'slate' } });
-  { const isStair = (W) => W.L > 2.5 && W.L < 8.5 && W.top > 15;
-    const flagCols = ['#e3001b', '#ffd400', '#ffffff', '#1a4fa0', '#e3001b', '#2e8b3a'];
-    restyle([150, -10], { name: 'Neues Rathaus', seed: 1970, wall: { kind: 'concrete', col: '#c9c3b6' },
-      wallFor: (W) => isStair(W) ? { kind: 'concrete', col: '#5a5650' } : null,
-      rows: ribbons, ledges: [...fins, { y: 'top', h: 0.6, d: 0.12, col: '#d9d3c4' }],
-      paint: (g, W) => {   // dark blue-grey glazing tint over the ribbons, blind stair towers get vertical panel joints
-        if (isStair(W)) { g.strokeStyle = 'rgba(60,55,50,0.35)'; g.lineWidth = 0.05; g.beginPath(); for (let x = 1.2; x < W.L; x += 1.2) { g.moveTo(x, 0.5); g.lineTo(x, W.top); } for (let y = 3.45; y < W.top; y += 3.45) { g.moveTo(0, y); g.lineTo(W.L, y); } g.stroke(); return; }
-        if (W.L < 8) return;
-        for (let k = 0; k < 9; k++) { const y = 3.7 + k * 3.45; if (y + 2.1 > W.top) break; g.fillStyle = '#4a6b8c'; g.fillRect(0.5, y, W.L - 1.0, 2.1); g.fillStyle = 'rgba(30,45,65,0.45)'; g.fillRect(0.5, y, W.L - 1.0, 0.7); g.fillStyle = '#c9c3b6'; for (let x = 0.5; x < W.L - 0.5; x += 1.25) g.fillRect(x, y, 0.07, 2.1); }
-      },
-      extras: (ctx) => {
-        const F = ctx.front; if (!F || F.L < 12) return;
-        // recessed glazed ground floor behind a row of square concrete columns, canopy slab
-        const np = Math.max(4, Math.round(F.L / 4.5));
-        for (let k = 0; k <= np; k++) { const u = 0.6 + (F.L - 1.2) * k / np; ctx.acc.box(F, u - 0.3, u + 0.3, 0, 3.4, 0.6, 1.8, '#d4cdbd'); }
-        ctx.acc.box(F, 0.2, F.L - 0.2, 3.4, 3.85, 0, 2.0, '#d9d3c4');
-        // flag poles in front of the entrance (city, Land, Germany, EU, partner towns)
-        for (let k = 0; k < flagCols.length; k++) { const u = F.L * 0.22 + k * 2.8;
-          ctx.acc.box(F, u - 0.07, u + 0.07, 0, 10, 7.0, 7.14, '#e6e6e6'); ctx.acc.box(F, u + 0.07, u + 2.0, 7.2, 9.9, 7.05, 7.09, flagCols[k]); }
-        // roof plant room
-        const T = ctx.walls.reduce((a, W) => W.top > a.top ? W : a, ctx.walls[0]);
-        if (T.L > 10) ctx.acc.box(T, T.L * 0.3, T.L * 0.3 + 10, T.top, T.top + 4, -9.5, -1.5, '#d8d4ca');
-      },
-      roof: { kind: 'gravel' } }); }
+  // Blender model (blender/neuesrathaus.py): ribbons, blind stair towers, finned crown, dark glass block spJfi;
+  // the restyle below is the fallback
+  glbLandmark('neuesrathaus', 'DEBW_001000spCou', 'Neues Rathaus', () => {
+    { const isStair = (W) => W.L > 2.5 && W.L < 8.5 && W.top > 15;
+      const flagCols = ['#e3001b', '#ffd400', '#ffffff', '#1a4fa0', '#e3001b', '#2e8b3a'];
+      restyle([150, -10], { name: 'Neues Rathaus', seed: 1970, wall: { kind: 'concrete', col: '#c9c3b6' },
+        wallFor: (W) => isStair(W) ? { kind: 'concrete', col: '#5a5650' } : null,
+        rows: ribbons, ledges: [...fins, { y: 'top', h: 0.6, d: 0.12, col: '#d9d3c4' }],
+        paint: (g, W) => {   // dark blue-grey glazing tint over the ribbons, blind stair towers get vertical panel joints
+          if (isStair(W)) { g.strokeStyle = 'rgba(60,55,50,0.35)'; g.lineWidth = 0.05; g.beginPath(); for (let x = 1.2; x < W.L; x += 1.2) { g.moveTo(x, 0.5); g.lineTo(x, W.top); } for (let y = 3.45; y < W.top; y += 3.45) { g.moveTo(0, y); g.lineTo(W.L, y); } g.stroke(); return; }
+          if (W.L < 8) return;
+          for (let k = 0; k < 9; k++) { const y = 3.7 + k * 3.45; if (y + 2.1 > W.top) break; g.fillStyle = '#4a6b8c'; g.fillRect(0.5, y, W.L - 1.0, 2.1); g.fillStyle = 'rgba(30,45,65,0.45)'; g.fillRect(0.5, y, W.L - 1.0, 0.7); g.fillStyle = '#c9c3b6'; for (let x = 0.5; x < W.L - 0.5; x += 1.25) g.fillRect(x, y, 0.07, 2.1); }
+        },
+        extras: (ctx) => {
+          const F = ctx.front; if (!F || F.L < 12) return;
+          // recessed glazed ground floor behind a row of square concrete columns, canopy slab
+          const np = Math.max(4, Math.round(F.L / 4.5));
+          for (let k = 0; k <= np; k++) { const u = 0.6 + (F.L - 1.2) * k / np; ctx.acc.box(F, u - 0.3, u + 0.3, 0, 3.4, 0.6, 1.8, '#d4cdbd'); }
+          ctx.acc.box(F, 0.2, F.L - 0.2, 3.4, 3.85, 0, 2.0, '#d9d3c4');
+          // flag poles in front of the entrance (city, Land, Germany, EU, partner towns)
+          for (let k = 0; k < flagCols.length; k++) { const u = F.L * 0.22 + k * 2.8;
+            ctx.acc.box(F, u - 0.07, u + 0.07, 0, 10, 7.0, 7.14, '#e6e6e6'); ctx.acc.box(F, u + 0.07, u + 2.0, 7.2, 9.9, 7.05, 7.09, flagCols[k]); }
+          // roof plant room
+          const T = ctx.walls.reduce((a, W) => W.top > a.top ? W : a, ctx.walls[0]);
+          if (T.L > 10) ctx.acc.box(T, T.L * 0.3, T.L * 0.3 + 10, T.top, T.top + 4, -9.5, -1.5, '#d8d4ca');
+        },
+        roof: { kind: 'gravel' } }); }
+  }, ['DEBW_001000spJfi']);
 }
 
 // ---------------------------------------------------------------- geometry helpers
