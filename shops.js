@@ -298,6 +298,24 @@ const CUSTOM = {
     console.log('custom shop', spec.name, wl.id, 'wall', L.toFixed(1));
     return grp;
   },
+  // Gustaggio Pizzathek, Mercedesstraße 3 (Maps photo 06/2022, viewed only): modern grey-clad block, floor-to-ceiling glass,
+  // small gold "GUSTAGGIO" sign on the anthracite band, long terrace with black parasols, light-grey tables, wood-slat
+  // chairs and olive trees in pots along the pavement edge.
+  gustaggio(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { name: 'Gustaggio', sign: 'GUSTAGGIO', sub: '', at: spec.at, len: spec.len, h: 3.9, fascia: '#2b2e31', text: '#d9b466', textLit: '#ffd98a', frame: '#26292c', glassFrame: '#1f2225', pil2: '#26292c', glass: ['#f1c98e', '#c99a62', '#6a4a2c'], glow: 0.8, signH: 0.55, bayW: 4.6, door: 0.5, weight: '600', fontFamily: 'Arial, sans-serif', fontSize: 0.2, tables: 7, rows: 2, rowGap: 2.0, terraceW: spec.len + 4, umbrella: '#25272a', umbrellaR: 1.5, tableCol: '#a9adb0', chairCol: '#b9824a' });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    for (let i = 0; i < 6; i++) {                                    // olive trees in black pots at the pavement edge
+      const u = u0 - 1 + (i + 0.5) * (len + 2) / 6, x = s0[0] + tx * u + nx * 4.6, z = s0[1] + tz * u + nz * 4.6, y = terrH(x, z), t = new THREE.Group();
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.5, 10), M('#1e2022')); pot.position.y = 0.25;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.3, 6), M('#4a3a2c')); trunk.position.y = 1.1;
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), M('#6f7f4e')); crown.position.y = 2.0; crown.scale.y = 0.8;
+      t.add(pot, trunk, crown); t.position.set(x, y, z); grp.add(t);
+    }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -315,7 +333,7 @@ export const SHOPS = [
   { name: 'GSV Maichingen', sign: 'Gaststätte GSV Maichingen', sub: '', at: [-2143.0, -1042.1], len: 9, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.5, rows: 1, weight: 'bold', fontFamily: 'Georgia, serif', fascia: '#2a4a2a', text: '#f4ecd8', glass: ['#d8b274', '#a98450', '#5c4630'], tableCol: '#8a6a44', chairCol: '#4a3a2c', tables: 0 },
   // bulk-generated from stores.md by type palette (exteriors not yet individually checked against Street View)
   {"name": "Sangam - Indisches Restaurant", "sign": "Sangam - Indisches Restaurant", "sub": "", "at": [-254.0, 207.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0},
-  {"name": "Gustaggio Pizzathek", "sign": "Gustaggio Pizzathek", "sub": "", "at": [-119.7, 243.8], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#1f5a34", "text": "#fbf2dc", "glass": ["#e2b87c", "#b98f58", "#5c4630"], "awning": "#b32a1e", "tableCol": "#e9e2d2", "chairCol": "#6a2a20", "tables": 0},
+  { name: 'Gustaggio', custom: 'gustaggio', cover: true, at: [-119.7, 243.8], len: 14 },
   { name: 'Funzel', custom: 'funzel', at: [-220.3, 61.2], len: 20 },
   {"name": "Bei Schwejk", "sign": "Bei Schwejk", "sub": "", "at": [-516.9, -252.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#3a2a20", "text": "#efe2c4", "glass": ["#d8b274", "#a98450", "#5c4630"], "tableCol": "#8a6a44", "chairCol": "#4a3a2c", "tables": 0},
   {"name": "Paulaner Sindelfingen", "sign": "Paulaner Sindelfingen", "sub": "", "at": [-173.2, 334.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#3a2a20", "text": "#efe2c4", "glass": ["#d8b274", "#a98450", "#5c4630"], "tableCol": "#8a6a44", "chairCol": "#4a3a2c", "tables": 0},
@@ -391,7 +409,7 @@ export function planShops(env) {
     const len = Math.min(sp.len || 8, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (sp.at[0] - s0[0]) * tx + (sp.at[1] - s0[1]) * tz - len / 2));
     const o = [s0[0] + tx * u0, s0[1] + tz * u0];
     if (!sp.hand) { if (len < 3) continue; if (COVER.some((c) => c.key === key && Math.hypot(c.o[0] - o[0], c.o[1] - o[1]) < (c.len + len) * 0.55)) continue; }
-    if (!sp.custom) COVER.push({ o, tx, tz, nx: wl.nx, nz: wl.nz, len, key }); SHOPS_ALL.push(sp);
+    if (!sp.custom || sp.cover) COVER.push({ o, tx, tz, nx: wl.nx, nz: wl.nz, len, key }); SHOPS_ALL.push(sp);
   }
   console.log('shops planned', SHOPS_ALL.length, 'of', all.length);
 }
