@@ -184,7 +184,7 @@ async function setupLGL() {
   LGL = { meta, list, trees: new Float32Array(tr) };
   const aniso = renderer.capabilities.getMaxAnisotropy();
   const texLoader = new THREE.TextureLoader();
-  const P = meta.photo, QW = P.tw * P.MPP, QH = P.th * P.MPP;      // metres per photo quadrant
+  const P = meta.photo, QW = P.QW ?? P.tw * P.MPP, QH = P.QH ?? P.th * P.MPP;      // metres per photo tile (tiles may differ in resolution)
   const X0 = meta.EMIN - meta.E0, Z0 = meta.N0 - meta.NMAX;           // local NW corner of the data
   const photos = await Promise.all(Array.from({ length: P.TX * P.TY }, (_, q) => new Promise((res, rej) =>
     texLoader.load(`city/ground_${q % P.TX}_${Math.floor(q / P.TX)}.jpg`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; res(t); }, undefined, rej))));
@@ -219,10 +219,11 @@ async function setupLGL() {
     return { out, keys: sk };
   };
 
-  // terrain: one grid per photo quadrant, 2.5 m steps, cut into blocks of SUB x SUB steps
-  const STEP = 2.5, SUB = 64;
+  // terrain: one grid per photo tile, 2.5 m steps (5 m in the coarse outer tiles), cut into blocks of SUB x SUB steps
+  const SUB = 64;
   LGL.terrainMeshes = [];
   for (let q = 0; q < P.TX * P.TY; q++) {
+    const STEP = P.mpp && P.mpp[q] > 0.5 ? 5 : 2.5;
     const qx = X0 + (q % P.TX) * QW, qz = Z0 + Math.floor(q / P.TX) * QH;
     const nx = Math.round(QW / STEP), nz = Math.round(QH / STEP);
     for (let j0 = 0; j0 < nz; j0 += SUB) for (let i0 = 0; i0 < nx; i0 += SUB) {
@@ -2140,7 +2141,7 @@ function highRise(bi) {
   const rows = [{ y: 0.95, h: 1.3, w: ww, bay, margin: 1.2, frame: '#f1f1ee', sill: true }];
   for (let k = 1; k < n; k++) rows.push({ y: k * fh + 0.85, h: 1.5, w: ww, bay, margin: 1.2, frame: '#f1f1ee', sill: true });
   const ctx = restyle(bi, {
-    name: 'Hochhaus', seed: bi, ppm: 16, wall: { kind: R() < 0.35 ? 'concrete' : 'plaster', col: wall, noise: '110,105,98' }, rows,
+    name: 'Hochhaus', seed: bi, ppm: 10, wall: { kind: R() < 0.35 ? 'concrete' : 'plaster', col: wall, noise: '110,105,98' }, rows,
     zones: [{ y0: -2, y1: 0.5, mat: { kind: 'concrete', col: '#8f8c86' } }],
     bands: R() < 0.5 ? [{ y: -0.2, h: 0.6, col: '#bdb9b0' }] : [],
     doors: [{ u: 0.5, w: 1.9, h: 2.5, col: '#3a3f44' }], roof: { kind: 'gravel' },
@@ -4073,6 +4074,7 @@ let actx = null, engOsc, engGain, engFilter, hornNodes = null;
 function initAudio() {
   if (actx) return;
   actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!QS.has('sound')) actx.suspend();   // sound is off for now (user's wish, 2026-12-05); city.html?sound turns it on
   engOsc = actx.createOscillator(); engOsc.type = 'sawtooth';
   engFilter = actx.createBiquadFilter(); engFilter.type = 'lowpass'; engFilter.frequency.value = 500;
   engGain = actx.createGain(); engGain.gain.value = 0;
