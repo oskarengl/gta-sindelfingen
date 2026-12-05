@@ -1,0 +1,14 @@
+# Shops: detail phase plan (written 2026-12-06)
+
+Phase 1 (done, commit 9bf14d9): 289 basic storefronts (hand specs in `SHOPS`, rest generated from `shops_auto.js` = OSM names, palette per kind), original ground-floor windows/sign band removed under each storefront (`shopCovers`).
+
+Phase 2 (user request): redo each shop as detailed as Evren Kebap, from real photos, with several review rounds. Order: by rating/reviews in `stores.md`, then the OSM list.
+
+Per shop, do this (what worked on the pilot):
+1. Look at the real place from 3+ sides (Street View via Chrome extension `maps/@?api=1&map_action=pano&viewpoint=LAT,LON&heading=H&fov=60`; place photo gallery; photos are only VIEWED, never saved). Blind coordinates often land on interior spheres: use the place page gallery to find the exterior shot first.
+2. Note: wall(s) the shop occupies, corner pillars (they belong to the building), sign shape/colour/lettering, window layout, awning, menu boards, seating (which side!), lights, 3D props.
+3. Build as a hand-written function like `buildShops()` (Evren) using real assets (CC0 models in `assets/shops/`, freely licensed dish photos with credits in `assets/shops/CREDITS.txt`). Remove the shop from the generated list by giving it an entry in `SHOPS` (hand entries win within 14 m).
+4. Check in-game from 3 angles with `__dev.shots`, compare with the photos, fix, repeat at least twice.
+
+Findings so far
+- 3 Mohren: terrace is wide, under trees, ~15 m of wicker chairs, wooden tables and big cream parasols; blue/white half-timbered house behind. Spec widened (terraceW). Exact facade still unconfirmed (Street View pano at Eugen-Schempp-Platz 48.7101,9.0004 shows the plaza from the north-west).

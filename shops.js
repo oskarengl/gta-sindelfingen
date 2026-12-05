@@ -241,10 +241,10 @@ export function addShop(env, spec) {
   const rows = spec.rows || 1, n = spec.tables || 0;
   for (let q = 0; q < n * rows; q++) {
     const i = q % n, row = Math.floor(q / n);
-    const p = at(len * (i + 0.5) / n, 1.9 + row * (spec.rowGap || 2.3)), t = new THREE.Group();
+    const tw = spec.terraceW || len, p = at(len / 2 + ((i + 0.5) / n - 0.5) * tw + (row % 2 ? tw / n / 2 : 0), 1.9 + row * (spec.rowGap || 2.3)), t = new THREE.Group();
     if (spec.umbrella && (i + row) % 2 === 0) {                        // white parasol over the table
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.3, 6), M('#9a9a96')); pole.position.y = 1.15;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.25, 0.4, 10, 1, true), new THREE.MeshLambertMaterial({ color: spec.umbrella, side: THREE.DoubleSide })); cone.position.y = 2.25; t.add(pole, cone);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(spec.umbrellaR || 1.25, 0.4, 10, 1, true), new THREE.MeshLambertMaterial({ color: spec.umbrella, side: THREE.DoubleSide })); cone.position.y = 2.25; t.add(pole, cone);
     }
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 18), M(spec.tableCol || '#d9d6cc')); top.position.y = 0.74; const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.74, 8), M('#2e3033')); lg.position.y = 0.37; t.add(top, lg);
     for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.4), M(spec.chairCol || '#2a2c2f')); c.position.set(s * 0.6 * 0, 0.45, s * 0.6); const bk = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.04), M(spec.chairCol || '#2a2c2f')); bk.position.set(0, 0.7, s * 0.8); t.add(c, bk); }
@@ -307,7 +307,7 @@ export const SHOPS = [
   // 4. Wirtshaus Zum Erdinger, Wettbachstraße 1: Bavarian-style Wirtshaus (Erdinger Weißbräu blue/white, dark timber, small terrace). Colours from brand, not yet checked against Street View.
   { name: 'Erdinger', sign: 'Wirtshaus Zum Erdinger', sub: '', at: [-244.4, 97.2], len: 10, h: 3.4, fascia: '#173a73', text: '#f6f3ea', frame: '#3b2e24', glassFrame: '#4a3a2c', glass: ['#d8b274', '#a98450', '#5c4630'], glow: 0.7, signH: 0.7, bayW: 2.3, door: 0.5, tables: 4, rows: 1, umbrella: '#1d4f9a', tableCol: '#8a6a44', chairCol: '#4a3a2c', weight: 'bold', fontFamily: 'Georgia, serif' },
   // 3. 3 Mohren, Lange Straße 25 (Maps photo 06/2020): half-timbered house with a big shaded courtyard terrace (wicker chairs, wooden tables, white parasols).
-  { name: '3 Mohren', sign: '3 MOHREN', sub: 'Restaurant', at: [-160.9, -108.1], len: 9, h: 3.6, fascia: '#3a2a20', text: '#efe2c4', frame: '#3b2e24', pil2: '#5b4636', glassFrame: '#6a4a2c', glass: ['#caa564', '#9a7a44', '#5a4528'], glow: 0.7, signH: 0.7, bayW: 2.2, door: 0.5, tables: 4, rows: 2, rowGap: 2.6, umbrella: '#f1eee2', tableCol: '#8a6a44', chairCol: '#6a5038', weight: '600', fontFamily: 'Georgia, serif' },
+  { name: '3 Mohren', sign: '3 MOHREN', sub: 'Restaurant', at: [-160.9, -108.1], len: 9, h: 3.6, fascia: '#3a2a20', text: '#efe2c4', frame: '#3b2e24', pil2: '#5b4636', glassFrame: '#6a4a2c', glass: ['#caa564', '#9a7a44', '#5a4528'], glow: 0.7, signH: 0.7, bayW: 2.2, door: 0.5, tables: 5, rows: 3, rowGap: 2.8, terraceW: 15, umbrellaR: 1.8, umbrella: '#f1eee2', tableCol: '#8a6a44', chairCol: '#6a5038', weight: '600', fontFamily: 'Georgia, serif' },
   // 2. Köz Restaurant & Cafe, Mercedesstraße 14 (Street View 04/2022): dark glass ground floor under the first-floor slab of a 1970s slab block,
   // charcoal fascia with white "Köz Restaurant & Cafe" lettering, warm lit interior.
   { name: 'Köz', sign: 'Köz Restaurant & Cafe', sub: '', at: [-257.7, 466.2], len: 14, fascia: '#3a1a18', text: '#f2ead8', textLit: '#fff3d0', frame: '#24272a', glass: ['#b9985a', '#8a6f40', '#4a3a22'], glow: 0.8, tables: 0, signH: 0.8, door: 0.5, bayW: 3.5, weight: 'bold', fontFamily: 'Georgia, serif' },
