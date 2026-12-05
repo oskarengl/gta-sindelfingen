@@ -111,22 +111,37 @@ def tbox(name, u0, u1, v0, v1, z0, z1, mat):
 
 
 BEL = H - 8.0                                    # belfry from here up
-for s in (-1, 1):                                # the two long concrete slabs, proud of the brick ends
-    tbox('slab', -HL - 0.4, HL + 0.4, s * (HS - 0.32), s * HS, 0.0, H, slab) if s > 0 else \
-        tbox('slab', -HL - 0.4, HL + 0.4, -HS, -HS + 0.32, 0.0, H, slab)
-tbox('core', -HL, HL, -HS + 0.3, HS - 0.3, 0.0, BEL, brick)
-tbox('belfry_back', -HL + 0.5, HL - 0.5, -HS + 0.3, HS - 0.3, BEL, H - 0.7, dark)
-tbox('cap', -HL - 0.1, HL + 0.1, -HS + 0.3, HS - 0.3, H - 0.7, H, slab)
+VTOP, VLOW = H + 2.2, H - 0.6                    # slab tops are cut into a V: high at both ends, low in the middle
+CV = HS - 0.6                                    # half-width of the brick core: a dark slit stays beside each slab
+
+
+def tslab(v0, v1):
+    prof = [(-HL - 0.4, 0.0), (HL + 0.4, 0.0), (HL + 0.4, VTOP), (0.0, VLOW), (-HL - 0.4, VTOP)]
+    bm = bmesh.new()
+    a = [bm.verts.new(TC + TU * u + TV * v0 + Vector((0, 0, z))) for u, z in prof]
+    b = [bm.verts.new(TC + TU * u + TV * v1 + Vector((0, 0, z))) for u, z in prof]
+    bm.faces.new(a[::-1]); bm.faces.new(b)
+    for i in range(len(prof)):
+        j = (i + 1) % len(prof); bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return obj_from_bm('slab', bm, slab)
+
+
+tslab(HS - 0.32, HS); tslab(-HS, -HS + 0.32)
+tbox('core', -HL, HL, -CV, CV, 0.0, BEL, brick)
+tbox('slit_back', -HL + 0.4, HL - 0.4, -HS + 0.3, HS - 0.3, 0.0, BEL, dark)   # seen through the slits
+tbox('belfry_back', -HL + 0.6, HL - 0.6, -HS + 0.3, HS - 0.3, BEL, VLOW - 0.4, dark)
+tbox('cap', -HL - 0.1, HL + 0.1, -HS + 0.3, HS - 0.3, VLOW - 0.8, VLOW - 0.4, slab)
 for s in (-1, 1):
     e = s * HL
-    for k in range(int((H - 1.0 - BEL) / 0.6)):           # louvres in the open belfry: few, thick, dark
+    for k in range(int((VLOW - 1.0 - BEL) / 0.6)):           # louvres in the open belfry: few, thick, dark
         z = BEL + 0.3 + k * 0.6
         tbox('louvre', min(e, e - s * 0.2), max(e, e - s * 0.2), -HS + 0.32, HS - 0.32, z, z + 0.16, louv)
     tbox('belfry_sill', min(e, e + s * 0.12), max(e, e + s * 0.12), -HS + 0.32, HS - 0.32, BEL - 0.25, BEL, white)
     for z in range(4, int(BEL) - 1, 4):                   # white storey bands on the brick end
-        tbox('band', min(e, e + s * 0.06), max(e, e + s * 0.06), -HS + 0.32, HS - 0.32, z - 0.12, z + 0.06, white)
+        tbox('band', min(e, e + s * 0.06), max(e, e + s * 0.06), -CV, CV, z - 0.12, z + 0.06, white)
     for i, z in enumerate(range(6, int(BEL) - 6, 4)):     # small staggered windows
-        v = 0.55 if (i % 2) else -0.55
+        v = 0.4 if (i % 2) else -0.4
         tbox('win', min(e, e + s * 0.03), max(e, e + s * 0.03), v - 0.2, v + 0.2, z - 2.0, z - 0.8, slit)
     # clock just under the belfry
     cz = BEL - 1.6
@@ -146,4 +161,4 @@ export_glb(out)
 if 'nopreview' not in sys.argv:
     P = os.path.join(B, 'preview')
     preview([(os.path.join(P, 'ck_a.png'), (25, -55, 14), (0, -2, 14), 40), (os.path.join(P, 'ck_b.png'), (-55, 30, 40), (-6, 0, 10), 40),
-             (os.path.join(P, 'ck_c.png'), (40, -30, 26), (0.5, -9.6, 24), 34)])
+             (os.path.join(P, 'ck_c.png'), (30, -30, 30), (0.5, -9.6, 28), 30)])
