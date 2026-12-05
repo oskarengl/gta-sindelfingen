@@ -80,7 +80,9 @@ for (const e of raw.elements) {
     if (t.oneway === 'yes') r.o = 1;
     out.roads.push(r);
   } else if (t.waterway) {
-    out.water.push({ p: flat, w: t.waterway === 'river' ? 10 : t.waterway === 'canal' ? 6 : 2.5 });
+    // open water only: culverted streams run under the town, ditches/drains are too small to show
+    if (t.tunnel || t.covered === 'yes' || !['river', 'stream', 'canal'].includes(t.waterway) || +(t.layer || 0) < 0) continue;
+    out.water.push({ p: flat, w: t.waterway === 'river' ? 10 : t.waterway === 'canal' ? 6 : 2.5, ...(t.name ? { n: t.name } : {}) });
   } else if (t.railway) {
     if (t.tunnel === 'yes') continue;
     out.rail.push({ p: flat });
