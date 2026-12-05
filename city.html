@@ -2109,9 +2109,111 @@ function shopFascia(x, z, brand, name, o = {}) {
   logoPanel(grp, Lg, w, [px, gy + Math.min(o.y || 2.95, (b.t - b.g) - h / 2 - 0.3) + h / 2 - 0.4, pz], [best.nx, best.nz], 0.18);
   if (o.pylon) signPylon(Lg, o.pylon[0], o.pylon[1], o.pylonFace ?? Math.atan2(best.nx, best.nz), o.pylonH || 6.5, 2.2);
 }
+// Lidl, Leonberger Straße 25: built by hand (the LoD2 shell has 10 m tall rectangular slabs at its ends and no entrance wing).
+// From the aerial photo and Maps photos: a gabled hall with a dark red tile roof (ridge along the long axis, 9.2 m), a cross-gabled
+// entrance wing on the car-park side (zebra crossing leads to it), light grey sandwich-panel gables over dark glazing, white plaster
+// side walls with grey pilasters, a flat grey canopy strip along the north wall, solar panels on the south slope.
+// Local frame (s, t): s along the ridge (east-south-east), t towards the car park (north-north-east), origin = east end of the ridge.
+function lidlHall(id, brand, o = {}) {
+  const bi = LGL.list.findIndex((b) => b.id === id); if (bi < 0) { console.warn('lidl: no building', id); return; }
+  CUSTOM.add(bi); hideInnerParts(bi);
+  const A = [0.9018, 0.4321], P = [0.4321, -0.9018], O = [-78.2, -735.7], L = brandLogo(brand);
+  const wx = (s, t) => [O[0] + A[0] * s + P[0] * t, O[1] + A[1] * s + P[1] * t];
+  const gy = terrH(...wx(-8, 19)), Y0 = -1.5, grp = new THREE.Group(), body = new THREE.Group();
+  body.position.set(O[0], 0, O[1]); body.rotation.y = Math.atan2(-A[1], A[0]); grp.add(body);   // local x = s, local z = -t
+  // painted wall material: wm x (top - Y0) metres, y = 0 at the floor
+  const tex = (wm, top, draw, ppm = 24) => {
+    const W = Math.min(4096, Math.ceil(wm * ppm)), H = Math.ceil((top - Y0) * ppm), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'), kx = W / wm, ky = H / (top - Y0); g.setTransform(kx, 0, 0, -ky, 0, H + Y0 * ky); draw(g);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide });
+  };
+  // wall polygon in wall metres (u along a -> b, y above the floor); u/y give the texture coordinates
+  const wall = (a, b, poly, m, top) => {
+    const Lw = Math.hypot(b[0] - a[0], b[1] - a[1]), pts = poly.map(([u, y]) => new THREE.Vector2(u, y)), idx = THREE.ShapeUtils.triangulateShape(pts, []);
+    const pos = [], uv = [];
+    for (const [u, y] of poly) { pos.push(a[0] + (b[0] - a[0]) * u / Lw, gy + y, -(a[1] + (b[1] - a[1]) * u / Lw)); uv.push(u / Lw, (y - Y0) / (top - Y0)); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx.flat()); geo.computeVertexNormals();
+    const me = new THREE.Mesh(geo, m); me.castShadow = true; me.receiveShadow = true; body.add(me); return me;
+  };
+  const bx = (s0, s1, t0, t1, h0, h1, col) => { const me = new THREE.Mesh(new THREE.BoxGeometry(s1 - s0, h1 - h0, t1 - t0), new THREE.MeshLambertMaterial({ color: col })); me.position.set((s0 + s1) / 2, gy + (h0 + h1) / 2, -(t0 + t1) / 2); me.castShadow = true; me.receiveShadow = true; body.add(me); return me; };
+  // --- painting
+  const FR = '#3b4044';
+  const glassFront = (g, a, b, yb, yt) => {
+    const gr = g.createLinearGradient(0, yb, 0, yt); gr.addColorStop(0, '#202b33'); gr.addColorStop(0.55, '#3d5566'); gr.addColorStop(1, '#8aa0b0');
+    box2(g, a, yb, b, yt, gr); const n = Math.max(1, Math.round((b - a) / 1.3)), pw = (b - a) / n;
+    g.fillStyle = 'rgba(255,255,255,0.10)'; g.beginPath(); g.moveTo(a + (b - a) * 0.15, yt); g.lineTo(a + (b - a) * 0.3, yt); g.lineTo(a + (b - a) * 0.1, yb); g.lineTo(a, yb); g.lineTo(a, yt * 0.8); g.fill();
+    for (let i = 0; i <= n; i++) box2(g, a + i * pw - 0.04, yb, a + i * pw + 0.04, yt, FR);
+    box2(g, a, yb, b, yb + 0.12, FR); box2(g, a, yt - 0.1, b, yt, FR); box2(g, a, yb + 2.35, b, yb + 2.43, FR);
+  };
+  const doorsAt = (g, c) => { box2(g, c - 1.4, 0.28, c + 1.4, 2.55, FR); box2(g, c - 1.3, 0.3, c + 1.3, 2.45, '#0f171d'); box2(g, c - 0.04, 0.3, c + 0.04, 2.45, FR); g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(c - 1.1, 0.5, 0.22, 1.7); g.fillRect(c + 0.3, 0.5, 0.22, 1.7); };
+  // gable front: light grey panel cladding, dark fascia over the ground-floor glazing
+  const gable = (Lw, top, glass, doors = []) => tex(Lw, top, (g) => {
+    box2(g, 0, Y0, Lw, top, '#dcdedd');
+    for (let y = 4.15; y < top; y += 0.9) box2(g, 0, y, Lw, y + 0.03, '#a6abad');
+    for (let u = 3; u < Lw; u += 3) box2(g, u, 4.15, u + 0.025, top, '#bfc3c4');
+    box2(g, 0, Y0, Lw, 0, '#8d8f8f'); box2(g, 0, 0, Lw, 3.55, '#e8e7e2'); box2(g, 0, 0, Lw, 0.3, '#686c6f'); box2(g, 0, 3.55, Lw, 4.15, '#868b8f');
+    for (const [a, b] of glass) glassFront(g, a, b, 0.3, 3.55);
+    for (const c of doors) doorsAt(g, c);
+  });
+  const plain = (Lw, top, band = 4.15) => tex(Lw, top, (g) => {
+    box2(g, 0, Y0, Lw, top, '#ebeae5'); box2(g, 0, Y0, Lw, 0, '#8d8f8f'); box2(g, 0, 0, Lw, 0.45, '#a8a9a6'); box2(g, 0, band, Lw, top, '#c9cccd');
+  });
+  const northTex = tex(37.7, 4.15, (g) => {                              // white plaster, grey pilasters, poster frames, a steel door
+    box2(g, 0, Y0, 37.7, 4.15, '#ecebe6'); box2(g, 0, Y0, 37.7, 0, '#8d8f8f'); box2(g, 0, 0, 37.7, 0.5, '#a8a9a6');
+    for (let u = 3; u < 37.7; u += 6.1) box2(g, u, 0, u + 0.5, 4.15, '#b4b7b8');
+    for (const u of [8.6, 26.4]) { box2(g, u - 1.0, 0.75, u + 1.0, 3.35, '#56595b'); box2(g, u - 0.9, 0.85, u + 0.9, 3.25, '#c8102e'); box2(g, u - 0.6, 1.4, u + 0.6, 2.3, '#ffd400'); }
+    box2(g, 17.6, 0, 18.8, 2.15, '#7b8388');
+  });
+  const white = (Lw, top) => plain(Lw, top);
+  // --- walls (poly: [u, y], bottom at Y0 so the hall stands on slopes)
+  const E = 29.7, eastPoly = [[0, Y0], [E, Y0], [E, 5.0], [25.8, 5.0], [12.3, 9.2], [0, 5.3]];                      // east gable (t -12.3 .. 17.4)
+  wall([0, -12.3], [0, 17.4], eastPoly, gable(E, 9.2, [[1.0, 24.0]]), 9.2);
+  const CW = 15.6;                                                                                                // entrance wing, north gable
+  wall([0, 17.4], [-CW, 17.4], [[0, Y0], [CW, Y0], [CW, 5.0], [CW / 2, 7.8], [0, 5.0]], gable(CW, 7.8, [[1.2, 14.4]], [8.4]), 7.8);
+  wall([-CW, 15.8], [-53.3, 15.8], [[0, Y0], [37.7, Y0], [37.7, 4.15], [0, 4.15]], northTex, 4.15);                // north long wall
+  wall([-CW, 15.8], [-CW, 17.4], [[0, Y0], [1.6, Y0], [1.6, 5.0], [-2.3, 5.0], [0, 4.3]], white(1.6, 5.0), 5.0);    // wing side (small)
+  wall([-53.3, -12.3], [0, -12.3], [[0, Y0], [53.3, Y0], [53.3, 5.3], [0, 5.3]], plain(53.3, 5.3, 4.6), 5.3);       // south
+  wall([-53.3, 15.8], [-53.3, -12.3], [[0, Y0], [28.1, Y0], [28.1, 5.3], [15.8, 9.2], [0, 4.3]], white(28.1, 9.2), 9.2);   // west gable
+  bx(-53.3, -CW, 15.6, 17.5, 4.15, 5.05, '#c9cccd');                       // flat canopy / fascia strip along the north wall
+  bx(-0.6, -0.05, 17.0, 17.45, 0, 4.15, '#9ea3a6');                         // corner pillar of the entrance wing
+  // west annex (small hipped block)
+  { const m = plain(5.9, 5.3, 4.6); wall([-59.2, -6.8], [-53.3, -6.8], [[0, Y0], [5.9, Y0], [5.9, 5.3], [0, 5.3]], m, 5.3); wall([-59.2, -12.4], [-59.2, -6.8], [[0, Y0], [5.6, Y0], [5.6, 5.3], [0, 5.3]], white(5.6, 5.3), 5.3); wall([-59.2, -12.4], [-53.3, -12.4], [[0, Y0], [5.9, Y0], [5.9, 5.3], [0, 5.3]], m, 5.3); }
+  // --- roof: dark red concrete tiles; planes in (s, t, h)
+  const quadF = (q) => { const w = q.map(([s, t, h]) => [wx(s, t)[0], gy + h, wx(s, t)[1]]); return [...w[0], ...w[1], ...w[2], ...w[0], ...w[2], ...w[3]]; };
+  const tri = (a, b, c) => [a, b, c].flatMap(([s, t, h]) => [wx(s, t)[0], gy + h, wx(s, t)[1]]);
+  const kind = o.roof || 'tiles', F = [];
+  F.push(...quadF([[-53.3, 0, 9.2], [0, 0, 9.2], [0, 15.8, 4.3], [-53.3, 15.8, 4.3]]));                         // north slope
+  F.push(...quadF([[-53.3, 0, 9.2], [0, 0, 9.2], [0, -12.3, 5.3], [-53.3, -12.3, 5.3]]));                       // south slope
+  F.push(...quadF([[0, 17.4, 5.0], [-7.8, 17.4, 7.8], [-7.8, 4.5, 7.8], [0, 13.5, 5.0]]));                      // entrance wing, east plane
+  F.push(...quadF([[-15.6, 17.4, 5.0], [-7.8, 17.4, 7.8], [-7.8, 4.5, 7.8], [-15.6, 13.5, 5.0]]));              // west plane
+  F.push(...tri([-59.2, -12.4, 5.3], [-53.3, -12.4, 5.3], [-56.25, -9.6, 6.9]), ...tri([-53.3, -12.4, 5.3], [-53.3, -6.8, 5.3], [-56.25, -9.6, 6.9]), ...tri([-53.3, -6.8, 5.3], [-59.2, -6.8, 5.3], [-56.25, -9.6, 6.9]), ...tri([-59.2, -6.8, 5.3], [-59.2, -12.4, 5.3], [-56.25, -9.6, 6.9]));
+  const roof = skinMesh(F, kind === 'metal' ? 'metal' : 'tiles', kind === 'metal' ? '#f4f6f7' : '#ffffff');
+  if (kind === 'metal') roof.material = new THREE.MeshPhongMaterial({ map: roofSkin('metal'), color: '#f4f6f7', emissive: 0x5c6062, specular: 0xffffff, shininess: 90, side: THREE.DoubleSide });
+  grp.add(roof);
+  // solar panels flush on the south slope (shiny dark blue)
+  { const pg = metreCanvas(1, 1, 48, (g) => { box2(g, 0, 0, 1, 1, '#16233b'); box2(g, 0.47, 0, 0.5, 1, '#6c7f98'); box2(g, 0, 0.47, 1, 0.5, '#6c7f98'); box2(g, 0, 0, 1, 0.03, '#aab4c0'); box2(g, 0, 0, 0.03, 1, '#aab4c0'); });
+    pg.wrapS = pg.wrapT = THREE.RepeatWrapping;
+    const pm = new THREE.MeshPhongMaterial({ map: pg, specular: 0xaabbd0, shininess: 120, side: THREE.DoubleSide }), sy = (t) => 9.2 + 0.3167 * t + 0.07;
+    for (const [s0, s1, t0, t1] of [[-51, -30, -9.2, -2.2], [-30, -17, -10.4, -4.6], [-17, -4, -11.4, -6.6]]) {
+      const c = [[s0, t0], [s1, t0], [s1, t1], [s0, t1]].map(([s, t]) => [...wx(s, t), sy(t)]), pos = [], uv = [];
+      for (const [i, [uu, vv]] of [[0, [0, 0]], [1, [s1 - s0, 0]], [2, [s1 - s0, t1 - t0]], [0, [0, 0]], [2, [s1 - s0, t1 - t0]], [3, [0, t1 - t0]]]) { pos.push(c[i][0], gy + c[i][2], c[i][1]); uv.push(uu, vv); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+      const me = new THREE.Mesh(geo, pm); me.castShadow = true; grp.add(me);
+    }
+  }
+  bx(-53.3, 0, -0.15, 0.15, 9.15, 9.4, '#6e3a2e');                         // ridge cap
+  // --- logos: one on each gable, under the apex
+  { const w1 = wx(0.02, 0), w2 = wx(-7.8, 17.42);
+    logoPanel(grp, L, o.logo || 3.5, [w1[0], gy + 6.15, w1[1]], A); logoPanel(grp, L, (o.logo || 3.5) * 0.8, [w2[0], gy + 5.85, w2[1]], P); }
+  if (o.pylon) signPylon(L, o.pylon[0], o.pylon[1], o.pylonFace ?? 0, o.pylonH || 7, o.pylonW || 2.4);
+  (window.__restyled ||= []).push({ name: o.name || 'Lidl', bi, g0: gy, walls: [], grp });
+  scene.add(grp); grp.updateMatrixWorld(true);
+  return grp;
+}
 function supermarkets() {
   // Lidl, Leonberger Straße 25: hall with a pitched metal roof, car park on its north side (smaller z)
-  supermarketHall('DEBW_001000spDFe', 'lidl', { name: 'Lidl', front: [-105, -800], wall: '#ececea', logo: 3.6, glass: [0.08, 0.5], pylon: [-62, -742], pylonFace: Math.PI / 2, pylonH: 8, pylonW: 2.8 });
+  lidlHall('DEBW_001000spDFe', 'lidl', { name: 'Lidl', logo: 3.5, pylon: [-62, -742], pylonFace: Math.PI / 2, pylonH: 8, pylonW: 2.8 });
   // Aldi Süd, Mercedesstraße 15-19
   supermarketHall('DEBW_001000spARv', 'aldi', { name: 'Aldi Süd', front: [-180, 400], wall: '#dcdddd', frame: '#3a3f44', logo: 3.0, glass: [0.15, 0.6] });
   shopFascia(-209, -484, 'rewe', 'REWE', { w: 3.4 });
