@@ -25,21 +25,26 @@
   #help b { display: inline-block; min-width: 64px; color: #ffd84a; }
   #bigmap { position: fixed; inset: 0; display: none; background: rgba(10,14,10,.88); }
   #bigmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-           background: radial-gradient(ellipse at center, rgba(20,20,30,.55), rgba(0,0,0,.92)); cursor: pointer; }
-  #start h1 { margin: 0; font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: clamp(48px, 10vw, 128px); line-height: .9; text-align: center;
-              color: #fff; text-shadow: 0 6px 0 #000, 0 0 40px rgba(255,180,60,.35); letter-spacing: 2px; }
-  #start h1 span { color: #ffb43c; display: block; font-size: .62em; }
-  #start p { margin: 0; opacity: .8; font-weight: 600; }
-  #start .go { margin-top: 18px; font-family: Anton, Impact, sans-serif; font-size: 26px; padding: 10px 34px; border: 3px solid #fff; border-radius: 6px; animation: pulse 1.4s infinite; }
-  #start .credit { position: absolute; bottom: 14px; font-size: 12px; opacity: .55; font-weight: 400; }
+  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+           background: #120a22; overflow: hidden; }
+  #start .sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #start > :not(.sky) { position: relative; z-index: 1; }
+  #start .logo { margin-top: 4vh; height: clamp(150px, 40vh, 430px); width: auto; display: block;
+    filter: drop-shadow(0 10px 24px rgba(40,0,40,.55)); animation: logoIn 1.1s cubic-bezier(.3,1.5,.6,1) both; }
+  #start .tag { margin: 6px 0 0; padding: 0 16px; text-align: center; font-weight: 800; font-size: 14px; letter-spacing: 4px; text-transform: uppercase; color: #ffe2b8;
+    text-shadow: 0 2px 6px rgba(60,0,40,.7); animation: rise .8s ease .5s both; }
+  #start .go { position: absolute; bottom: 5.5vh; font-family: Anton, Impact, sans-serif; font-size: 30px; letter-spacing: 3px; padding: 10px 46px;
+    color: #fff; border: 3px solid #fff; border-radius: 3px; background: rgba(0,0,0,.35); cursor: pointer; animation: rise .8s ease .8s both, blink 1.6s ease 1.6s infinite; }
+  #start .go:hover { background: #ffb43c; color: #1a0a1a; border-color: #ffb43c; animation: none; }
+  #start .credit { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 11px; opacity: .45; font-weight: 400; }
   @keyframes pulse { 50% { opacity: .45; } }
+  @keyframes logoIn { 0% { opacity: 0; transform: scale(.85) translateY(-30px); } 100% { opacity: 1; transform: none; } }
+  @keyframes rise { 0% { opacity: 0; transform: translateY(16px); } 100% { opacity: 1; transform: none; } }
+  @keyframes blink { 50% { border-color: rgba(255,255,255,.35); color: rgba(255,255,255,.6); } }
+  @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-160px); } }
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; font-family: Anton, Impact, sans-serif; font-size: 32px; }
 </style>
 <style>
-  #start { cursor: default; }
-  #start .go { cursor: pointer; animation: none; background: rgba(0,0,0,.25); }
-  #start .go:hover { background: #ffb43c; color: #000; border-color: #ffb43c; }
   #start .go.alt { font-size: 16px; padding: 6px 18px; border-width: 2px; opacity: .8; margin-top: 4px; }
   #start .token { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 600; }
   #start .token input { width: min(560px, 86vw); padding: 10px 14px; border-radius: 6px; border: 2px solid rgba(255,255,255,.5); background: rgba(0,0,0,.5);
@@ -80,11 +85,105 @@
 </div>
 <div id="bigmap"><canvas id="bigmapc"></canvas></div>
 <div id="start">
-  <h1><span>Open City</span>SINDELFINGEN</h1>
-  <p>Echte Straßen. Jedes Haus aus amtlichen 3D-Daten, Gelände und Luftbild vom Landesamt.</p>
+  <svg class="sky" id="titleArt" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+  <img src="assets/title-sindelfingen.png" alt="Grand Theft Auto Sindelfingen" class="logo">
   <div class="go" id="go3d">SPIELEN</div>
-  <div class="credit">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Modelle: Kenney (CC0) · Ein Hobby-Prototyp</div>
+  <div class="credit">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Modelle: Kenney, Quaternius (CC0) · Ein Hobby-Prototyp</div>
 </div>
+<script>
+// Title art: flat sunset skyline of Sindelfingen's landmarks (hand-placed silhouettes, left to right):
+// pylon, Rotbühl high-rise, Neues Rathaus, Altes Rathaus (jettied timber house + Dachreiter),
+// Martinskirche (basilica + campanile with corner gables and spire, in front of the sun),
+// Christuskirche (twin slabs with a V top, solid between), St. Joseph (campanile with corner fins), Stadthalle (fin crown),
+// Bahnhof (round stair tower); Mercedes chimneys in the haze behind.
+(function titleArt() {
+  const svg = document.getElementById('titleArt'); if (!svg) return;
+  const G = 760, W = 1600;
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const R = (x, h, w) => `M${x} ${G}V${G - h}H${x + w}V${G}Z`;
+  const gable = (x, w, h, r) => `M${x} ${G}V${G - h}L${x + w / 2} ${G - h - r}L${x + w} ${G - h}V${G}Z`;
+  const tri = (x0, x1, y, peak) => `M${x0} ${y}L${(x0 + x1) / 2} ${peak}L${x1} ${y}Z`;
+  const win = [], L = [], holes = [];
+  // Rotbühl high-rise with its lift housing
+  L.push(R(238, 250, 66), R(262, 262, 18));
+  for (let i = 0; i < 9; i++) win.push([246 + ((i * 37) % 50), G - 225 + i * 22, 6, 5]);
+  // Neues Rathaus: plain slab with a set-back roof storey
+  L.push(R(372, 182, 176), R(356, 70, 40), R(392, 196, 136));
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) if (rnd() < 0.3) win.push([382 + c * 18, G - 168 + r * 24, 11, 6]);
+  // Altes Rathaus: jettied upper storey, steep roof, Dachreiter
+  L.push(`M592 ${G}V${G - 40}h-6v-36h122v36h-6V${G}Z`, tri(580, 714, G - 75, G - 160), R(642, 172, 10), tri(638, 656, G - 172, G - 205));
+  win.push([600, G - 66, 8, 9], [620, G - 66, 8, 9], [668, G - 66, 8, 9], [688, G - 66, 8, 9]);
+  // Martinskirche: apse, aisle, clerestory, roofs, campanile with corner gables, spire, cross
+  const mx = 760, tx = mx + 210, tw = 54, th = 222;
+  L.push(`M${mx + 2} ${G}V${G - 48}A34 48 0 0 0 ${mx - 34} ${G}Z`);
+  L.push(R(mx, 58, 210), `M${mx} ${G - 58}L${mx + 22} ${G - 74}H${mx + 210}V${G - 58}Z`);
+  L.push(R(mx + 22, 102, 188), `M${mx + 18} ${G - 102}L${mx + 116} ${G - 140}L${mx + 214} ${G - 102}Z`);
+  L.push(R(tx, th, tw), tri(tx - 2, tx + tw / 2, G - th, G - th - 24), tri(tx + tw / 2, tx + tw + 2, G - th, G - th - 24));
+  L.push(`M${tx + 3} ${G - th - 8}L${tx + tw / 2} ${G - th - 150}L${tx + tw - 3} ${G - th - 8}Z`);
+  L.push(`M${tx + tw / 2 - 1.5} ${G - th - 150}v-22h3v22Z`, `M${tx + tw / 2 - 8} ${G - th - 165}h16v3h-16Z`);
+  for (let i = 0; i < 4; i++) holes.push(`M${tx + 7 + i * 11} ${G - th + 40}v-16a3.5 3.5 0 0 1 7 0v16Z`);   // belfry arches: the sun shows through
+  // Christuskirche: twin slabs with the V cut, brick core, hall with tent roof
+  const cx = 1090;
+  L.push(`M${cx} ${G}V${G - 268}L${cx + 24} ${G - 244}V${G}Z`, `M${cx + 31} ${G}V${G - 244}L${cx + 55} ${G - 268}V${G}Z`, R(cx + 22, 246, 11));   // solid core between the slabs: not see-through
+  L.push(R(cx + 60, 64, 96), tri(cx + 56, cx + 160, G - 64, G - 104));
+  // St. Joseph: campanile with corner fins past the top, cross, low church
+  const jx = 1236;
+  L.push(R(jx, 196, 34), R(jx - 3, 214, 5), R(jx + 32, 214, 5), `M${jx + 15.5} ${G - 196}v-48h3v48Z`, `M${jx + 6} ${G - 232}h22v3h-22Z`);
+  L.push(R(jx + 37, 58, 70), `M${jx + 37} ${G - 58}L${jx + 107} ${G - 80}V${G - 58}Z`);
+  // Stadthalle: wide low hall with a fin crown and glowing foyer
+  L.push(R(1330, 62, 160), `M1316 ${G - 78}h188v4h-188Z`);
+  for (let x = 1334; x < 1488; x += 8) L.push(`M${x} ${G - 62}v-16h3v16Z`);
+  for (let c = 0; c < 12; c++) win.push([1336 + c * 13, G - 40, 8, 22]);
+  // Bahnhof: gabled stone house + round stair tower with cone roof
+  L.push(gable(1528, 104, 54, 34), R(1512, 96, 28), tri(1508, 1544, G - 96, G - 132));
+  win.push([1550, G - 40, 9, 12], [1572, G - 40, 9, 12], [1594, G - 40, 9, 12]);
+  // ordinary houses and trees fill the gaps
+  const busy = [[228, 316], [352, 552], [578, 716], [722, 1030], [1086, 1260], [1268, 1345], [1312, 1508], [1504, 1640]];
+  const free = (a, b) => !busy.some(([u, v]) => a < v && b > u);
+  for (let x = -20; x < W + 20;) {
+    const w = 34 + rnd() * 46;
+    if (free(x, x + w)) {
+      if (rnd() < 0.35) { const r = 12 + rnd() * 14; L.push(`M${x + w / 2 - 2} ${G}v-${r}h4v${r}Z`, `M${x + w / 2 - r} ${G - r * 1.2}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`); }
+      else { const h = 26 + rnd() * 34, r = 14 + rnd() * 22; L.push(gable(x, w, h, r)); if (rnd() < 0.6) win.push([x + w * 0.3, G - h + 10, 6, 7]); }
+    }
+    x += w + rnd() * 6;
+  }
+  // back layer: hazy blocks, Mercedes chimneys, a pylon with its line
+  const B = [];
+  for (let x = -20; x < W + 20;) { const w = 30 + rnd() * 70, h = 50 + rnd() * 80; B.push(rnd() < 0.5 ? R(x, h, w) : gable(x, w, h - 20, 26)); x += w - 4; }
+  B.push(R(1430, 330, 11), R(1452, 300, 10), R(1180, 150, 46), R(160, 170, 40), R(690, 120, 60));
+  const pyl = `M70 ${G}L96 ${G - 250}h6L128 ${G}h-7L99 ${G - 200}L77 ${G}Z M66 ${G - 214}h66v4h-66Z M74 ${G - 236}h50v4h-50Z`;
+  const clouds = [[240, 250, 260], [1150, 190, 320], [700, 300, 220], [1450, 330, 180], [-60, 380, 240]]
+    .map(([x, y, w], i) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${7 + (i % 3) * 3}" fill="url(#cl)" opacity="${0.35 + (i % 2) * 0.2}"/>`).join('');
+  const sunX = tx + tw / 2, sunY = G - 120;
+  const bands = Array.from({ length: 7 }, (_, i) => `<rect x="0" y="${sunY + 40 + i * 22}" width="${W}" height="${3 + i * 1.6}" fill="#000"/>`).join('');
+  svg.innerHTML = `
+<defs>
+  <linearGradient id="sk" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#1d1040"/><stop offset=".32" stop-color="#4b2363"/><stop offset=".56" stop-color="#a8366a"/>
+    <stop offset=".74" stop-color="#ec6a3d"/><stop offset=".86" stop-color="#ffb15a"/><stop offset="1" stop-color="#ffd58a"/></linearGradient>
+  <radialGradient id="sn" cx=".5" cy=".35" r=".65"><stop offset="0" stop-color="#fff6c9"/><stop offset=".55" stop-color="#ffc85a"/><stop offset="1" stop-color="#ff7a3a"/></radialGradient>
+  <radialGradient id="gl"><stop offset="0" stop-color="#ffd27a" stop-opacity=".75"/><stop offset=".45" stop-color="#ff8a4a" stop-opacity=".25"/><stop offset="1" stop-color="#ff6a3a" stop-opacity="0"/></radialGradient>
+  <linearGradient id="cl" x1="0" x2="1"><stop offset="0" stop-color="#ff9a6a" stop-opacity="0"/><stop offset=".5" stop-color="#ffb08a"/><stop offset="1" stop-color="#ff9a6a" stop-opacity="0"/></linearGradient>
+  <linearGradient id="bk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a3a6e"/><stop offset="1" stop-color="#5a2453"/></linearGradient>
+  <mask id="sm"><rect width="${W}" height="900" fill="#fff"/>${bands}</mask>
+  <mask id="hm"><rect x="-50" width="${W + 100}" height="900" fill="#fff"/><path d="${holes.join('')}" fill="#000"/></mask>
+</defs>
+<rect x="-50" width="${W + 100}" height="900" fill="url(#sk)"/>
+<circle cx="${sunX}" cy="${sunY}" r="520" fill="url(#gl)"/>
+<g style="animation: drift 60s linear infinite alternate">${clouds}</g>
+<circle cx="${sunX}" cy="${sunY}" r="205" fill="url(#sn)" mask="url(#sm)"/>
+<path d="M-20 ${G - 40}C200 ${G - 120} 380 ${G - 70} 560 ${G - 100}S900 ${G - 60} 1100 ${G - 110}S1450 ${G - 70} 1640 ${G - 120}V${G}H-20Z" fill="#c2507a" opacity=".55"/>
+<path d="${B.join('')}" fill="url(#bk)" opacity=".9"/>
+<path d="${pyl}" fill="#6b2a5c"/>
+<path d="M70 ${G - 210}Q300 ${G - 150} 560 ${G - 190}" stroke="#6b2a5c" stroke-width="1.2" fill="none"/>
+<path d="${L.join('')}" fill="#1a0b22" mask="url(#hm)"/>
+${win.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffb54d" opacity="${(0.55 + rnd() * 0.4).toFixed(2)}"/>`).join('')}
+<rect x="-50" y="${G - 1}" width="${W + 100}" height="${900 - G + 1}" fill="#1a0b22"/>
+<g stroke="#2a1030" stroke-width="2.2" fill="none" stroke-linecap="round">
+  <path d="M1020 330q8 -7 16 0q8 -7 16 0"/><path d="M1068 300q6 -5 12 0q6 -5 12 0"/><path d="M990 285q5 -4 10 0q5 -4 10 0"/></g>`;
+})();
+</script>
 <div id="loading" style="display:none">Sindelfingen wird gebaut…</div>
 <div id="attrib"></div>
 <div id="tileload">Stadt lädt…</div>
@@ -96,9 +195,8 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=11';
+import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=12';
 import { buildShops, shopsTick } from './shops.js?v=6';
-import { WATER, setupWater, waterLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -195,8 +293,6 @@ async function setupLGL() {
   const tu = new Uint16Array(ter);
   TH = new Float32Array(tu.length);
   for (let k = 0; k < tu.length; k++) TH[k] = tu[k] / 100 + 380 - meta.HBASE;
-  setupWater(CITY.areas.filter((a) => a.k === 'water').map((a) => a.pts), TH, meta);   // lake beds carved below the real water level (water.js)
-  LT('water beds');
   LGL = { meta, list, trees: new Float32Array(tr) };
   const aniso = renderer.capabilities.getMaxAnisotropy();
   const texLoader = new THREE.TextureLoader();
@@ -332,22 +428,158 @@ async function setupLGL() {
   }
   // trees from the surface model: real positions, heights and crown sizes; type and crown colour from the aerial photo (foliage.js)
   LT('terrain+walls+roofs');
-  LGL.treeMeshes = buildFoliageTrees(scene, new Float32Array(tr2), terrH, (i, bm, id, x, gy, z, h) => { TREE_INST[i] = [bm, bm, id, x, gy, z, h]; }).map((r) => r.bm);
+  LGL.trees2 = new Float32Array(tr2);   // x, gy, z, h, r, type, RGB: the trees that are drawn (and collide, see lglTreeCollision)
+  LGL.treeMeshes = buildFoliageTrees(scene, LGL.trees2, terrH, (i, bm, id, x, gy, z, h) => { TREE_INST[i] = [bm, bm, id, x, gy, z, h]; }).map((r) => r.bm);
   LT('trees');
   buildBushes(scene, new Float32Array(bu), terrH);
   LT('bushes');
   {                                                                 // grass and flowers near the camera: heights at 2 m for the GPU
     const hw = Math.ceil(meta.W / 2), hh = Math.ceil(meta.H / 2), hd = new Float32Array(hw * hh);
-    for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) { const x = X0 + i * 2 + 1, z = Z0 + j * 2 + 1, wl = waterLevel(x, z); hd[j * hw + i] = wl === null ? terrH(x, z) : Math.max(terrH(x, z), wl); }   // lilies float on the surface
+    for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) hd[j * hw + i] = terrH(X0 + i * 2 + 1, Z0 + j * 2 + 1);
     const hTex = new THREE.DataTexture(hd, hw, hh, THREE.RedFormat, THREE.FloatType);
     hTex.magFilter = hTex.minFilter = renderer.extensions.has('OES_texture_float_linear') ? THREE.LinearFilter : THREE.NearestFilter; hTex.needsUpdate = true;
     LGL.grass = buildGrass(scene, { vegTex, colTex: vegColTex, hTex, rect: vegRect });
     LGL.vegRect = vegRect;
   }
-  LGL.waterMeshes = buildWaterMeshes(scene);
   buildLGLRoads();
+  WATER.ready = buildWater(); LT('water');
   $('attrib').textContent = 'Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Karte © OpenStreetMap-Mitwirkende';
 }
+// ---------------------------------------------------------------- water: lakes and ponds (flat, at the lake's own level), open streams, water lilies
+// Lakes: every OSM water area gets a flat surface at its own level (60th percentile of the terrain inside + 10 cm), so the
+// photo ground stays visible where the bank rises above it. Streams (culverts already dropped in convert_osm.js): ribbons
+// that follow the bed. Shading: two scrolling ripple layers, sky reflection that grows towards grazing angles (fresnel),
+// sun glints. Lilies: pads + flowers from city/lilies.bin (helper scripts/green.py, class 13), visible from far away.
+const WATER = { polys: [], mats: [], grid: new Map(), lilies: null };
+function waterNormalTex() {
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d'), img = g.createImageData(N, N), d = img.data, h = new Float32Array(N * N);
+  const waves = []; let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 18; k++) { const fx = Math.round((r() - 0.5) * 16), fy = Math.round((r() - 0.5) * 16); if (fx || fy) waves.push([fx, fy, r() * 6.283, 1 / Math.hypot(fx, fy)]); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    let v = 0; for (const [fx, fy, ph, a] of waves) v += Math.sin((fx * i + fy * j) / N * 6.2832 + ph) * a; h[j * N + i] = v;
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const dx = h[j * N + (i + 1) % N] - h[j * N + (i + N - 1) % N], dy = h[((j + 1) % N) * N + i] - h[((j + N - 1) % N) * N + i];
+    const nx = -dx * 6, ny = -dy * 6, l = Math.hypot(nx, ny, 1), o = (j * N + i) * 4;
+    d[o] = (nx / l * 0.5 + 0.5) * 255; d[o + 1] = (ny / l * 0.5 + 0.5) * 255; d[o + 2] = (1 / l * 0.5 + 0.5) * 255; d[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
+}
+function waterMaterial(color, scale) {
+  const m = new THREE.MeshPhongMaterial({ color, specular: 0xfff4e0, shininess: 220, transparent: true, opacity: 0.9, depthWrite: true,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const U = { uT: { value: 0 }, uRip: { value: waterNormalTex() }, uSky: { value: new THREE.Color(0xc3dcf0) }, uScale: { value: scale } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWxz;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWxz = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWxz; uniform float uT; uniform sampler2D uRip; uniform vec3 uSky; uniform float uScale;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 q = vWxz / uScale;
+        vec3 n1 = texture2D(uRip, q + uT * vec2(0.021, 0.013)).xyz * 2.0 - 1.0;
+        vec3 n2 = texture2D(uRip, q * 2.3 - uT * vec2(0.017, -0.026)).xyz * 2.0 - 1.0;
+        vec2 slope = (n1.xy + n2.xy * 0.6) * 0.22;
+        normal = normalize((viewMatrix * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);`)
+      .replace('#include <fog_fragment>', `
+        float fr = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 4.0);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, 0.1 + 0.7 * fr);
+        gl_FragColor.a = mix(opacity, 1.0, fr);
+        #include <fog_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'water-' + scale;
+  WATER.mats.push(U); return m;
+}
+const inPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+// the lake under (x, z): { level, pts } or null
+function waterAt(x, z) {
+  for (const w of WATER.grid.get(ckey(Math.floor(x / 50), Math.floor(z / 50))) || []) if (x >= w.x0 && x <= w.x1 && z >= w.z0 && z <= w.z1 && inPoly(x, z, w.pts)) return w;
+  return null;
+}
+async function buildWater() {
+  const lake = waterMaterial(0x24434c, 15), stream = waterMaterial(0x2c4a46, 6);
+  // lakes and ponds
+  const pos = [];
+  for (const a of CITY.areas) {
+    if (a.k !== 'water' || a.pts.length < 3) continue;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [x, z] of a.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const st = Math.max(1, Math.sqrt((x1 - x0) * (z1 - z0)) / 30), hs = [];
+    for (let x = x0 + st / 2; x < x1; x += st) for (let z = z0 + st / 2; z < z1; z += st) if (inPoly(x, z, a.pts)) hs.push(terrH(x, z));
+    if (!hs.length) hs.push(terrH((x0 + x1) / 2, (z0 + z1) / 2));
+    hs.sort((p, q) => p - q);
+    const level = hs[Math.floor(hs.length * 0.6)] + 0.1;
+    const w = { pts: a.pts, level, x0, x1, z0, z1 }; WATER.polys.push(w);
+    for (let ix = Math.floor(x0 / 50); ix <= Math.floor(x1 / 50); ix++) for (let iz = Math.floor(z0 / 50); iz <= Math.floor(z1 / 50); iz++) {
+      const k = ckey(ix, iz); if (!WATER.grid.has(k)) WATER.grid.set(k, []); WATER.grid.get(k).push(w);
+    }
+    const tris = THREE.ShapeUtils.triangulateShape(a.pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
+    for (const t of tris) for (const i of t) pos.push(a.pts[i][0], level, a.pts[i][1]);
+  }
+  const addMesh = (p, mat, name) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    const n = new Float32Array(p.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+    // the surface is flat: make every triangle face up
+    for (let i = 0; i < p.length; i += 9) {
+      const cy = (p[i + 5] - p[i + 2]) * (p[i + 6] - p[i]) - (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]);
+      if (cy < 0) for (let k = 0; k < 3; k++) { const t = g.attributes.position.array[i + 3 + k]; g.attributes.position.array[i + 3 + k] = g.attributes.position.array[i + 6 + k]; g.attributes.position.array[i + 6 + k] = t; }
+    }
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = name; m.renderOrder = 2; scene.add(m); return m;
+  };
+  WATER.lakeMesh = addMesh(pos, lake, 'lakes');
+  // open streams: ribbons that follow the bed (lowest of three samples across)
+  const sp = [];
+  for (const wl of CITY.water) {
+    const P = wl.pts, hw = wl.w / 2; if (P.length < 2) continue;
+    const D = [P[0]];
+    for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = 1; k <= n; k++) D.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+    let prev = null;
+    for (let i = 0; i < D.length; i++) {
+      const a = D[Math.max(0, i - 1)], b = D[Math.min(D.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
+      const [x, z] = D[i], lw = waterAt(x, z);
+      const y = lw ? lw.level - 0.02 : Math.min(terrH(x, z), terrH(x + nx * hw, z + nz * hw), terrH(x - nx * hw, z - nz * hw)) + 0.12;
+      const cur = [[x + nx * hw, y, z + nz * hw], [x - nx * hw, y, z - nz * hw]];
+      if (prev) sp.push(...prev[0], ...prev[1], ...cur[0], ...cur[0], ...prev[1], ...cur[1]);
+      prev = cur;
+    }
+  }
+  WATER.streamMesh = addMesh(sp, stream, 'streams');
+  // water lilies: 2 pads per 1 m cell, a flower on some
+  const buf = await fetch('city/lilies.bin').then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null);
+  if (buf) {
+    const L = new Float32Array(buf), n = L.length / 2;
+    const padG = new THREE.CircleGeometry(1, 14, 0.35, Math.PI * 2 - 0.5); padG.rotateX(-Math.PI / 2);
+    const flG = new THREE.ConeGeometry(1, 1.1, 7, 1, true); flG.translate(0, 0.45, 0); flG.rotateX(Math.PI);  flG.translate(0, 0.9, 0);
+    const pads = new THREE.InstancedMesh(padG, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), n * 2);
+    const fls = new THREE.InstancedMesh(flG, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, emissive: 0x332828 }), n);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
+    let s2 = 5; const r = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647);
+    let np = 0, nf = 0;
+    for (let i = 0; i < n; i++) {
+      const x0 = L[i * 2], z0 = L[i * 2 + 1], w = waterAt(x0, z0);
+      if (!w) continue;                                               // only on lakes
+      const y = w.level + 0.06, wet = (x, z) => terrH(x, z) < w.level - 0.04;   // never on the bank
+      if (!wet(x0, z0)) continue;
+      for (let k = 0; k < 2; k++) {
+        const x = x0 + (r() - 0.5) * 0.9, z = z0 + (r() - 0.5) * 0.9, s = 0.22 + r() * 0.26;
+        if (!wet(x, z)) continue;
+        e.set(0, r() * 6.283, 0); q.setFromEuler(e); m4.compose(v.set(x, y + r() * 0.004, z), q, sc.set(s, 1, s)); pads.setMatrixAt(np, m4);
+        c.setRGB(0.1 + r() * 0.06, 0.24 + r() * 0.1, 0.06 + r() * 0.04); pads.setColorAt(np++, c);
+      }
+      if (r() < 0.16) {
+        const s = 0.08 + r() * 0.05; e.set(0, r() * 6.283, 0); q.setFromEuler(e);
+        m4.compose(v.set(x0 + (r() - 0.5) * 0.6, y, z0 + (r() - 0.5) * 0.6), q, sc.set(s, s, s)); fls.setMatrixAt(nf, m4);
+        c.set(r() < 0.65 ? 0xf6f0ec : 0xf2a7c3); fls.setColorAt(nf++, c);
+      }
+    }
+    pads.count = np; fls.count = nf; pads.receiveShadow = fls.receiveShadow = true; pads.renderOrder = fls.renderOrder = 3;
+    scene.add(pads, fls); WATER.lilies = { pads, fls, n: np, flowers: nf };
+  }
+}
+function waterTick(t) { for (const U of WATER.mats) U.uT.value = t / 1000; }
 // crisp asphalt, kerbs and lane markings draped over the terrain (the aerial photo is too soft at street level)
 function buildLGLRoads() {
   const dense = (pts, step = 3) => {
@@ -456,7 +688,8 @@ function updateFallingTrees(dt) {
 }
 // tree trunks block you, except where the trunk position falls onto a driving lane
 function lglTreeCollision() {
-  const t = LGL.trees, CELLR = 20, g = new Map();
+  // trees2.bin (the drawn trees, moved off the roads by green.py) so trunks, breaking and drawing share one index
+  const t = LGL.trees2 || LGL.trees, S = LGL.trees2 ? 9 : 5, CELLR = 20, g = new Map();
   for (const r of CITY.roads) if (r.d) for (let i = 0; i < r.pts.length - 1; i++) {
     const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1];
     for (let ix = Math.floor(Math.min(ax, bx) / CELLR) - 1; ix <= Math.floor(Math.max(ax, bx) / CELLR) + 1; ix++)
@@ -464,14 +697,14 @@ function lglTreeCollision() {
         const k = ckey(ix, iz); if (!g.has(k)) g.set(k, []); g.get(k).push([ax, az, bx, bz, r.w / 2 + 0.8]);
       }
   }
-  for (let i = 0; i < t.length; i += 5) {
+  for (let i = 0; i < t.length; i += S) {
     const x = t[i], z = t[i + 2];
     let onRoad = false;
     for (const [ax, az, bx, bz, hw] of g.get(ckey(Math.floor(x / CELLR), Math.floor(z / CELLR))) || []) {
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, u = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
       if (Math.hypot(x - ax - dx * u, z - az - dz * u) < hw) { onRoad = true; break; }
     }
-    if (!onRoad) { addCircle(x, z, 0.3 + t[i + 3] / 60); circles[circles.length - 1][3] = i / 5; }
+    if (!onRoad) { addCircle(x, z, 0.3 + t[i + 3] / 60); circles[circles.length - 1][3] = i / S; }
   }
 }
 const groundRay = new THREE.Raycaster(); groundRay.firstHitOnly = true;
@@ -1056,14 +1289,23 @@ function buildFacades() {
     const surC = new THREE.Color().copy(LGL.bcol[p.b]).multiplyScalar(hb(13) < 0.5 ? 0.82 : 1.0).lerp(hb(13) < 0.5 ? new THREE.Color('#8f8a80') : new THREE.Color('#ffffff'), 0.35);
     const bay = st.bay[0] + hb(4) * st.bay[1], ww = st.w[0] + hb(5) * st.w[1], wh = st.h[0] + hb(6) * st.h[1];
     const nb = Math.max(1, Math.floor((L - 0.8) / bay)), bw = L / nb;
-    const yBase = Math.max(b.g, p.y0) + 0.1;
+    // ground floor starts at the ground IN FRONT of this wall, not at the building's lowest point (b.g): on a slope the
+    // street side can be metres higher, and the terrain then swallowed shop windows and doors. Each ground-floor bay
+    // also checks its own patch of street, so a facade along a sloping street steps up with it.
+    const front = (s) => { const q = W(s, 0, 0.8); return terrH(q[0], q[2]); };
+    const fg = []; for (let k = 0; k <= 6; k++) fg.push(front(p.s0 + 0.3 + (L - 0.6) * k / 6));
+    fg.sort((a, c) => a - c);
+    const wallG = QS.has('nolift') ? -1e9 : fg[3];                      // median ground along the wall (?nolift = old behaviour)
+    const yGrid = Math.max(b.g, p.y0) + 0.1, yBase = Math.max(yGrid, wallG + 0.1);   // yGrid: the building's floor grid
+    if (wallG > Math.max(b.g, p.y0) + 0.4) FAC.lifted = (FAC.lifted || 0) + 1;
+    const bayY = (sc, w) => QS.has('nolift') ? yBase : Math.max(yBase, Math.max(front(sc - w / 2), front(sc), front(sc + w / 2)) + 0.08);
     const sparse = !facing && kind === 'house';
     const doorBay = facing && L > 3.2 ? Math.floor(nb * (0.25 + hb(7) * 0.5)) : -1;
     const wcol = LGL.bcol[p.b];
     // ground floor: shop front, doors or windows
-    let floorY = yBase, gotDoor = false;
+    let floorY = yBase, gotDoor = false, topBay = yBase;
     for (let i = 0; i < nb; i++) {
-      const sc = p.s0 + (i + 0.5) * bw;
+      const sc = p.s0 + (i + 0.5) * bw, floorY = bayY(sc, bw); topBay = Math.max(topBay, floorY);
       if (i === doorBay || (kind === 'ind' && i === doorBay)) {
         const dw = kind === 'ind' ? Math.min(4, bw - 0.6) : kind === 'house' ? 1.05 : 1.6, dh = kind === 'ind' ? 4 : kind === 'house' ? 2.15 : 2.5;
         let y = floorY; while (!fits(sc - dw / 2, sc + dw / 2, y, y + dh, 0.05) && y < floorY + 1.2) y += 0.2;
@@ -1081,11 +1323,12 @@ function buildFacades() {
       if (fits(sc - ww / 2, sc + ww / 2, y, y + wh)) addWin(sc, y);
     }
     if (centre && facing) {                                       // one sign band over the shop fronts
-      const y = floorY + 3.0, s0 = p.s0 + 0.4, s1 = p.s1 - 0.4;
+      const y = topBay + 3.0, s0 = p.s0 + 0.4, s1 = p.s1 - 0.4;
       if (s1 - s0 > 2 && fits(s0, s1, y, y + 0.6, 0.05)) put(blk.sign, (s0 + s1) / 2, y, Math.min(s1 - s0, 2 + hb(9) * 6), 0.6, SIGN_COLS[Math.floor(hash(p.start) * SIGN_COLS.length)]);
     }
-    // upper floors
-    floorY += st.g0;
+    // upper floors stay on the building's own grid (so floor lines meet at corners), from the first floor line that
+    // clears this wall's raised ground floor
+    floorY = yGrid + st.g0; while (floorY < topBay + st.g0 - 0.6) floorY += st.fh;
     for (let f = 1; f < 40 && floorY + st.sill + wh < p.y1 + 0.01; f++, floorY += st.fh) {
       for (let i = 0; i < nb; i++) {
         if (sparse && hash(p.start + i * 3.3 + f * 17.1) < 0.3) continue;
@@ -1099,7 +1342,7 @@ function buildFacades() {
     // stone plinth along the bottom
     if (kind !== 'ind') {
       const g0 = Math.min(terrH(...xz(p.s0)), terrH(...xz(p.s1))) - 0.4;
-      band(g0, yBase + 0.45 - g0, 0.05, C.set(hb(11) < 0.5 ? '#8d8a84' : '#a39c90'), true);
+      band(g0, topBay + 0.45 - g0, 0.05, C.set(hb(11) < 0.5 ? '#8d8a84' : '#a39c90'), true);
     }
     function xz(s) { const q = W(s, 0); return [q[0], q[2]]; }
     function addWin(sc, y, kw = 1, kh = 1) {
@@ -1639,6 +1882,9 @@ const RESTYLE_PIX = 1.6e6;
 function restyle(ref, st) {
   const bi = typeof ref === 'number' ? ref : findBuilding(ref);
   if (bi < 0) { console.warn('restyle: building not found', ref); return null; }
+  // g0 = the footprint's lowest ground point; on a slope use st.lift (metres) so the ground floor starts at the street.
+  // (An automatic lift to the nearest street was tried on 2026-12-05 and rejected: it picked the uphill street for
+  // hand-checked buildings like the Drei Mohren and pushed their timber storeys off the wall.)
   const b = LGL.list[bi], g0 = st.ground ?? b.g + (st.lift || 0), R = rng(st.seed || bi), pos = LGL.wallGeo.attributes.position.array;
   CUSTOM.add(bi); hideInnerParts(bi);
   const grp = new THREE.Group(), acc = new SolidAcc(g0), walls = [];
@@ -4016,10 +4262,14 @@ function carGround(c, dt) {
   }
   c.miss = 0;
   if (yf === null) yf = yb; if (yb === null) yb = yf;
-  let target = (yf + yb) / 2;
-  const wl = waterLevel(c.x, c.z); c.depth = wl === null ? 0 : Math.max(0, wl - target);
-  if (c.depth > 0.95) { target = wl - 0.95 + Math.sin(performance.now() / 600 + c.gi) * 0.05; yf = yb = target; }   // too deep: the car floats, half sunk
-  const k = Math.min(1, dt * (c.driver === 'player' ? 14 : 30));
+  let target = (yf + yb) / 2; const k = Math.min(1, dt * (c.driver === 'player' ? 14 : 30));
+  // in a lake: the car sinks in up to the doors and gets heavy drag (carPhysics); a splash when it goes in fast
+  const lake = WATER.polys.length ? waterAt(c.x, c.z) : null;
+  if (lake && target < lake.level - 0.05) {
+    target = Math.min(target, lake.level - 0.75);
+    if (!c.inWater && c.driver === 'player' && Math.hypot(c.vx, c.vz) > 3) { noise(0.9, 0.5, 420); noise(0.5, 0.35, 900); }
+  }
+  c.inWater = !!lake;
   c.y += (target - c.y) * k;
   c.pitch += (clamp(Math.atan2(yf - yb, 2 * L), -0.35, 0.35) - c.pitch) * k;
 }
@@ -4033,43 +4283,19 @@ function syncCar(c, dt) {
     w.o.quaternion.copy(_qy).multiply(w.base).multiply(_qs);
   }
 }
-// splashes and ripples for a car or walker in water (water.js does the particles and the surface rings)
-function waterFx(o, sp, wl, dt, foot) {
-  const dep = o.depth || 0;
-  if (wl === null || dep <= 0.02) { o.wasDry = true; return; }
-  const fx = Math.sin(o.h), fz = Math.cos(o.h), vx = foot ? fx * sp : o.vx, vz = foot ? fz * sp : o.vz, y = wl + 0.02;
-  if (o.wasDry && sp > 3) {                                          // fast entry: one big splash
-    splash(o.x + fx * 1.5, y, o.z + fz * 1.5, vx, vz, foot ? 25 : Math.min(260, 40 + sp * 12), 2 + sp * 0.35, 2 + sp * 0.15, foot ? 0.8 : 1.6);
-    ripple(o.x, o.z, Math.min(2.5, 0.8 + sp * 0.1));
-  }
-  o.wasDry = false;
-  o.wakeT = (o.wakeT || 0) - dt;
-  if (o.wakeT <= 0 && (sp > 0.3 || dep > 0.95)) { o.wakeT = foot ? 0.45 : Math.max(0.12, 0.4 - sp * 0.02); ripple(o.x - fx * (foot ? 0 : 1.5), o.z - fz * (foot ? 0 : 1.5), Math.min(1.4, 0.25 + sp * 0.08)); }
-  if (sp < 0.8) return;
-  if (foot) { o.spl = (o.spl || 0) + dt * sp * 2.2; for (; o.spl > 1; o.spl--) splash(o.x + fx * 0.3, y, o.z + fz * 0.3, vx, vz, 3, 1.4, 0.6, 0.6); return; }
-  // wheels throw water up and back, the bow pushes a wave; more spray when fast and when the water is shallow enough to churn
-  const L = o.mesh.userData.len * 0.36, rx = -fz, rz = fx, wade = dep < 0.95 ? 1 : 0.35;
-  o.spl = (o.spl || 0) + dt * sp * (6 + Math.min(dep, 0.8) * 10) * wade;
-  for (; o.spl > 1; o.spl--) {
-    const side = Math.random() < 0.5 ? -1 : 1, front = Math.random() < 0.55;
-    const px = o.x + fx * (front ? L : -L) + rx * side * 0.95, pz = o.z + fz * (front ? L : -L) + rz * side * 0.95;
-    if (front) splash(px + fx * 0.4, y, pz + fz * 0.4, vx + rx * side * sp * 0.25, vz + rz * side * sp * 0.25, 2, 1 + sp * 0.12, 0.8, 1.1);
-    else splash(px, y, pz, vx * 0.2 + rx * side * 1.5, vz * 0.2 + rz * side * 1.5, 2, 1.5 + sp * 0.18, 1.0, 1.2);
-  }
-}
 const IN0 = { throttle: 0, steer: 0, hb: 1 };
 function carPhysics(c, inp, dt) {
   const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = -fz, rz = fx;
   let vf = c.vx * fx + c.vz * fz, vl = c.vx * rx + c.vz * rz;
-  const dep = c.depth || 0, wet = Math.min(1, dep / 0.9);
-  const t = inp.throttle * (1 - wet * 0.8);
+  const t = inp.throttle;
   if (t > 0) { if (vf < -0.5) vf += 24 * t * dt; else vf += 13 * t * (1 - clamp(vf / 42, 0, 1)) * dt; }
   else if (t < 0) { if (vf > 0.5) vf += 26 * t * dt; else vf = Math.max(vf + 8 * t * dt, -10); }
   else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.2 * dt);
-  vf -= vf * (0.12 + wet * 1.6 + (dep > 0.95 ? 1.2 : 0)) * dt;   // water drag
+  vf -= vf * 0.12 * dt;
+  if (c.inWater) { vf *= Math.exp(-2.4 * dt); vl *= Math.exp(-3 * dt); }
   vf -= 9.81 * Math.sin(c.pitch || 0) * 0.8 * dt; // hills
   if (inp.hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 9 * dt);
-  const grip = (inp.hb ? 1.3 : 7.5) * (dep > 0.95 ? 0.25 : 1 - wet * 0.5);
+  const grip = inp.hb ? 1.3 : 7.5;
   vl *= Math.exp(-grip * dt);
   const maxSteer = 0.62 / (1 + Math.abs(vf) * 0.045);
   c.steer += (inp.steer * maxSteer - c.steer) * Math.min(1, dt * 10);
@@ -4545,7 +4771,6 @@ function update(dt) {
     if (c.ai && c.stuck > 5) { removeCar(c); continue; }
     carGround(c, dt);
     syncCar(c, dt);
-    if (c.depth > 0 && (c.driver === 'player' || Math.abs(c.vx) + Math.abs(c.vz) > 1)) waterFx(c, Math.hypot(c.vx, c.vz), waterLevel(c.x, c.z), dt, false);
   }
   carCarCollisions();
   updateFallingTrees(dt);
@@ -4553,8 +4778,7 @@ function update(dt) {
   if (player.mode === 'foot') {
     const run = keys.ShiftLeft || keys.ShiftRight;
     player.h -= inp.steer * 2.8 * dt;
-    const wl0 = waterLevel(player.x, player.z), pdep = wl0 === null ? 0 : Math.max(0, wl0 - (player.gy ?? 0));
-    const sp = (inp.throttle > 0 ? (run ? 8 : 4.2) : inp.throttle < 0 ? -2 : 0) * (1 - Math.min(0.65, pdep * 0.6));   // wading is slow
+    const sp = inp.throttle > 0 ? (run ? 8 : 4.2) : inp.throttle < 0 ? -2 : 0;
     player.x += Math.sin(player.h) * sp * dt; player.z += Math.cos(player.h) * sp * dt;
     let r = collide(player.x, player.z, 0.4); player.x = r.x; player.z = r.z;
     for (const c of cars) for (const o of [1.25, -1.25]) {
@@ -4563,13 +4787,9 @@ function update(dt) {
       if (d < 1.4 && d > 1e-4) { player.x = cx + (dx / d) * 1.4; player.z = cz + (dz / d) * 1.4; }
     }
     if (sp) player.phase += dt * Math.abs(sp) * 4.5;
-    pedGround(player, true);
-    const wl = waterLevel(player.x, player.z); player.depth = wl === null ? 0 : Math.max(0, wl - player.gy);
-    const by = player.depth > 1.25 ? wl - 1.25 + Math.sin(performance.now() / 500) * 0.04 : player.gy;   // deep: swim, head above water
-    player.y = by;
+    pedGround(player, true); player.y = player.gy;
     player.mesh.position.set(player.x, 0, player.z); player.mesh.rotation.y = player.h;
-    animateWalker(player.mesh, player.phase, sp !== 0, false, 0, dt, sp > 5, by);
-    waterFx(player, Math.abs(sp), wl, dt, true);
+    animateWalker(player.mesh, player.phase, sp !== 0, false, 0, dt, sp > 5, player.gy);
   }
   frameNo++;
   for (const p of [...peds]) updatePed(p, dt);
@@ -4592,7 +4812,6 @@ function update(dt) {
     let cy = by + hgt;
     if (REAL) {
       const g = groundAt(cx, cz, cy + 20); if (g !== null && g + 1.4 > cy) cy = g + 1.4;
-      const wc = waterLevel(cx, cz); if (wc !== null && wc + 0.6 > cy) cy = wc + 0.6;
     }
     camPos.set(cx, cy, cz);
     camLook.set(P.x + Math.sin(camYaw) * 3, by + (player.mode === 'car' ? 1.2 : 1.5), P.z + Math.cos(camYaw) * 3);
@@ -4674,8 +4893,7 @@ function frame(t) {
   if (window.__cam) {                                               // debug view: the sun's shadow box follows the debug camera
     const [cx, , cz] = window.__cam.p; camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld();
     sun.position.copy(SUN_OFF).add(new THREE.Vector3(cx, 0, cz)); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); }
-  foliageTick(t); shopsTick(t);
-  waterTick(Math.min(0.05, dt), t / 1000);
+  foliageTick(t); waterTick(t); shopsTick(t);
   if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
     gMaskOnU.value = 0;
@@ -4744,7 +4962,7 @@ async function init(real, token) {
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); } LT('shaders');
   { const seen = new Set(); scene.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'alphaMap']) if (m[k] && !seen.has(m[k])) { seen.add(m[k]); renderer.initTexture(m[k]); } }); } LT('textures');
   $('loading').style.display = 'none';
-  window.__game = { FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { WATER, waterAt, FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(() => requestAnimationFrame(() => { LT('first frame'); console.log('load times', JSON.stringify(LOADT)); }));
   requestAnimationFrame(frame);
 }
@@ -4752,6 +4970,7 @@ async function init(real, token) {
 // heights in p/t are relative to the terrain: [x, dy, z]. Screenshots go to __dev.sink (a tiny local receiver), name -> file.
 const DEV_CLASSES = ['none', 'lawn', 'meadow', 'green crop', 'stubble', 'bush', 'hedge', 'flowerbed', 'forest floor', 'garden', 'under tree', 'sports turf', 'maize', 'water lilies'];
 const __dev = (window.__dev = {
+  get lifts() { return FAC.lifted || 0; },   // generic facade walls whose ground floor was lifted to the ground in front (?nolift = old)
   sink: 'http://127.0.0.1:8699/',
   abs(p) { return [p[0], p[1] + terrH(p[0], p[2]), p[2]]; },
   cam(p, t) { const P = this.abs(p), T = this.abs(t); window.__cam = { p: P, t: T }; camera.position.set(...P); camera.lookAt(...T); camera.updateMatrixWorld();

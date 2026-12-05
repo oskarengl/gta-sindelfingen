@@ -485,7 +485,8 @@ export function buildGrass(scene, opts) {
     m.customProgramCacheKey = () => `grass-${SP}-${R}-${flower}-${lily}-${ring}`;
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; scene.add(mesh); return mesh;
   };
-  return [make(0.34, 14, 24, false, false, -12), make(0.42, 40, 9, false, false, 12), make(0.9, 32, 4, true), make(0.7, 36, 0, false, true)];
+  // (water lilies are their own layer in city.html now, visible from far away: buildWater)
+  return [make(0.34, 14, 24, false, false, -12), make(0.42, 40, 9, false, false, 12), make(0.9, 32, 4, true)];
 }
 
 // ---------------------------------------------------------------- ground detail on the aerial photo: crisper grass and fields up close

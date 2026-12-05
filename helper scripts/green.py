@@ -1,6 +1,6 @@
 """Green map for city.html: what grows where, from the LGL aerial photo (DOP20), the surface model (nDOM1),
 the LoD2 footprints, OSM roads and OSM green areas (raw/osm_green.json).
-Writes city/veg.png (1 m/px class map), city/trees2.bin (trees with type + photo colour), city/bushes.bin.
+Writes city/veg.png (1 m/px class map), city/lilies.bin (lily cells), city/trees2.bin (trees with type + photo colour), city/bushes.bin.
 Run from the project root:  python "helper scripts/green.py"
 """
 import json, glob, os, sys, math, numpy as np, rasterio
@@ -154,6 +154,10 @@ cls[(road == 2) & ~veg] = 0
 vc = rgb[:H // 2 * 2, :W // 2 * 2].reshape(H // 2, 2, W // 2, 2, 3).mean((1, 3)).astype(np.uint8)
 Image.fromarray(vc).save(os.path.join(ROOT, 'city', 'vegcol.jpg'), quality=85)
 Image.fromarray(cls).save(os.path.join(ROOT, 'city', 'veg.png'), optimize=True)
+# water lilies as points (x, z) for the lily layer that shows from a distance (city.html buildLilies)
+lj, li = np.nonzero(cls == 13)
+np.stack([X0 + li + 0.5, Z0 + lj + 0.5], 1).astype(np.float32).tofile(os.path.join(ROOT, 'city', 'lilies.bin'))
+print('lilies', len(li))
 print('classes', np.bincount(cls.ravel(), minlength=12))
 
 # ---- bushes: one blob per 2 m cell with enough bush pixels
@@ -182,7 +186,44 @@ nodes = np.array([(x, z) for x, z, _ in tnodes]) if tnodes else np.zeros((0, 2))
 nodetag = [tt for _, _, tt in tnodes]
 res = []; stats = [0, 0, 0]
 moved = dropped = 0
+# drivable road centre lines (not bridges) in a 20 m grid: a trunk must stand >= half width + VERGE from the centre line
+VERGE = 1.2; CG = 20.0; rgrid = {}
+for r_ in city['roads']:
+    if not r_.get('d') or r_.get('b'): continue
+    p, hw = r_['p'], r_.get('w', 6) / 2
+    for k in range(0, len(p) - 3, 2):
+        ax, az, bx, bz = p[k], p[k + 1], p[k + 2], p[k + 3]
+        for gx in range(int(np.floor(min(ax, bx) / CG)) - 1, int(np.floor(max(ax, bx) / CG)) + 2):
+            for gz in range(int(np.floor(min(az, bz) / CG)) - 1, int(np.floor(max(az, bz) / CG)) + 2):
+                rgrid.setdefault((gx, gz), []).append((ax, az, bx, bz, hw))
+def road_push(x, z):
+    """(dx, dz) that moves (x, z) out of every drivable road it stands on (onto the verge), or None if it is clear."""
+    best = None
+    for ax, az, bx, bz, hw in rgrid.get((int(np.floor(x / CG)), int(np.floor(z / CG))), ()):
+        dx, dz = bx - ax, bz - az; L2 = dx * dx + dz * dz or 1.0
+        u = min(1.0, max(0.0, ((x - ax) * dx + (z - az) * dz) / L2))
+        qx, qz = ax + dx * u - x, az + dz * u - z; d = (qx * qx + qz * qz) ** 0.5
+        need = hw + VERGE - d
+        if need > 0:
+            if d > 0.05: nx, nz = -qx / d, -qz / d
+            else: L = L2 ** 0.5; nx, nz = -dz / L, dx / L
+            if best is None or need > best[0]: best = (need, nx, nz)
+    return None if best is None else (best[1] * (best[0] + 0.1), best[2] * (best[0] + 0.1))
+TER = np.fromfile(os.path.join(ROOT, 'city', 'terrain.bin'), np.uint16).reshape(meta['H'], meta['W']).astype(np.float32) / 100 + 380 - meta['HBASE']
+def ter(x, z): return float(TER[min(meta['H'] - 1, max(0, int(z + meta['NMAX'] - meta['N0']))), min(meta['W'] - 1, max(0, int(x + meta['E0'] - meta['EMIN'])))])
+def blocked(x, z):
+    i, j = int(x - X0), int(z - Z0)
+    return not (0 <= i < W and 0 <= j < H) or bmask[j, i] or water[j, i] > 0
 for x, gy, z, h, r in t:
+    # off the driving lanes: push sideways onto the verge (a few steps, for junctions); drop it if there is no room
+    if road_push(x, z):
+        x0, z0 = x, z
+        for _ in range(4):
+            mv = road_push(x, z)
+            if not mv: break
+            x += mv[0]; z += mv[1]
+        if road_push(x, z) or blocked(x, z) or (x - x0) ** 2 + (z - z0) ** 2 > 12 ** 2: dropped += 1; continue
+        gy = ter(x, z); moved += 1
     i, j = int(x - X0), int(z - Z0)
     if 0 <= i < W and 0 <= j < H and (road[j, i] == 1 or water[j, i] > 0):
         R6 = 6; a0, a1, b0, b1 = max(0, i - R6), min(W, i + R6 + 1), max(0, j - R6), min(H, j + R6 + 1)
