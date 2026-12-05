@@ -97,7 +97,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=11';
-import { buildShops } from './shops.js?v=4';
+import { buildShops, shopsTick } from './shops.js?v=6';
 import { WATER, setupWater, waterLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -2649,7 +2649,7 @@ function powerPylons() {
 function buildRestyled() {
   powerPylons();
   supermarkets();
-  if (!/noshops/.test(location.search)) try { buildShops({ THREE, scene, terrH, addCircle }); } catch (e) { console.warn('shops failed', e); }
+  if (!/noshops/.test(location.search)) buildShops({ THREE, scene, terrH, addCircle, GLTFLoader }).catch((e) => console.warn('shops failed', e));
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
@@ -4674,7 +4674,7 @@ function frame(t) {
   if (window.__cam) {                                               // debug view: the sun's shadow box follows the debug camera
     const [cx, , cz] = window.__cam.p; camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld();
     sun.position.copy(SUN_OFF).add(new THREE.Vector3(cx, 0, cz)); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); }
-  foliageTick(t);
+  foliageTick(t); shopsTick(t);
   waterTick(Math.min(0.05, dt), t / 1000);
   if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
