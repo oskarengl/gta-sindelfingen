@@ -2185,7 +2185,71 @@ function glbLandmark(file, id, name, fallback, extra = []) {   // extra: further
     });
   }, undefined, (e) => { console.warn('glbLandmark failed, using fallback', file, e); scene.remove(grp); if (fallback) fallback(); });
 }
+// ---- power pylons (LGL 51002_1251 "Freileitungsmast": the data only has a 1 m stub of the right height).
+// One CC0 lattice tower (assets/props/pylon.glb, "Transmission Tower" by iPoly3D, poly.pizza) is scaled to each mast's
+// height and turned across its line; neighbouring masts get sagging wires from arm tip to arm tip.
+function powerPylons() {
+  const P = [];
+  LGL.list.forEach((b, i) => { if (b.f === '51002_1251') { CUSTOM.add(i); P.push({ x: b.c[0], z: b.c[1], h: b.t - b.g, y: terrH(b.c[0], b.c[1]) }); } });
+  if (!P.length) return;
+  // spans: nearest neighbour, plus the second nearest when it lies on the other side (a line runs through)
+  const E = new Set(), key = (a, b) => (a < b ? a + ':' + b : b + ':' + a);
+  P.forEach((p, i) => {
+    const nb = P.map((q, j) => [j, Math.hypot(q.x - p.x, q.z - p.z)]).filter(([j, d]) => j !== i && d < 480).sort((a, b) => a[1] - b[1]);
+    if (nb[0]) E.add(key(i, nb[0][0]));
+    for (const [j] of nb.slice(1)) {
+      const a = P[nb[0][0]], q = P[j], dot = ((a.x - p.x) * (q.x - p.x) + (a.z - p.z) * (q.z - p.z)) / (Math.hypot(a.x - p.x, a.z - p.z) * Math.hypot(q.x - p.x, q.z - p.z));
+      if (dot < -0.5) { E.add(key(i, j)); break; }
+    }
+  });
+  const spans = [...E].map((k) => k.split(':').map(Number));
+  P.forEach((p, i) => {          // line direction through each mast: the arms stand across it
+    let dx = 0, dz = 0;
+    for (const [a, b] of spans) if (a === i || b === i) { const q = P[a === i ? b : a]; let ex = q.x - p.x, ez = q.z - p.z; const L = Math.hypot(ex, ez); ex /= L; ez /= L; if (ex * dx + ez * dz < 0) { ex = -ex; ez = -ez; } dx += ex; dz += ez; }
+    p.dir = Math.hypot(dx, dz) > 0 ? Math.atan2(dx, dz) : 0;
+  });
+  new GLTFLoader().load('assets/props/pylon.glb', (gl) => {
+    const src = gl.scene; src.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(src), size = bb.getSize(new THREE.Vector3());
+    const wideX = size.x >= size.z;                         // the arms run along the model's wider axis
+    const geos = []; src.traverse((o) => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); geos.push(g); } });
+    const steel = new THREE.MeshLambertMaterial({ color: 0x9aa0a3 });
+    // arm tips in model units: vertices far out along the wide axis, clustered by height
+    const tips = []; { const pts = [];
+      for (const g of geos) { const a = g.attributes.position; for (let k = 0; k < a.count; k++) { const w = wideX ? a.getX(k) - (bb.min.x + bb.max.x) / 2 : a.getZ(k) - (bb.min.z + bb.max.z) / 2; pts.push([Math.abs(w), a.getY(k)]); } }
+      const up = pts.filter((q) => q[1] > bb.min.y + size.y * 0.5); let wMax = 0; for (const q of up) wMax = Math.max(wMax, q[0]); const far = up.filter((q) => q[0] > wMax * 0.55).sort((a, b) => a[1] - b[1]);
+      let cur = null; for (const [w, y] of far) { if (!cur || y - cur.y1 > size.y * 0.04) { cur = { y0: y, y1: y, w }; tips.push(cur); } else { cur.y1 = y; cur.w = Math.max(cur.w, w); } } }
+    for (const p of P) {
+      const k = p.h / size.y, grp = new THREE.Group();
+      for (const g of geos) { const m = new THREE.Mesh(g, steel); m.castShadow = true; grp.add(m); }
+      grp.scale.setScalar(k); grp.position.set(p.x - (bb.min.x + bb.max.x) / 2 * k, p.y - bb.min.y * k, p.z - (bb.min.z + bb.max.z) / 2 * k);
+      const piv = new THREE.Group(); piv.position.set(p.x, 0, p.z); piv.rotation.y = p.dir + (wideX ? 0 : Math.PI / 2);
+      grp.position.x -= p.x; grp.position.z -= p.z; piv.add(grp); scene.add(piv); piv.updateMatrixWorld(true);
+      // attachment points: both ends of every arm level, plus the peak for the earth wire
+      const ry = piv.rotation.y, ax = wideX ? Math.cos(ry) : Math.sin(ry), az = wideX ? -Math.sin(ry) : Math.cos(ry);   // the model's arm axis in the world
+      p.att = tips.map((t) => [-1, 1].map((sg) => new THREE.Vector3(p.x + ax * sg * t.w * k * 0.97, p.y + (t.y0 - bb.min.y) * k - 1.2, p.z + az * sg * t.w * k * 0.97))).flat();
+      p.att.push(new THREE.Vector3(p.x, p.y + p.h, p.z));
+      p.ax = ax; p.az = az;
+      for (const sg of [-1, 1]) for (const sh of [-1, 1]) addCircle(p.x + (ax * sg + az * sh) * size.x * k * 0.06, p.z + (az * sg - ax * sh) * size.x * k * 0.06, 0.4);
+    }
+    // wires: each attachment point to the matching one on the next mast (same side of the line), with a sag
+    const W = [];
+    for (const [a, b] of spans) {
+      const A = P[a], B = P[b]; if (!A.att || !B.att) continue;
+      const flip = A.ax * B.ax + A.az * B.az < 0;               // the two masts face opposite ways: swap sides
+      const L = Math.hypot(B.x - A.x, B.z - A.z), sag = L * 0.03;
+      A.att.forEach((pa, n) => {
+        const pb = B.att[flip && n < B.att.length - 1 ? n ^ 1 : n]; if (!pb) return;
+        let prev = pa;
+        for (let s = 1; s <= 20; s++) { const t = s / 20, q = pa.clone().lerp(pb, t); q.y -= sag * 4 * t * (1 - t); W.push(prev.x, prev.y, prev.z, q.x, q.y, q.z); prev = q; }
+      });
+    }
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(W, 3));
+    scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x2b2d2f })));
+  }, undefined, (e) => console.warn('pylon model failed', e));
+}
 function buildRestyled() {
+  powerPylons();
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
