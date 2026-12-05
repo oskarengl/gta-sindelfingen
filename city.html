@@ -2511,7 +2511,8 @@ function glbLandmark(file, id, name, fallback, extra = []) {   // extra: further
 // height and turned across its line; neighbouring masts get sagging wires from arm tip to arm tip.
 function powerPylons() {
   const P = [];
-  LGL.list.forEach((b, i) => { if (b.f === '51002_1251') { CUSTOM.add(i); P.push({ x: b.c[0], z: b.c[1], h: b.t - b.g, y: terrH(b.c[0], b.c[1]) }); } });
+  const NUDGE = { DEBW_B010000SZBL: [0, 1.2] };                       // Guttenbrunnstraße: the mast spot is right, but a leg reached the asphalt
+  LGL.list.forEach((b, i) => { if (b.f === '51002_1251') { CUSTOM.add(i); const n = NUDGE[b.id] || [0, 0], x = b.c[0] + n[0], z = b.c[1] + n[1]; P.push({ x, z, h: b.t - b.g, y: terrH(x, z) }); } });
   if (!P.length) return;
   // spans: nearest neighbour, plus the second nearest when it lies on the other side (a line runs through)
   const E = new Set(), key = (a, b) => (a < b ? a + ':' + b : b + ':' + a);
@@ -2546,12 +2547,21 @@ function powerPylons() {
       grp.scale.setScalar(k); grp.position.set(p.x - (bb.min.x + bb.max.x) / 2 * k, p.y - bb.min.y * k, p.z - (bb.min.z + bb.max.z) / 2 * k);
       const piv = new THREE.Group(); piv.position.set(p.x, 0, p.z); piv.rotation.y = p.dir + (wideX ? 0 : Math.PI / 2);
       grp.position.x -= p.x; grp.position.z -= p.z; piv.add(grp); scene.add(piv); piv.updateMatrixWorld(true);
+    // the model's base is about twice as wide as the real masts' (their ~3 m pads in the aerial photo), so legs stood on
+    // streets: slim it along the line, and pull the lower half in to 11 % of the height (legs stay straight)
+    for (const g of geos) { const a = g.attributes.position, mx = (bb.min.x + bb.max.x) / 2, mz = (bb.min.z + bb.max.z) / 2;
+      for (let k = 0; k < a.count; k++) {
+        const fy = (a.getY(k) - bb.min.y) / size.y; let w = wideX ? a.getX(k) - mx : a.getZ(k) - mz, d = (wideX ? a.getZ(k) - mz : a.getX(k) - mx) * 0.65;
+        if (fy < 0.5) { w *= (0.055 - 0.030 * fy) / (0.092 - 0.104 * fy); d *= (0.055 - 0.024 * fy) / (0.072 - 0.058 * fy); }
+        a.setX(k, mx + (wideX ? w : d)); a.setZ(k, mz + (wideX ? d : w));
+      }
+      g.computeBoundingBox(); g.computeBoundingSphere(); }
       // attachment points: both ends of every arm level, plus the peak for the earth wire
       const ry = piv.rotation.y, ax = wideX ? Math.cos(ry) : Math.sin(ry), az = wideX ? -Math.sin(ry) : Math.cos(ry);   // the model's arm axis in the world
       p.att = tips.map((t) => [-1, 1].map((sg) => new THREE.Vector3(p.x + ax * sg * t.w * k * 0.97, p.y + (t.y0 - bb.min.y) * k - 1.2, p.z + az * sg * t.w * k * 0.97))).flat();
       p.att.push(new THREE.Vector3(p.x, p.y + p.h, p.z));
       p.ax = ax; p.az = az;
-      for (const sg of [-1, 1]) for (const sh of [-1, 1]) addCircle(p.x + (ax * sg + az * sh) * size.x * k * 0.06, p.z + (az * sg - ax * sh) * size.x * k * 0.06, 0.4);
+      for (const sg of [-1, 1]) for (const sh of [-1, 1]) addCircle(p.x + (ax * sg + az * sh) * p.h * 0.052, p.z + (az * sg - ax * sh) * p.h * 0.052, 0.4);
     }
     // wires: each attachment point to the matching one on the next mast (same side of the line), with a sag
     // Conductors are ~2 cm thick, so they are drawn as camera-facing ribbons of their true width (R) that never get
