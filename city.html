@@ -2452,19 +2452,69 @@ function powerPylons() {
       for (const sg of [-1, 1]) for (const sh of [-1, 1]) addCircle(p.x + (ax * sg + az * sh) * size.x * k * 0.06, p.z + (az * sg - ax * sh) * size.x * k * 0.06, 0.4);
     }
     // wires: each attachment point to the matching one on the next mast (same side of the line), with a sag
-    const W = [];
+    // Conductors are ~2 cm thick, so they are drawn as camera-facing ribbons of their true width (R) that never get
+    // thinner than ~1 px; what they lose in width beyond that they lose in opacity (coverage), and they fade out past ~450 m.
+    const R = 0.02, POS = [], TAN = [], SIDE = [], IDX = [];
     for (const [a, b] of spans) {
       const A = P[a], B = P[b]; if (!A.att || !B.att) continue;
       const flip = A.ax * B.ax + A.az * B.az < 0;               // the two masts face opposite ways: swap sides
       const L = Math.hypot(B.x - A.x, B.z - A.z), sag = L * 0.03;
       A.att.forEach((pa, n) => {
         const pb = B.att[flip && n < B.att.length - 1 ? n ^ 1 : n]; if (!pb) return;
-        let prev = pa;
-        for (let s = 1; s <= 20; s++) { const t = s / 20, q = pa.clone().lerp(pb, t); q.y -= sag * 4 * t * (1 - t); W.push(prev.x, prev.y, prev.z, q.x, q.y, q.z); prev = q; }
+        const N = 24, base = POS.length / 3;
+        for (let s = 0; s <= N; s++) {
+          const t = s / N, dyT = -sag * 4 * (1 - 2 * t);       // slope of the parabola
+          const x = pa.x + (pb.x - pa.x) * t, y = pa.y + (pb.y - pa.y) * t - sag * 4 * t * (1 - t), z = pa.z + (pb.z - pa.z) * t;
+          const tx = pb.x - pa.x, ty = pb.y - pa.y + dyT, tz = pb.z - pa.z, tl = Math.hypot(tx, ty, tz);
+          for (const sd of [-1, 1]) { POS.push(x, y, z); TAN.push(tx / tl, ty / tl, tz / tl); SIDE.push(sd); }
+          if (s) { const i = base + s * 2; IDX.push(i - 2, i - 1, i, i - 1, i + 1, i); }
+        }
       });
     }
-    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(W, 3));
-    scene.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x2b2d2f })));
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.Float32BufferAttribute(POS, 3));
+    wg.setAttribute('tang', new THREE.Float32BufferAttribute(TAN, 3));
+    wg.setAttribute('side', new THREE.Float32BufferAttribute(SIDE, 1));
+    wg.setIndex(IDX);
+    const wu = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uR: { value: R }, uPx: { value: 1 }, uMinPx: { value: 1.1 }, uSun: { value: new THREE.Vector3(-170, 260, 120).normalize() } }]);
+    const wm = new THREE.ShaderMaterial({
+      uniforms: wu, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `#include <fog_pars_vertex>
+        attribute vec3 tang; attribute float side;
+        uniform float uR, uPx, uMinPx;
+        varying float vE; varying float vCov; varying float vDist; varying vec3 vV; varying vec3 vT;
+        void main() {
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          vec3 tv = normalize(mat3(modelViewMatrix) * tang);
+          vec3 sv = normalize(cross(tv, normalize(mvPosition.xyz)));
+          float d = -mvPosition.z;
+          float pw = max(d, 0.3) * 2.0 / (projectionMatrix[1][1] * uPx);   // world size of one pixel here
+          float w = 2.0 * uR, drawn = max(w, uMinPx * pw);
+          float hw = drawn * 0.5 + 0.5 * pw;                              // + half a pixel for the soft edge
+          mvPosition.xyz += sv * side * hw;
+          vE = side * hw / pw; vCov = w / drawn; vDist = length(mvPosition.xyz);
+          vV = normalize((inverse(viewMatrix) * vec4(normalize(mvPosition.xyz), 0.0)).xyz); vT = normalize(mat3(inverse(viewMatrix)) * tv);
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+        }`,
+      fragmentShader: `#include <fog_pars_fragment>
+        uniform vec3 uSun; uniform float uMinPx;
+        varying float vE; varying float vCov; varying float vDist; varying vec3 vV; varying vec3 vT;
+        void main() {
+          float edge = clamp(0.5 * uMinPx + 0.5 - abs(vE), 0.0, 1.0);        // pixel-wide soft profile
+          float a = edge * max(sqrt(vCov), 0.28) * (1.0 - smoothstep(350.0, 800.0, vDist));
+          // bright silver against the ground / low sky, darker when seen against the high sky; a little glint along the sun side
+          vec3 col = mix(vec3(0.80, 0.83, 0.86), vec3(0.36, 0.39, 0.43), smoothstep(0.05, 0.6, vV.y));
+          vec3 H = normalize(uSun - vV); float st = sqrt(max(0.0, 1.0 - pow(dot(normalize(vT), H), 2.0)));
+          col += vec3(1.0, 0.97, 0.9) * pow(st, 40.0) * 0.35;
+          gl_FragColor = vec4(col, a);
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }`,
+    });
+    const wire = new THREE.Mesh(wg, wm); wire.frustumCulled = false; wire.renderOrder = 5;
+    wire.onBeforeRender = (r) => { const v = r.getDrawingBufferSize(new THREE.Vector2()); const rt = r.getRenderTarget(); wu.uPx.value = rt ? rt.height : v.y; wu.uMinPx.value = Math.max(1.0, 0.7 * r.getPixelRatio()); };
+    scene.add(wire);
   }, undefined, (e) => console.warn('pylon model failed', e));
 }
 function buildRestyled() {
