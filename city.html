@@ -196,7 +196,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=12';
-import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=19';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=21';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -2548,6 +2548,8 @@ function oldTown() {
   fw([-276.6, -123.9], { name: 'Hintere Gasse 31', pal: 'darkbrown', timber: 'all', shutter: '#3c5e3f', plinth: 0.4, dormers: { w: 1.2, h: 1.1, bay: 4, col: '#efe9dc', roofCol: '#8a3f2a' }, door: { u: 0.45, w: 1.1, h: 2.2, col: '#9a6a34' } });
   fw([-273.1, -131.5], { name: 'Hintere Gasse 33', pal: 'darkbrown', timber: 'all', shutter: '#4a7a45', plinth: 0.4, dormers: { w: 1.2, h: 1.1, bay: 4, col: '#efe9dc', roofCol: '#8a3f2a' }, door: { u: 0.35, w: 1.0, h: 2.2, col: '#7a4e2a' } });
   fw([-273.3, -145.8], { name: 'Spital (Hintere Gasse 35)', pal: 'darkbrown', timber: 'all', plinth: 0.3, door: { u: 0.6, w: 1.6, h: 2.6, col: '#2f6b4a' } });
+  // Wirtshaus Zum Erdinger (Wettbachstraße 1): blue-timbered half-timbered house (Maps photos 08/2024)
+  fw('DEBW_001000spDwJ', { name: 'Wirtshaus Zum Erdinger', pal: 'blue', timber: 'all', frame: '#2f4a7a', plinth: 0.9, dormers: { w: 1.1, h: 1.0, bay: 3.2, col: '#f0f0ec', roofCol: '#8a4430' } });
   fw([-210.7, -117.4], { name: 'Hintere Gasse 40', pal: 'blue', timber: 'all', frame: '#5d6a80', plinth: 0.9, door: { u: 0.45, w: 1.0, h: 2.1, col: '#6b7488' } });
   fw([-223.5, -141.0], { name: 'Hintere Gasse 41', pal: 'darkbrown', timber: 'upper', col: '#efe4c8', infill: '#efe4c8', shutter: '#8a5a86', door: { u: 0.4, w: 1.0, h: 2.3, arch: 'round', col: '#4a3222' } });
   fw([-260.9, -21.7], { name: 'Martinsgasse 1', pal: 'darkbrown', timber: 'upper', shutter: '#8f3a2c' });

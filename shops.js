@@ -316,6 +316,37 @@ const CUSTOM = {
     }
     return grp;
   },
+  // Wirtshaus Zum Erdinger (Wettbachstraße 1, Wettbachplatz; Maps photos 08/2024, viewed only): blue-timbered half-timbered
+  // house (the timbering comes from city.html fw()), hanging ERDINGER sign, wide terrace on the square: round wooden tables
+  // with blue cloths, wood-slat folding chairs, white/blue ERDINGER parasols (some yellow), olive trees in terracotta pots.
+  erdinger(env, spec) {
+    const { THREE, scene, terrH, addCircle } = env, wl = pickWall(env, spec.at[0], spec.at[1]);
+    if (!wl) return null;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, grp = new THREE.Group(); scene.add(grp);
+    const same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz], L = wl.L;
+    const at = (u, d) => [s0[0] + tx * u + nx * d, s0[1] + tz * u + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    const para = (col) => canvasTex(THREE, 4, 0.5, 64, (g) => { R(g, 0, 0, 4, 0.5, col); g.save(); g.scale(1, -1); g.fillStyle = col === '#f3f1e8' ? '#2a4f9a' : '#243a6a'; g.font = 'bold 0.2px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ERDINGER', 1.0, -0.25); g.fillText('ERDINGER', 3.0, -0.25); g.restore(); });
+    const cols = ['#f3f1e8', '#f3f1e8', '#e8c43a'], n = Math.max(3, Math.round(L / 2.6));
+    let q = 0;
+    for (let row = 0; row < 3; row++) for (let i = 0; i < n; i++, q++) {
+      const u = L * (i + 0.5 + (row % 2 ? 0.35 : 0)) / (n + 0.3), p = at(u, 2.0 + row * 2.6 + ((i * 7 + row * 3) % 5) * 0.12), t = new THREE.Group();
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 18), M('#b97d44')); top.position.y = 0.74;
+      const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.012, 14), M('#2a4f9a')); cloth.position.y = 0.765;
+      const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.74, 8), M('#2e3033')); lg.position.y = 0.37; t.add(top, cloth, lg);
+      for (const a of [0.4, 2.3, 4.2]) { const c = new THREE.Group(), seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.4), M('#c28a54')), bk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.03), M('#c8935c'));
+        seat.position.y = 0.45; bk.position.set(0, 0.7, 0.2); bk.rotation.x = -0.12; c.add(seat, bk); c.position.set(Math.sin(a) * 0.78, 0, Math.cos(a) * 0.78); c.rotation.y = a + Math.PI; t.add(c); }
+      if (q % 2 === 0) { const col = cols[q % cols.length], pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), M('#8a8a86')); pole.position.y = 1.2;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.5, 12, 1, true), new THREE.MeshLambertMaterial({ map: para(col), side: THREE.DoubleSide })); cone.position.y = 2.45; t.add(pole, cone); }
+      t.traverse((o) => { if (o.isMesh) o.castShadow = true; }); t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.5);
+    }
+    for (let i = 0; i < 4; i++) {                                    // olive trees in terracotta pots along the front
+      const p = at(1.5 + i * (L - 3) / 3, 1.0), t = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.5, 10), M('#b86a58')), tr = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.0, 6), M('#4a3a2c')), cr = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), M('#7a8c5a'));
+      pot.position.y = 0.25; tr.position.y = 0.85; cr.position.y = 1.6; cr.scale.y = 0.85; t.add(pot, tr, cr); t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t);
+    }
+    const sp = at(L * 0.62, 0.45), sg = canvasTex(THREE, 0.7, 0.5, 120, (g) => { R(g, 0, 0, 0.7, 0.5, '#f3f1e8'); R(g, 0.03, 0.03, 0.67, 0.47, '#2a4f9a'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.1px Arial'; g.textAlign = 'center'; g.fillText('ERDINGER', 0.35, -0.28); g.restore(); });
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.5), new THREE.MeshLambertMaterial({ map: sg, side: THREE.DoubleSide })); sm.position.set(sp[0], terrH(sp[0], sp[1]) + 3.3, sp[1]); sm.rotation.y = Math.atan2(nx, nz) + 1.2; grp.add(sm);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -369,7 +400,7 @@ export const SHOPS = [
   // 5. Fráula Café, Vaihinger Str. 14: modern breakfast café, big glazing onto a warm wood/rattan interior (Maps photos, interior only; exterior colours are a guess).
   { name: 'Fráula', sign: 'Fráula Café', sub: '', at: [202.6, 75.3], len: 9, h: 3.4, fascia: '#1f3a38', text: '#f4ecd8', frame: '#23282a', glassFrame: '#2b2f31', glass: ['#e0b980', '#b98f58', '#6a4e32'], glow: 0.9, signH: 0.7, bayW: 3.0, door: 0.5, tables: 3, rows: 1, tableCol: '#b08a5a', chairCol: '#2c4f4a', weight: 'bold', fontFamily: 'Georgia, serif' },
   // 4. Wirtshaus Zum Erdinger, Wettbachstraße 1: Bavarian-style Wirtshaus (Erdinger Weißbräu blue/white, dark timber, small terrace). Colours from brand, not yet checked against Street View.
-  { name: 'Erdinger', sign: 'Wirtshaus Zum Erdinger', sub: '', at: [-244.4, 97.2], len: 10, h: 3.4, fascia: '#173a73', text: '#f6f3ea', frame: '#3b2e24', glassFrame: '#4a3a2c', glass: ['#d8b274', '#a98450', '#5c4630'], glow: 0.7, signH: 0.7, bayW: 2.3, door: 0.5, tables: 4, rows: 1, umbrella: '#1d4f9a', tableCol: '#8a6a44', chairCol: '#4a3a2c', weight: 'bold', fontFamily: 'Georgia, serif' },
+  { name: 'Erdinger', custom: 'erdinger', at: [-244.4, 97.2], len: 12 },
   // 3. 3 Mohren, Lange Straße 25 (Maps photo 06/2020): half-timbered house with a big shaded courtyard terrace (wicker chairs, wooden tables, white parasols).
   { name: '3 Mohren', sign: '3 MOHREN', sub: 'Restaurant', at: [-160.9, -108.1], len: 9, h: 3.6, fascia: '#3a2a20', text: '#efe2c4', frame: '#3b2e24', pil2: '#5b4636', glassFrame: '#6a4a2c', glass: ['#caa564', '#9a7a44', '#5a4528'], glow: 0.7, signH: 0.7, bayW: 2.2, door: 0.5, tables: 5, rows: 3, rowGap: 2.8, terraceW: 15, umbrellaR: 1.8, umbrella: '#f1eee2', tableCol: '#8a6a44', chairCol: '#6a5038', weight: '600', fontFamily: 'Georgia, serif' },
   // 2. Köz Restaurant & Cafe, Mercedesstraße 14 (Street View 04/2022): dark glass ground floor under the first-floor slab of a 1970s slab block,
