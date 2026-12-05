@@ -161,3 +161,98 @@ export async function buildShops(env) {
   }
   return grp;
 }
+
+// ---------------------------------------------------------------------------------------------------------- generic shops
+// addShop(env, spec): finds the street-facing LoD2 wall nearest to `at` (world x,z from Google Maps / OSM), lays a ground-floor
+// panel on it (pilasters, glazing with a warm interior glow, fascia with the sign) and optional awning / tables.
+//   spec = { name, at:[x,z], len (m), h (storey height of the shop front, default 3.9), frame, fascia, text, sub, fontFamily,
+//            signH (fascia height), glass (interior tint [top,mid,bottom]), glow, door (0..1 position), bays, awning (colour),
+//            tables (count), stallriser (colour), lower (colour of the base panel), extra(g, w, h, emis) }
+const _wallCache = new Map();
+function pickWall(env, x, z) {
+  const { LGL, CITY } = env;
+  const inside = (poly, px, pz) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > pz) !== (zj > pz) && px < (xj - xi) * (pz - zi) / (zj - zi + 1e-9) + xi) r = !r; } return r; };
+  let bi = LGL.list.findIndex((b) => b.fp && b.fp.some((R) => inside(R, x, z)));
+  if (bi < 0) { let bd = 25; LGL.list.forEach((b, i) => { if (!b.fp) return; for (const R of b.fp) for (let k = 0; k < R.length; k++) { const [ax, az] = R[k], [bx, bz] = R[(k + 1) % R.length], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(ax + dx * t - x, az + dz * t - z); if (d < bd) { bd = d; bi = i; } } }); }
+  if (bi < 0) return null;
+  const b = LGL.list[bi], roads = CITY.roads.filter((r) => !['track'].includes(r.t) && r.pts.some(([px, pz]) => Math.abs(px - x) < 90 && Math.abs(pz - z) < 90));
+  const roadDist = (mx, mz, nx, nz) => { let bd = 1e9; for (const r of roads) for (let k = 0; k < r.pts.length - 1; k++) { const [ax, az] = r.pts[k], [bx, bz] = r.pts[k + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((mx - ax) * dx + (mz - az) * dz) / L2)), qx = ax + dx * t - mx, qz = az + dz * t - mz, e = qx * nx + qz * nz, d = Math.hypot(qx, qz); if (e > 0.3 && e > d * 0.5 && d < bd) bd = d; } return bd; };
+  let best = null;
+  for (const R of b.fp) {
+    let A = 0; for (let i = 0, j = R.length - 1; i < R.length; j = i++) A += (R[j][0] - R[i][0]) * (R[j][1] + R[i][1]);
+    for (let i = 0; i < R.length; i++) {
+      const [ax, az] = R[i], [bx, bz] = R[(i + 1) % R.length], L = Math.hypot(bx - ax, bz - az); if (L < 3) continue;
+      let nx = (bz - az) / L, nz = -(bx - ax) / L; if (A < 0) { nx = -nx; nz = -nz; }
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2, rd = roadDist(mx, mz, nx, nz); if (rd > 45) continue;
+      // distance of the point to this segment, and how well the wall faces the street
+      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (L * L))), dd = Math.hypot(ax + dx * t - x, az + dz * t - z), sc = dd * 2 + rd * 0.3 - Math.min(L, 14) * 0.2;
+      if (!best || sc < best.sc) best = { sc, ax, az, bx, bz, nx, nz, L, t };
+    }
+  }
+  if (!best) return null;
+  { const mx = (best.ax + best.bx) / 2 + best.nx * 1.5, mz = (best.az + best.bz) / 2 + best.nz * 1.5; if (b.fp.some((R) => inside(R, mx, mz))) { best.nx = -best.nx; best.nz = -best.nz; } }
+  best.bi = bi; best.id = b.id; return best;
+}
+
+export function addShop(env, spec) {
+  const { THREE, terrH, addCircle } = env, wl = pickWall(env, spec.at[0], spec.at[1]);
+  if (!wl) { console.warn('shop: no wall for', spec.name); return null; }
+  const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx;                    // t = draw +x direction (storefront plane convention)
+  // is the wall direction a->b the same as t? then start at a, else at b
+  const same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+  const along = (px, pz) => (px - s0[0]) * tx + (pz - s0[1]) * tz;
+  const len = Math.min(spec.len || 8, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, along(spec.at[0], spec.at[1]) - len / 2));
+  const corner = [s0[0] + tx * u0, s0[1] + tz * u0], h = spec.h || 3.9, gnd = 0.35;
+  const C = Object.assign({ frame: '#2a2d31', fascia: '#202428', text: '#f4efe2', sub: '#d8c9a0', glass: ['#8a8068', '#6c6350', '#3a3427'], glow: 0.8, stall: '#2a2d31', pil: 4.5 }, spec);
+  const R_ = (g, x0, y0, x1, y1, col) => { g.fillStyle = col; g.fillRect(x0, y0, x1 - x0, y1 - y0); };
+  const bays = Math.max(1, Math.round(len / (spec.bayW || 3.4))), bw = len / bays, door = spec.door ?? 0.5;
+  const draw = (g, w, hh, emis) => {
+    R_(g, 0, 0, w, hh, emis ? '#000' : C.frame);
+    const sy = spec.signH || 0.85, wy0 = gnd + 0.55, wy1 = hh - sy - 0.12;
+    for (let i = 0; i < bays; i++) {
+      const x0 = i * bw + 0.14, x1 = (i + 1) * bw - 0.14, isDoor = Math.abs((i + 0.5) / bays - door) < 0.5 / bays;
+      if (!emis) R_(g, x0 - 0.06, wy0 - 0.06, x1 + 0.06, wy1 + 0.06, spec.glassFrame || '#14171a');
+      const gr = g.createLinearGradient(0, wy1, 0, wy0); const col = emis ? C.glass : ['#7d8286', '#5d6468', '#262a2d'];
+      gr.addColorStop(0, col[0]); gr.addColorStop(0.5, col[1]); gr.addColorStop(1, col[2]); R_(g, x0, wy0, x1, wy1, gr);
+      if (emis) { for (let k = 0; k < 3; k++) R_(g, x0 + 0.25 + k * (x1 - x0) * 0.3, wy1 - 0.3, x0 + 0.5 + k * (x1 - x0) * 0.3, wy1 - 0.2, C.lamp || '#fff2c4'); }
+      else { g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.moveTo(x0 + (x1 - x0) * 0.15, wy1); g.lineTo(x0 + (x1 - x0) * 0.42, wy1); g.lineTo(x0 + (x1 - x0) * 0.12, wy0); g.lineTo(x0, wy0); g.lineTo(x0, wy1 * 0.9); g.fill(); }
+      if (isDoor) { R_(g, x0 + (x1 - x0) * 0.2, wy0 - 0.5, x1 - (x1 - x0) * 0.2, wy1, emis ? C.glass[1] : '#3d4144'); if (!emis) { R_(g, x0 + (x1 - x0) * 0.5 - 0.02, wy0 - 0.5, x0 + (x1 - x0) * 0.5 + 0.02, wy1, '#14171a'); R_(g, x0 + (x1 - x0) * 0.44, wy0 + 0.4, x0 + (x1 - x0) * 0.46, wy0 + 1.1, '#c9ccd0'); } }
+    }
+    if (!emis) { R_(g, 0, 0, w, gnd + 0.5, C.stall); for (let i = 0; i <= bays; i++) R_(g, Math.max(0, i * bw - 0.08), gnd, Math.min(w, i * bw + 0.08), hh - sy - 0.05, C.pil2 || C.frame); }
+    // fascia
+    R_(g, 0, hh - sy, w, hh, emis ? '#000' : C.fascia); if (!emis) { R_(g, 0, hh - sy, w, hh - sy + 0.04, C.trim || '#8a8f94'); }
+    if (spec.signBoard) { const sb = spec.signBoard, bx0 = w * (0.5 - sb.w / 2 / len * 1), bx1 = w * (0.5 + sb.w / 2 / len); R_(g, bx0, hh - sy + 0.08, bx1, hh - 0.06, emis ? (sb.lit || sb.col) : sb.col); }
+    const fs = spec.fontSize || sy * 0.62;
+    g.save(); g.scale(1, -1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${spec.weight || 'bold'} ${fs}px ${C.fontFamily || 'Arial, Helvetica, sans-serif'}`;
+    let tw = g.measureText(spec.sign || spec.name).width; if (tw > w * 0.92) { g.font = g.font.replace(/[\d.]+px/, (fs * w * 0.92 / tw) + 'px'); }
+    g.fillStyle = emis ? (spec.textLit || C.text) : C.text; g.fillText(spec.sign || spec.name, w / 2 + (spec.signDx || 0), -(hh - sy / 2 - (spec.sub ? 0.08 : 0)));
+    if (spec.sub) { g.font = `600 ${sy * 0.2}px Arial, sans-serif`; g.fillStyle = emis ? C.sub : C.sub; g.fillText(spec.sub, w / 2, -(hh - sy + 0.17)); }
+    g.restore();
+    if (spec.extra) spec.extra(g, w, hh, emis, { gnd, wy0, wy1, bays, bw });
+  };
+  const grp = storefront(env, { corner, walls: [{ t: [tx, tz], n: [nx, nz], len, draw }], height: h - 0.35, glow: C.glow });
+  const gy0 = grp.children[0] ? grp.children[0].position.y - (h) / 2 : terrH(corner[0], corner[1]);
+  const at = (u, d) => [corner[0] + tx * u + nx * d, corner[1] + tz * u + nz * d];
+  const M = (c) => new THREE.MeshLambertMaterial({ color: c });
+  if (spec.awning) {                                          // slanted striped awning over the glazing
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 1.5), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 4, 1, 40, (g) => { for (let i = 0; i < 8; i++) R(g, i * 0.5, 0, i * 0.5 + 0.5, 1, i % 2 ? '#f4f1e6' : spec.awning); }) }));
+    const p = at(len / 2, 0.75); aw.position.set(p[0], terrH(p[0], p[1]) + 3.0, p[1]); aw.rotation.y = Math.atan2(nx, nz) + Math.PI / 2; aw.rotation.z = 0; aw.castShadow = true; grp.add(aw);
+  }
+  const n = spec.tables || 0;
+  for (let i = 0; i < n; i++) {
+    const p = at(len * (i + 0.5) / n, 1.9), t = new THREE.Group();
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 18), M(spec.tableCol || '#d9d6cc')); top.position.y = 0.74; const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.74, 8), M('#2e3033')); lg.position.y = 0.37; t.add(top, lg);
+    for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.4), M(spec.chairCol || '#2a2c2f')); c.position.set(s * 0.6 * 0, 0.45, s * 0.6); const bk = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.04), M(spec.chairCol || '#2a2c2f')); bk.position.set(0, 0.7, s * 0.8); t.add(c, bk); }
+    t.traverse((o) => { if (o.isMesh) o.castShadow = true; }); t.position.set(p[0], terrH(p[0], p[1]), p[1]); t.rotation.y = Math.atan2(tx, tz); grp.add(t); addCircle(p[0], p[1], 0.5);
+  }
+  console.log('shop', spec.name, wl.id, 'wall len', wl.L.toFixed(1));
+  return grp;
+}
+
+export const SHOPS = [
+  // 2. Köz Restaurant & Cafe, Mercedesstraße 14 (Street View 04/2022): dark glass ground floor under the first-floor slab of a 1970s slab block,
+  // charcoal fascia with white "Köz Restaurant & Cafe" lettering, warm lit interior.
+  { name: 'Köz', sign: 'Köz Restaurant & Cafe', sub: '', at: [-257.7, 466.2], len: 14, fascia: '#3a1a18', text: '#f2ead8', textLit: '#fff3d0', frame: '#24272a', glass: ['#b9985a', '#8a6f40', '#4a3a22'], glow: 0.8, tables: 0, signH: 0.8, door: 0.5, bayW: 3.5, weight: 'bold', fontFamily: 'Georgia, serif' },
+];
+
+export function buildMoreShops(env) { for (const sp of SHOPS) { try { addShop(env, sp); } catch (e) { console.warn('shop failed', sp.name, e); } } }

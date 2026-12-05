@@ -196,7 +196,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=12';
-import { buildShops, shopsTick } from './shops.js?v=6';
+import { buildShops, buildMoreShops, shopsTick } from './shops.js?v=7';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -2895,7 +2895,7 @@ function powerPylons() {
 function buildRestyled() {
   powerPylons();
   supermarkets();
-  if (!/noshops/.test(location.search)) buildShops({ THREE, scene, terrH, addCircle, GLTFLoader }).catch((e) => console.warn('shops failed', e));
+  if (!/noshops/.test(location.search)) { const shopEnv = { THREE, scene, terrH, addCircle, GLTFLoader, LGL, CITY }; buildMoreShops(shopEnv); buildShops(shopEnv).catch((e) => console.warn('shops failed', e)); }
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
