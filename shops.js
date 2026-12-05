@@ -254,6 +254,52 @@ export function addShop(env, spec) {
   return grp;
 }
 
+
+// ---------------------------------------------------------------------------------------------------------- Funzel
+// Altstadtlokal "Funzel" (Untere Vorstadt 12, on Wettbachplatz). The building itself is hand-restyled in city.html (white
+// upper floor, green shutters, red tile pent roof over a dark wooden pub front), so this only adds what the Maps photos
+// (05/2026, viewed only) show in front: dark carved "FUNZEL" board with a round Würzburger plaque, hanging lantern, two
+// A-frame chalkboards and rows of long dark beer-garden tables with benches along the front.
+const CUSTOM = {
+  funzel(env, spec) {
+    const { THREE, scene, terrH, addCircle } = env, wl = pickWall(env, spec.at[0], spec.at[1]);
+    if (!wl) return null;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, grp = new THREE.Group(); scene.add(grp);
+    const same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const L = wl.L, at = (u, d) => [s0[0] + tx * u + nx * d, s0[1] + tz * u + nz * d];
+    const M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    // sign board on the wall at 1/4 of the front: dark board, cream letters + round plaque
+    const su = Math.min(L - 2, Math.max(2, spec.signU ?? L * 0.3)), sp = at(su, 0.12), gy = terrH(sp[0], sp[1]);
+    const tex = canvasTex(THREE, 3.4, 0.9, 120, (g) => {
+      R(g, 0, 0, 3.4, 0.9, '#2a1a12'); R(g, 0.04, 0.04, 3.36, 0.86, '#3a261a'); R(g, 0.1, 0.1, 3.3, 0.8, '#2a1a12');
+      g.save(); g.scale(1, -1); g.fillStyle = '#e9dcb8'; g.font = 'bold 0.56px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FUNZEL', 2.0, -0.45); g.restore();
+      g.fillStyle = '#f3efe4'; g.beginPath(); g.arc(0.5, 0.45, 0.32, 0, 7); g.fill(); g.strokeStyle = '#c9a63a'; g.lineWidth = 0.05; g.stroke();
+      g.save(); g.scale(1, -1); g.fillStyle = '#243a6a'; g.font = 'bold 0.1px Arial'; g.textAlign = 'center'; g.fillText('Würzburger', 0.5, -0.42); g.fillStyle = '#c9a63a'; g.fillText('Hofbräu', 0.5, -0.3); g.restore();
+    });
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.9), new THREE.MeshLambertMaterial({ map: tex })); sg.position.set(sp[0], gy + 3.55, sp[1]); sg.rotation.y = Math.atan2(nx, nz); grp.add(sg);
+    // hanging lantern at the corner of the sign
+    const lp = at(su - 1.9, 0.55), lan = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.28), new THREE.MeshLambertMaterial({ color: '#ffe2a0', emissive: 0xffc060, emissiveIntensity: 0.9 })), cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.16, 4), M('#1c1c1c')); cap.position.y = 0.28; cap.rotation.y = Math.PI / 4;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.6), M('#1c1c1c')); arm.position.set(0, 0.42, -0.3); lan.add(box, cap, arm); lan.position.set(lp[0], terrH(lp[0], lp[1]) + 3.0, lp[1]); lan.rotation.y = Math.atan2(nx, nz); grp.add(lan);
+    // two A-frame chalkboards by the corner
+    for (let k = 0; k < 2; k++) {
+      const p = at(su + 2.2 + k * 0.9, 1.3), t = canvasTex(THREE, 0.7, 1, 90, (g) => { R(g, 0, 0, 0.7, 1, '#e0a050'); R(g, 0.05, 0.08, 0.65, 0.95, '#1d2a22'); g.fillStyle = 'rgba(240,240,230,0.8)'; for (let i = 0; i < 7; i++) g.fillRect(0.12, 0.8 - i * 0.1, 0.25 + ((i * 37) % 30) / 100, 0.025); });
+      const bd = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })); bd.position.set(p[0], terrH(p[0], p[1]) + 0.55, p[1]); bd.rotation.y = Math.atan2(nx, nz) + (k ? 0.3 : -0.25); bd.rotation.x = -0.12; grp.add(bd);
+    }
+    // long dark beer-garden tables with benches: two columns along the front, perpendicular to the wall
+    const WD = '#33241a', n = Math.max(3, Math.floor((L - 2) / 2.2));
+    for (let i = 0; i < n; i++) for (const d0 of [1.6, 5.4]) {
+      const p = at(1.6 + i * 2.2, d0), t = new THREE.Group();
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.06, 2.0), M(WD)); top.position.y = 0.78; t.add(top);
+      for (const sx of [-0.28, 0.28]) for (const sz of [-0.8, 0.8]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.76, 0.07), M('#241810')); lg.position.set(sx, 0.38, sz); t.add(lg); }
+      for (const sx of [-0.62, 0.62]) { const bn = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 2.0), M(WD)); bn.position.set(sx, 0.46, 0); t.add(bn); for (const sz of [-0.8, 0.8]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.06), M('#241810')); lg.position.set(sx, 0.22, sz); t.add(lg); } }
+      t.traverse((o) => { if (o.isMesh) o.castShadow = true; }); t.position.set(p[0], terrH(p[0], p[1]), p[1]); t.rotation.y = Math.atan2(nx, nz); grp.add(t); addCircle(p[0], p[1], 0.9);
+    }
+    console.log('custom shop', spec.name, wl.id, 'wall', L.toFixed(1));
+    return grp;
+  },
+};
+
 export const SHOPS = [
   // clothing / hairdresser (Maps + Nominatim)
   {"name": "Mode Klein", "sign": "Mode Klein", "sub": "", "at": [-61.6, 55.4], "len": 8, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.85, "signH": 0.7, "bayW": 2.6, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#4a3550", "text": "#f6ecf2", "glass": ["#efe4da", "#cdbfae", "#8a7a68"], "tables": 0},
@@ -270,7 +316,7 @@ export const SHOPS = [
   // bulk-generated from stores.md by type palette (exteriors not yet individually checked against Street View)
   {"name": "Sangam - Indisches Restaurant", "sign": "Sangam - Indisches Restaurant", "sub": "", "at": [-254.0, 207.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0},
   {"name": "Gustaggio Pizzathek", "sign": "Gustaggio Pizzathek", "sub": "", "at": [-119.7, 243.8], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#1f5a34", "text": "#fbf2dc", "glass": ["#e2b87c", "#b98f58", "#5c4630"], "awning": "#b32a1e", "tableCol": "#e9e2d2", "chairCol": "#6a2a20", "tables": 0},
-  {"name": "Altstadtlokal „Funzel“", "sign": "Altstadtlokal „Funzel“", "sub": "", "at": [-220.3, 61.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#3a2a20", "text": "#efe2c4", "glass": ["#d8b274", "#a98450", "#5c4630"], "tableCol": "#8a6a44", "chairCol": "#4a3a2c", "tables": 0},
+  { name: 'Funzel', custom: 'funzel', at: [-220.3, 61.2], len: 20 },
   {"name": "Bei Schwejk", "sign": "Bei Schwejk", "sub": "", "at": [-516.9, -252.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#3a2a20", "text": "#efe2c4", "glass": ["#d8b274", "#a98450", "#5c4630"], "tableCol": "#8a6a44", "chairCol": "#4a3a2c", "tables": 0},
   {"name": "Paulaner Sindelfingen", "sign": "Paulaner Sindelfingen", "sub": "", "at": [-173.2, 334.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#3a2a20", "text": "#efe2c4", "glass": ["#d8b274", "#a98450", "#5c4630"], "tableCol": "#8a6a44", "chairCol": "#4a3a2c", "tables": 0},
   {"name": "Come Sempre", "sign": "Come Sempre", "sub": "", "at": [-234.6, 53.3], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#1f5a34", "text": "#fbf2dc", "glass": ["#e2b87c", "#b98f58", "#5c4630"], "awning": "#b32a1e", "tableCol": "#e9e2d2", "chairCol": "#6a2a20", "tables": 0},
@@ -345,8 +391,8 @@ export function planShops(env) {
     const len = Math.min(sp.len || 8, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (sp.at[0] - s0[0]) * tx + (sp.at[1] - s0[1]) * tz - len / 2));
     const o = [s0[0] + tx * u0, s0[1] + tz * u0];
     if (!sp.hand) { if (len < 3) continue; if (COVER.some((c) => c.key === key && Math.hypot(c.o[0] - o[0], c.o[1] - o[1]) < (c.len + len) * 0.55)) continue; }
-    COVER.push({ o, tx, tz, nx: wl.nx, nz: wl.nz, len, key }); SHOPS_ALL.push(sp);
+    if (!sp.custom) COVER.push({ o, tx, tz, nx: wl.nx, nz: wl.nz, len, key }); SHOPS_ALL.push(sp);
   }
   console.log('shops planned', SHOPS_ALL.length, 'of', all.length);
 }
-export function buildMoreShops(env) { planShops(env); for (const sp of SHOPS_ALL) { try { addShop(env, sp); } catch (e) { console.warn('shop failed', sp.name, e); } } }
+export function buildMoreShops(env) { planShops(env); for (const sp of SHOPS_ALL) { try { if (sp.custom) CUSTOM[sp.custom](env, sp); else addShop(env, sp); } catch (e) { console.warn('shop failed', sp.name, e); } } }
