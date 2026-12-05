@@ -1288,14 +1288,23 @@ function buildFacades() {
     const surC = new THREE.Color().copy(LGL.bcol[p.b]).multiplyScalar(hb(13) < 0.5 ? 0.82 : 1.0).lerp(hb(13) < 0.5 ? new THREE.Color('#8f8a80') : new THREE.Color('#ffffff'), 0.35);
     const bay = st.bay[0] + hb(4) * st.bay[1], ww = st.w[0] + hb(5) * st.w[1], wh = st.h[0] + hb(6) * st.h[1];
     const nb = Math.max(1, Math.floor((L - 0.8) / bay)), bw = L / nb;
-    const yBase = Math.max(b.g, p.y0) + 0.1;
+    // ground floor starts at the ground IN FRONT of this wall, not at the building's lowest point (b.g): on a slope the
+    // street side can be metres higher, and the terrain then swallowed shop windows and doors. Each ground-floor bay
+    // also checks its own patch of street, so a facade along a sloping street steps up with it.
+    const front = (s) => { const q = W(s, 0, 0.8); return terrH(q[0], q[2]); };
+    const fg = []; for (let k = 0; k <= 6; k++) fg.push(front(p.s0 + 0.3 + (L - 0.6) * k / 6));
+    fg.sort((a, c) => a - c);
+    const wallG = QS.has('nolift') ? -1e9 : fg[3];                      // median ground along the wall (?nolift = old behaviour)
+    const yGrid = Math.max(b.g, p.y0) + 0.1, yBase = Math.max(yGrid, wallG + 0.1);   // yGrid: the building's floor grid
+    if (wallG > Math.max(b.g, p.y0) + 0.4) FAC.lifted = (FAC.lifted || 0) + 1;
+    const bayY = (sc, w) => QS.has('nolift') ? yBase : Math.max(yBase, Math.max(front(sc - w / 2), front(sc), front(sc + w / 2)) + 0.08);
     const sparse = !facing && kind === 'house';
     const doorBay = facing && L > 3.2 ? Math.floor(nb * (0.25 + hb(7) * 0.5)) : -1;
     const wcol = LGL.bcol[p.b];
     // ground floor: shop front, doors or windows
-    let floorY = yBase, gotDoor = false;
+    let floorY = yBase, gotDoor = false, topBay = yBase;
     for (let i = 0; i < nb; i++) {
-      const sc = p.s0 + (i + 0.5) * bw;
+      const sc = p.s0 + (i + 0.5) * bw, floorY = bayY(sc, bw); topBay = Math.max(topBay, floorY);
       if (i === doorBay || (kind === 'ind' && i === doorBay)) {
         const dw = kind === 'ind' ? Math.min(4, bw - 0.6) : kind === 'house' ? 1.05 : 1.6, dh = kind === 'ind' ? 4 : kind === 'house' ? 2.15 : 2.5;
         let y = floorY; while (!fits(sc - dw / 2, sc + dw / 2, y, y + dh, 0.05) && y < floorY + 1.2) y += 0.2;
@@ -1313,11 +1322,12 @@ function buildFacades() {
       if (fits(sc - ww / 2, sc + ww / 2, y, y + wh)) addWin(sc, y);
     }
     if (centre && facing) {                                       // one sign band over the shop fronts
-      const y = floorY + 3.0, s0 = p.s0 + 0.4, s1 = p.s1 - 0.4;
+      const y = topBay + 3.0, s0 = p.s0 + 0.4, s1 = p.s1 - 0.4;
       if (s1 - s0 > 2 && fits(s0, s1, y, y + 0.6, 0.05)) put(blk.sign, (s0 + s1) / 2, y, Math.min(s1 - s0, 2 + hb(9) * 6), 0.6, SIGN_COLS[Math.floor(hash(p.start) * SIGN_COLS.length)]);
     }
-    // upper floors
-    floorY += st.g0;
+    // upper floors stay on the building's own grid (so floor lines meet at corners), from the first floor line that
+    // clears this wall's raised ground floor
+    floorY = yGrid + st.g0; while (floorY < topBay + st.g0 - 0.6) floorY += st.fh;
     for (let f = 1; f < 40 && floorY + st.sill + wh < p.y1 + 0.01; f++, floorY += st.fh) {
       for (let i = 0; i < nb; i++) {
         if (sparse && hash(p.start + i * 3.3 + f * 17.1) < 0.3) continue;
@@ -1331,7 +1341,7 @@ function buildFacades() {
     // stone plinth along the bottom
     if (kind !== 'ind') {
       const g0 = Math.min(terrH(...xz(p.s0)), terrH(...xz(p.s1))) - 0.4;
-      band(g0, yBase + 0.45 - g0, 0.05, C.set(hb(11) < 0.5 ? '#8d8a84' : '#a39c90'), true);
+      band(g0, topBay + 0.45 - g0, 0.05, C.set(hb(11) < 0.5 ? '#8d8a84' : '#a39c90'), true);
     }
     function xz(s) { const q = W(s, 0); return [q[0], q[2]]; }
     function addWin(sc, y, kw = 1, kh = 1) {
@@ -1871,6 +1881,9 @@ const RESTYLE_PIX = 1.6e6;
 function restyle(ref, st) {
   const bi = typeof ref === 'number' ? ref : findBuilding(ref);
   if (bi < 0) { console.warn('restyle: building not found', ref); return null; }
+  // g0 = the footprint's lowest ground point; on a slope use st.lift (metres) so the ground floor starts at the street.
+  // (An automatic lift to the nearest street was tried on 2026-12-05 and rejected: it picked the uphill street for
+  // hand-checked buildings like the Drei Mohren and pushed their timber storeys off the wall.)
   const b = LGL.list[bi], g0 = st.ground ?? b.g + (st.lift || 0), R = rng(st.seed || bi), pos = LGL.wallGeo.attributes.position.array;
   CUSTOM.add(bi); hideInnerParts(bi);
   const grp = new THREE.Group(), acc = new SolidAcc(g0), walls = [];
@@ -4955,6 +4968,7 @@ async function init(real, token) {
 // heights in p/t are relative to the terrain: [x, dy, z]. Screenshots go to __dev.sink (a tiny local receiver), name -> file.
 const DEV_CLASSES = ['none', 'lawn', 'meadow', 'green crop', 'stubble', 'bush', 'hedge', 'flowerbed', 'forest floor', 'garden', 'under tree', 'sports turf', 'maize', 'water lilies'];
 const __dev = (window.__dev = {
+  get lifts() { return FAC.lifted || 0; },   // generic facade walls whose ground floor was lifted to the ground in front (?nolift = old)
   sink: 'http://127.0.0.1:8699/',
   abs(p) { return [p[0], p[1] + terrH(p[0], p[2]), p[2]]; },
   cam(p, t) { const P = this.abs(p), T = this.abs(t); window.__cam = { p: P, t: T }; camera.position.set(...P); camera.lookAt(...T); camera.updateMatrixWorld();
