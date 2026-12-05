@@ -322,29 +322,44 @@ const CUSTOM = {
   erdinger(env, spec) {
     const { THREE, scene, terrH, addCircle } = env, wl = pickWall(env, spec.at[0], spec.at[1]);
     if (!wl) return null;
-    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, grp = new THREE.Group(); scene.add(grp);
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, grp = new THREE.Group(); scene.add(grp); const T = spec.terr || {};
     const same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz], L = wl.L;
     const at = (u, d) => [s0[0] + tx * u + nx * d, s0[1] + tz * u + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    const checker = T.checker ? canvasTex(THREE, 1, 1, 48, (g) => { R(g, 0, 0, 1, 1, '#f4f1ea'); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2 === 0) R(g, i / 6, j / 6, (i + 1) / 6, (j + 1) / 6, T.checker); }) : null;
     const para = (col) => canvasTex(THREE, 4, 0.5, 64, (g) => { R(g, 0, 0, 4, 0.5, col); g.save(); g.scale(1, -1); g.fillStyle = col === '#f3f1e8' ? '#2a4f9a' : '#243a6a'; g.font = 'bold 0.2px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ERDINGER', 1.0, -0.25); g.fillText('ERDINGER', 3.0, -0.25); g.restore(); });
-    const cols = ['#f3f1e8', '#f3f1e8', '#e8c43a'], n = Math.max(3, Math.round(L / 2.6));
+    const cols = T.paraCols || ['#f3f1e8', '#f3f1e8', '#e8c43a'], n = Math.max(3, Math.round(L / 2.6)), rowsN = T.rows ?? 3;
     let q = 0;
-    for (let row = 0; row < 3; row++) for (let i = 0; i < n; i++, q++) {
+    for (let row = 0; row < rowsN; row++) for (let i = 0; i < n; i++, q++) {
       const u = L * (i + 0.5 + (row % 2 ? 0.35 : 0)) / (n + 0.3), p = at(u, 2.0 + row * 2.6 + ((i * 7 + row * 3) % 5) * 0.12), t = new THREE.Group();
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 18), M('#b97d44')); top.position.y = 0.74;
-      const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.012, 14), M('#2a4f9a')); cloth.position.y = 0.765;
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 18), M(T.top || '#b97d44')); top.position.y = 0.74;
+      const cloth = new THREE.Mesh(checker ? new THREE.BoxGeometry(0.85, 0.012, 0.85) : new THREE.CylinderGeometry(0.3, 0.3, 0.012, 14), checker ? new THREE.MeshLambertMaterial({ map: checker }) : M('#2a4f9a')); cloth.position.y = 0.765;
       const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.74, 8), M('#2e3033')); lg.position.y = 0.37; t.add(top, cloth, lg);
-      for (const a of [0.4, 2.3, 4.2]) { const c = new THREE.Group(), seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.4), M('#c28a54')), bk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.03), M('#c8935c'));
+      for (const a of [0.4, 2.3, 4.2]) { const c = new THREE.Group(), seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.4), M(T.chair || '#c28a54')), bk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.03), M(T.back || '#c8935c'));
         seat.position.y = 0.45; bk.position.set(0, 0.7, 0.2); bk.rotation.x = -0.12; c.add(seat, bk); c.position.set(Math.sin(a) * 0.78, 0, Math.cos(a) * 0.78); c.rotation.y = a + Math.PI; t.add(c); }
       if (q % 2 === 0) { const col = cols[q % cols.length], pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), M('#8a8a86')); pole.position.y = 1.2;
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.5, 12, 1, true), new THREE.MeshLambertMaterial({ map: para(col), side: THREE.DoubleSide })); cone.position.y = 2.45; t.add(pole, cone); }
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.5, 12, 1, true), new THREE.MeshLambertMaterial({ map: T.plainPara ? null : para(col), color: T.plainPara ? col : 0xffffff, side: THREE.DoubleSide })); cone.position.y = 2.45; t.add(pole, cone); }
       t.traverse((o) => { if (o.isMesh) o.castShadow = true; }); t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.5);
     }
-    for (let i = 0; i < 4; i++) {                                    // olive trees in terracotta pots along the front
+    for (let i = 0; i < (T.pots ?? 4); i++) {                                    // olive trees in terracotta pots along the front
       const p = at(1.5 + i * (L - 3) / 3, 1.0), t = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.5, 10), M('#b86a58')), tr = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.0, 6), M('#4a3a2c')), cr = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), M('#7a8c5a'));
       pot.position.y = 0.25; tr.position.y = 0.85; cr.position.y = 1.6; cr.scale.y = 0.85; t.add(pot, tr, cr); t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t);
     }
+    if (T.noSign) return grp;
     const sp = at(L * 0.62, 0.45), sg = canvasTex(THREE, 0.7, 0.5, 120, (g) => { R(g, 0, 0, 0.7, 0.5, '#f3f1e8'); R(g, 0.03, 0.03, 0.67, 0.47, '#2a4f9a'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.1px Arial'; g.textAlign = 'center'; g.fillText('ERDINGER', 0.35, -0.28); g.restore(); });
     const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.5), new THREE.MeshLambertMaterial({ map: sg, side: THREE.DoubleSide })); sm.position.set(sp[0], terrH(sp[0], sp[1]) + 3.3, sp[1]); sm.rotation.y = Math.atan2(nx, nz) + 1.2; grp.add(sm);
+    return grp;
+  },
+  // Come Sempre, Lange Straße 1 (Maps photo 07/2022, viewed only): red-brick and sandstone corner house; long grey-white retractable
+  // awning over a big terrace with charcoal parasols, red-white checked cloths, grey wicker chairs and topiary in terracotta pots.
+  comesempre(env, spec) {
+    const { THREE, terrH } = env, grp = CUSTOM.erdinger(env, { ...spec, terr: { checker: '#d23a3a', paraCols: ['#3a3d41', '#3a3d41', '#3a3d41'], plainPara: true, chair: '#8d9094', back: '#8d9094', top: '#33363a', rows: 2, pots: 5, noSign: true } });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz], L = wl.L;
+    const u = L / 2, p = [s0[0] + tx * u + nx * 1.2, s0[1] + tz * u + nz * 1.2];
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(L - 1, 0.05, 2.6), new THREE.MeshLambertMaterial({ color: '#e9e8e2' }));
+    aw.position.set(p[0], terrH(p[0], p[1]) + 3.0, p[1]); aw.rotation.y = Math.atan2(nx, nz) + Math.PI / 2; aw.rotation.z = 0.0; aw.rotation.x = 0.0; grp.add(aw);
+    const sgn = canvasTex(THREE, 2.4, 0.4, 100, (g) => { R(g, 0, 0, 2.4, 0.4, '#efe9d8'); g.save(); g.scale(1, -1); g.fillStyle = '#2a2d30'; g.font = 'bold 0.2px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Ristorante & Pizzeria', 1.2, -0.2); g.restore(); });
+    const sp = [s0[0] + tx * L * 0.5 + nx * 0.12, s0[1] + tz * L * 0.5 + nz * 0.12], sm = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.4), new THREE.MeshLambertMaterial({ map: sgn })); sm.position.set(sp[0], terrH(sp[0], sp[1]) + 3.5, sp[1]); sm.rotation.y = Math.atan2(nx, nz); grp.add(sm);
     return grp;
   },
 };
@@ -368,7 +383,7 @@ export const SHOPS = [
   { name: 'Funzel', custom: 'funzel', at: [-220.3, 61.2], len: 20 },
   {"name": "Bei Schwejk", "sign": "Bei Schwejk", "sub": "", "at": [-516.9, -252.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#3a2a20", "text": "#efe2c4", "glass": ["#d8b274", "#a98450", "#5c4630"], "tableCol": "#8a6a44", "chairCol": "#4a3a2c", "tables": 0},
   {"name": "Paulaner Sindelfingen", "sign": "Paulaner Sindelfingen", "sub": "", "at": [-173.2, 334.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#3a2a20", "text": "#efe2c4", "glass": ["#d8b274", "#a98450", "#5c4630"], "tableCol": "#8a6a44", "chairCol": "#4a3a2c", "tables": 0},
-  {"name": "Come Sempre", "sign": "Come Sempre", "sub": "", "at": [-234.6, 53.3], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#1f5a34", "text": "#fbf2dc", "glass": ["#e2b87c", "#b98f58", "#5c4630"], "awning": "#b32a1e", "tableCol": "#e9e2d2", "chairCol": "#6a2a20", "tables": 0},
+  { name: 'Come Sempre', custom: 'comesempre', at: [-234.6, 53.3], len: 9 },
   {"name": "The House of Döner", "sign": "The House of Döner", "sub": "", "at": [-122.4, 194.1], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
   {"name": "Café Bar Mojo", "sign": "Café Bar Mojo", "sub": "", "at": [-220.6, -230.1], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2d3b34", "text": "#f4ecd8", "glass": ["#e0b980", "#b98f58", "#6a4e32"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
   {"name": "Eiscafé Venedig", "sign": "Eiscafé Venedig", "sub": "", "at": [-17.8, -55.4], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#d8587a", "text": "#fffaf2", "glass": ["#f1d0bc", "#d7a88e", "#7a5a4a"], "umbrella": "#f6a9bd", "tableCol": "#f4eee6", "chairCol": "#d8587a", "tables": 0},
