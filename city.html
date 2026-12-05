@@ -1667,6 +1667,12 @@ function restyle(ref, st) {
     g.setTransform(ppm, 0, 0, -ppm, W.ax, W.ay + W.hpx + W.bot * ppm);          // y = 0 at the ground
     paintWall(g, W, ctx); g.restore();
   }
+  // st.open = [x0, x1, z0, z1, h]: open ground floor (arcade) — the walls are see-through there up to h
+  const opened = [];
+  if (st.open) { const [ox0, ox1, oz0, oz1, oh] = st.open;
+    for (const W of walls) { let ua = 1e9, ub = -1e9;
+      for (let u = 0; u <= W.L; u += 0.05) { const x = W.o[0] + W.ux[0] * u, z = W.o[1] + W.ux[1] * u; if (x > ox0 && x < ox1 && z > oz0 && z < oz1) { ua = Math.min(ua, u); ub = Math.max(ub, u); } }
+      if (ub - ua > 0.5) { g.clearRect(W.ax + ua * ppm, W.ay + W.hpx - (oh - W.bot) * ppm, (ub - ua) * ppm, (oh - W.bot) * ppm + 3); opened.push([W, ua, ub]); } } }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   { const P = [], U = [];
     for (const W of walls) for (let k = 0; k < W.T.length; k += 4) {
@@ -1675,7 +1681,8 @@ function restyle(ref, st) {
       U.push((W.ax + ul * ppm) / AW, 1 - (W.ay + W.hpx - (yy - W.bot) * ppm) / AH);
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, alphaTest: st.open ? 0.5 : 0 })); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
+  if (st.open) arcade(ctx, opened);
   // 3. roof skin (+ tower pyramid)
   if (st.roof !== false) {
     const r = st.roof || {}, main = [], alt = [];
@@ -1726,6 +1733,34 @@ function restyle(ref, st) {
   (window.__restyled ||= []).push({ name: st.name || b.id, bi, g0, walls: walls.map((W) => ({ o: W.o, n: W.n, ux: W.ux, L: W.L, top: W.top, wins: (W.wins || []).length })), grp });
   scene.add(grp); grp.updateMatrixWorld(true);
   return ctx;
+}
+// open arcade under a restyled building: oak posts with Y-braces along each cut wall, a beam on top, a dark
+// back wall and ceiling inside; the passage box goes into PASSAGES so collision lets people and cars through
+function arcade(ctx, opened) {
+  const { g0, grp, st } = ctx, [ox0, ox1, oz0, oz1, oh] = st.open, A = st.arcade || {};
+  PASSAGES.push([ox0, ox1, oz0, oz1]);
+  const wood = new THREE.MeshLambertMaterial({ color: A.wood || '#4a3324' }), dark = new THREE.MeshLambertMaterial({ color: A.inner || '#5b4a3c', side: THREE.DoubleSide });
+  const beam = (a, b, t) => { const L = a.distanceTo(b), m = new THREE.Mesh(new THREE.BoxGeometry(t, t, L), wood); m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); m.castShadow = true; grp.add(m); };
+  const V = (W, u, y, e = -0.12) => new THREE.Vector3(W.o[0] + W.ux[0] * u + W.n[0] * e, g0 + y, W.o[1] + W.ux[1] * u + W.n[1] * e);
+  const ends = [];
+  for (const [W, ua, ub] of opened) {
+    const n = Math.max(1, Math.round((ub - ua) / 2.2)), posts = [];
+    for (let k = 0; k <= n; k++) posts.push(ua + 0.12 + (ub - ua - 0.24) * k / n);
+    beam(V(W, ua, oh - 0.13), V(W, ub, oh - 0.13), 0.26);
+    for (const u of posts) {
+      beam(V(W, u, -0.5), V(W, u, oh - 0.2), 0.24);
+      const q = V(W, u, 0); addCircle(q.x, q.z, 0.16);
+      for (const s of [-1, 1]) if (u + s * 0.7 > ua && u + s * 0.7 < ub) beam(V(W, u, oh - 0.85), V(W, u + s * 0.7, oh - 0.2), 0.13);
+    }
+    ends.push(V(W, ua, 0, 0), V(W, ub, 0, 0));
+  }
+  // dark ceiling and the back (inner) wall across the box
+  const yC = g0 + oh - 0.02, cg = new THREE.PlaneGeometry(ox1 - ox0, oz1 - oz0); cg.rotateX(Math.PI / 2);
+  const ceil = new THREE.Mesh(cg, dark); ceil.position.set((ox0 + ox1) / 2, yC, (oz0 + oz1) / 2); grp.add(ceil);
+  for (const [bx, bz0, bz1] of A.back || []) {
+    const wg = new THREE.PlaneGeometry(Math.abs(bz1 - bz0), oh + 1); wg.rotateY(Math.PI / 2);
+    const w = new THREE.Mesh(wg, dark); w.position.set(bx, g0 + (oh - 1) / 2, (bz0 + bz1) / 2); grp.add(w); addSeg(bx, bz0, bx, bz1);
+  }
 }
 // paint one wall (y = 0 at the ground, x along the wall seen from outside)
 function paintWall(g, W, ctx) {
@@ -1883,6 +1918,7 @@ function fw(at, o = {}) {
     doors: o.door === false ? [] : [{ u: 0.5, w: 1.1, h: 2.2, col: '#5a3b27', ...(o.door || {}) }],
     roof: o.roof || { kind: 'tiles' }, dormers: o.dormers, ledges: o.ledges, bands: o.bands, name: o.name };
   if (o.lift) st.lift = o.lift;
+  if (o.open) { st.open = o.open; st.arcade = o.arcade; }
   return restyle(at, st);
 }
 function oldTown() {
@@ -1909,7 +1945,10 @@ function oldTown() {
   fw([-182.6, -10.6], { name: 'Lange Straße 18', timber: 'none', col: '#ece3c6', shutter: '#355f3e', win: [0.95, 1.3] });
   fw([-85, -179], { name: 'Stiftshof', timber: 'none', col: '#f0e6c8', win: [1.0, 1.35], fh: 3.0, gf: 3.2, roof: { kind: 'tiles' }, dormers: { w: 0.9, h: 1.0, bay: 3.2, col: '#f0e6c8', roofCol: '#a24a2c' } });
   // around the Martinskirche (photos 74, "Corbeil-Essonnes-Platz 4 (Sindelfingen)")
-  fw([-151.9, -227.9], { name: 'Propstei', pal: 'black', timber: 'upper', shutter: '#3c6a45', roof: { kind: 'tiles', tint: '#ffe0c0' }, dormers: { w: 1.0, h: 1.1, bay: 3.6, col: '#f1f0eb', roofCol: '#b5572e' } });
+  fw([-151.9, -227.9], { name: 'Propstei', pal: 'black', timber: 'upper', shutter: '#3c6a45', roof: { kind: 'tiles', tint: '#ffe0c0' }, dormers: { w: 1.0, h: 1.1, bay: 3.6, col: '#f1f0eb', roofCol: '#b5572e' },
+    // the ground floor beside the church is an open arcade on oak posts with Y-braces: the way through to the courtyard
+    // and the Heilpflanzengarten (Google Maps 3D / street photos, viewed only)
+    open: [-161.4, -157.9, -233.5, -219, 2.9], arcade: { wood: '#3a2a1f', inner: '#6b5b4b', back: [[-161.45, -232.2, -220.0]] } });
   restyle([-184.1, -245.1], { name: 'Corbeil-Essonnes-Platz 4', seed: 1895, wall: { kind: 'brick' },
     zones: [{ y0: -2, y1: 0.9, mat: { kind: 'ashlar', cols: ['#c8b38e', '#bfa985', '#d1bd97'], mortar: '#b9ab90' } }],
     timber: [{ pal: PALS.darkbrown, levels: [[9.4, 'top']] }],
@@ -2986,7 +3025,21 @@ const circles = [];   // [x, z, r]
 let segStamp, circStamp, stamp = 1;
 const ckey = (ix, iz) => ix * 100003 + iz;
 function gridCell(ix, iz) { const k = ckey(ix, iz); let c = grid.get(k); if (!c) { c = { s: [], c: [] }; grid.set(k, c); } return c; }
+// open ground-floor passages (arcades): [x0, x1, z0, z1]; wall segments crossing one are cut out of it
+const PASSAGES = [];
 function addSeg(ax, az, bx, bz) {
+  for (const [x0, x1, z0, z1] of PASSAGES) {          // Liang-Barsky: the part of the segment inside the box
+    let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
+    for (const [pp, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dz, az - z0], [dz, z1 - az]]) {
+      if (Math.abs(pp) < 1e-9) { if (q < 0) { t0 = 1; t1 = 0; } continue; }
+      const r = q / pp; if (pp < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r);
+    }
+    if (t1 - t0 > 1e-4) {
+      if (t0 > 1e-4) addSeg(ax, az, ax + dx * t0, az + dz * t0);
+      if (t1 < 1 - 1e-4) addSeg(ax + dx * t1, az + dz * t1, bx, bz);
+      return;
+    }
+  }
   const id = segs.length; segs.push([ax, az, bx, bz]);
   for (let ix = Math.floor(Math.min(ax, bx) / CELL); ix <= Math.floor(Math.max(ax, bx) / CELL); ix++)
     for (let iz = Math.floor(Math.min(az, bz) / CELL); iz <= Math.floor(Math.max(az, bz) / CELL); iz++) gridCell(ix, iz).s.push(id);
