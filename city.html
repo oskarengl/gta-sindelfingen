@@ -3406,9 +3406,10 @@ function carMat(c) { if (!carMats.has(c)) carMats.set(c, new THREE.MeshLambertMa
 // ---- premade models (Kenney Car Kit + Mini Characters, CC0)
 const CAR_TYPES = ['sedan', 'suv', 'van', 'hatchback-sports', 'sedan-sports', 'suv-luxury', 'taxi', 'delivery', 'truck', 'police', 'ambulance', 'firetruck', 'garbage-truck', 'race'];
 const NPC_CAR_POOL = ['sedan', 'sedan', 'sedan', 'suv', 'suv', 'van', 'hatchback-sports', 'sedan-sports', 'suv-luxury', 'taxi', 'delivery', 'truck', 'police', 'garbage-truck'];
-const CHAR_TYPES = ['female-a', 'female-b', 'female-c', 'female-d', 'female-e', 'female-f', 'male-a', 'male-b', 'male-c', 'male-d', 'male-e', 'male-f', 'male-g', 'worker'];
+// people: Quaternius animated characters (CC0, poly.pizza; assets/people/q/CREDITS.txt), real adult proportions
+const CHAR_TYPES = ['Casual_Character', 'Man', 'Hoodie_Character', 'Woman_Casual', 'Woman_in_Dress', 'Business_Man', 'Man_in_Suit', 'Worker', 'Woman', 'Woman_in_Tank_Top', 'Punk', 'Beach_Character'];
 const MODELS = { cars: {}, chars: {} };
-let CAR_SCALE = 1, CHAR_SCALE = 1;
+let CAR_SCALE = 1; const CHAR_SCALE = {};
 const blobTex = (() => {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
   const gr = g.createRadialGradient(32, 32, 4, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -3422,14 +3423,24 @@ async function loadModels() {
   const load = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
   await Promise.all([
     ...CAR_TYPES.map(async (t) => { MODELS.cars[t] = (await load(`assets/cars/${t}.glb`)).scene; }),
-    ...CHAR_TYPES.map(async (t) => { MODELS.chars[t] = await load(`assets/people/character-${t}.glb`); }),
+    ...CHAR_TYPES.map(async (t) => { MODELS.chars[t] = await load(`assets/people/q/${t}.glb`); }),
   ]);
   for (const s of Object.values(MODELS.cars)) s.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const sb = new THREE.Box3().setFromObject(MODELS.cars.sedan), size = sb.getSize(new THREE.Vector3());
   // Kenney cars are toy-proportioned (short and fat): scale by WIDTH so they match real cars in the scan
   CAR_SCALE = 1.95 / size.x;
-  const cb = new THREE.Box3().setFromObject(MODELS.chars['male-a'].scene);
-  CHAR_SCALE = 1.5 / (cb.max.y - cb.min.y); // big chibi heads: a bit smaller than real people, or they look huge
+  for (const t of CHAR_TYPES) {                 // every character 1.62-1.85 m tall, whatever its export scale
+    const src = MODELS.chars[t]; src.scene.updateMatrixWorld(true);
+    const cb = new THREE.Box3(); src.scene.traverse((o) => { if (o.isSkinnedMesh) { o.computeBoundingBox(); cb.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); if (cb.isEmpty()) cb.setFromObject(src.scene); const tall = /Woman/.test(t) ? 1.66 : 1.78;
+    CHAR_SCALE[t] = tall / (cb.max.y - cb.min.y);
+    // clip names differ per rig ("CharacterArmature|Walk", "HumanArmature|Female_Walk"): map to idle/walk/sprint/die
+    src.byRole = {};
+    for (const clip of src.animations) {
+      const n = clip.name.split('|').pop().replace(/^(Man|Female)_/, '');
+      const role = { Idle: 'idle', Walk: 'walk', Run: 'sprint', Death: 'die' }[n];
+      if (role) src.byRole[role] = clip;
+    }
+  }
 }
 function makeCarMesh(type) {
   const g = new THREE.Group();
@@ -3585,11 +3596,11 @@ function makePedMesh(shirt = pick(SHIRTS), pants = pick(PANTS), skin = pick(SKIN
 function makeCharacter(type = pick(CHAR_TYPES)) {
   const src = MODELS.chars[type];
   const model = SkeletonUtils.clone(src.scene);
-  model.scale.setScalar(CHAR_SCALE);
+  model.scale.setScalar(CHAR_SCALE[type]);
   model.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   const g = new THREE.Group(); g.add(model); g.add(blob(0.9, 0.9));
   const mixer = new THREE.AnimationMixer(model), acts = {};
-  for (const clip of src.animations) acts[clip.name] = mixer.clipAction(clip);
+  for (const [role, clip] of Object.entries(src.byRole)) acts[role] = mixer.clipAction(clip);
   if (acts.die) { acts.die.setLoop(THREE.LoopOnce); acts.die.clampWhenFinished = true; }
   g.userData = { mixer, acts, cur: null };
   setAnim(g, 'idle', 0);
@@ -4143,7 +4154,7 @@ async function init(real, token) {
     scene.fog = new THREE.Fog(SKY, 350, 1800);
     camera.far = 3000; camera.updateProjectionMatrix();
   }
-  player.mesh = makeCharacter('male-c'); scene.add(player.mesh);
+  player.mesh = makeCharacter('Hoodie_Character'); scene.add(player.mesh);
   buildCity();
   segStamp = new Int32Array(segs.length + 8);
   circStamp = new Int32Array(200000);
