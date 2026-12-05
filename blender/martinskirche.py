@@ -13,8 +13,8 @@ B = os.path.dirname(os.path.abspath(__file__))
 
 # ---------------------------------------------------------------- materials
 sand = material('sandstone', tex_rubble('sandstone', ['#c4b596', '#b6a789', '#cdbfa1', '#ab9d82', '#c0af8f', '#a09480', '#b9ab90'], '#cfc5ae', metres=4), metres=4)
-dress = material('dressed', tex_flat('dressed', '#d6cbb0', 0.05), metres=2)
-roofm = material('roof_tiles', tex_tiles('roof_dark', '#6e4a3c'), rough=0.8, metres=4)
+dress = material('dressed', tex_flat('dressed', '#cbc0a6', 0.05), metres=2)
+roofm = material('roof_tiles', tex_tiles('roof_dark', '#5b4c45'), rough=0.8, metres=4)
 slate = material('slate', tex_tiles('slate', '#4a5058', row=0.22, col=0.3), rough=0.6, metres=3)
 glass = material('glass', color='#2f3a44', rough=0.15, metal=0.3)
 louvre = material('louvre', color='#3a3029', rough=0.9)
@@ -51,15 +51,19 @@ gable_fill('annex_gable', -7.4, 0.4, AN, 15.6, 8.4, 11.3, sand, axis='y')
 box('plinth', X0 - 0.12, AS - 0.12, 0, X1, AN + 0.12, 0.6, dress)
 
 # ---------------------------------------------------------------- tower (south of the east end)
-TX0, TX1, TY0, TY1, TTOP = -6.2, 1.2, -16.8, -8.7, 28.4
+TX0, TX1, TY0, TY1, TTOP = -6.2, 1.2, -16.8, -8.7, 31.0
 tower = box('tower', TX0, TY0, 0, TX1, TY1, TTOP, sand)
-for z in (17.5, 20.55, 24.55, TTOP - 0.05):
+for z in (25.6, TTOP - 0.05):
     box('tower_ledge', TX0 - 0.18, TY0 - 0.18, z - 0.22, TX1 + 0.18, TY1 + 0.18, z, dress)
-pyramid('spire', (TX0 + TX1) / 2, (TY0 + TY1) / 2, max(TX1 - TX0, TY1 - TY0) + 0.9, TTOP, 31.9, slate)
+SP = 39.6   # steep slate spire (tower 42 m with the cross)
+pyramid('spire', (TX0 + TX1) / 2, (TY0 + TY1) / 2, max(TX1 - TX0, TY1 - TY0) + 0.7, TTOP, SP, slate)
 cx, cy = (TX0 + TX1) / 2, (TY0 + TY1) / 2
-sphere('ball', (cx, cy, 32.25), 0.35, gold)
-box('cross_v', cx - 0.05, cy - 0.05, 32.5, cx + 0.05, cy + 0.05, 34.0, gold)
-box('cross_h', cx - 0.45, cy - 0.05, 33.25, cx + 0.45, cy + 0.05, 33.35, gold)
+for (gx, gy, ax) in ((cx, TY0 - 0.2, 'x'), (cx, TY1 + 0.2, 'x'), (TX0 - 0.2, cy, 'y'), (TX1 + 0.2, cy, 'y')):   # small gables at the spire foot
+    if ax == 'x': gable_roof('spire_gable', gx - 1.1, gx + 1.1, gy - 1.6, gy + 1.6, TTOP + 0.1, TTOP + 2.0, slate, axis='y', over=0.15, end_over=0.0); gable_fill('spire_gf', gx - 1.0, gx + 1.0, gy - 1.5, gy + 1.5, TTOP, TTOP + 1.8, sand, axis='y')
+    else: gable_roof('spire_gable', gx - 1.6, gx + 1.6, gy - 1.1, gy + 1.1, TTOP + 0.1, TTOP + 2.0, slate, axis='x', over=0.15, end_over=0.0); gable_fill('spire_gf', gx - 1.5, gx + 1.5, gy - 1.0, gy + 1.0, TTOP, TTOP + 1.8, sand, axis='x')
+sphere('ball', (cx, cy, SP + 0.3), 0.32, gold)
+box('cross_v', cx - 0.05, cy - 0.05, SP + 0.5, cx + 0.05, cy + 0.05, SP + 2.2, gold)
+box('cross_h', cx - 0.45, cy - 0.05, SP + 1.45, cx + 0.45, cy + 0.05, SP + 1.55, gold)
 
 # ---------------------------------------------------------------- openings
 walls = {
@@ -79,7 +83,7 @@ for nm, ob, wall in (('as', aisle_s, 'aisle_S'), ('an', aisle_n, 'aisle_N')):
     for k in range(7):
         u = 2.4 + k * 4.4
         if nm == 'as' and u > L - 8.5: continue      # tower stands against the east end of the south aisle
-        o.add(walls[wall], u if nm == 'as' else L - u, 3.0, arch_outline(1.05, 2.3))
+        o.add(walls[wall], u if nm == 'as' else L - u, 2.6, arch_outline(1.3, 2.9))
     o.apply(nm + '_op')
 sp = Openings(aisle_s, wood, dress); sp.add(walls['aisle_S'], 9.0, 0.6, arch_outline(1.9, 3.3), inset=0.6, surround=0.28); sp.apply('south_portal')
 # west portal: recessed round-arched door in the nave front
@@ -93,25 +97,35 @@ tw = {
 to = Openings(tower, louvre, dress)
 for f, w in tw.items():
     Lw = TX1 - TX0 if f in 'SN' else TY1 - TY0
-    for n, z, h, wd in ((5, 25.2, 2.2, 0.62), (4, 21.2, 2.5, 0.78)):
+    for n, z, h, wd in ((5, 27.1, 2.7, 0.7),):
         span = Lw - 1.8
         for k in range(n):
             to.add(w, 0.9 + span * (k + 0.5) / n, z, arch_outline(wd, h), inset=0.5, surround=0.1, proj=0.05)
     if f != 'N':
-        for z in (9.0, 14.0): to.add(w, Lw / 2, z, arch_outline(0.28, 1.0), inset=0.4, surround=0.08)
+        for z in (8.0, 13.0, 18.0): to.add(w, Lw / 2, z, arch_outline(0.28, 1.0), inset=0.4, surround=0.08)
 to.apply('tower_op')
 for f, w in tw.items():
     if f == 'N': continue
     Lw = TX1 - TX0 if f in 'SN' else TY1 - TY0
-    c = w.p(Lw / 2, 18.8, 0.06)
+    c = w.p(Lw / 2, 23.4, 0.06)
     cylinder_y('clock_ring', tuple(c), 1.15, 0.1, blue, axis=tuple(w.n))
-    cylinder_y('clock_face', tuple(w.p(Lw / 2, 18.8, 0.12)), 1.0, 0.04, red, axis=tuple(w.n))
+    cylinder_y('clock_face', tuple(w.p(Lw / 2, 23.4, 0.12)), 1.0, 0.04, red, axis=tuple(w.n))
     for ang, ln in ((60, 0.75), (-30, 0.55)):
         a = math.radians(ang); d = w.u * math.cos(a) + Vector((0, 0, 1)) * math.sin(a)
-        p0 = w.p(Lw / 2, 18.8, 0.16); p1 = p0 + d * ln
+        p0 = w.p(Lw / 2, 23.4, 0.16); p1 = p0 + d * ln
         bm = bmesh.new(); s = w.n.cross(d).normalized() * 0.05
         vs = [bm.verts.new(p) for p in (p0 - s, p1 - s, p1 + s, p0 + s)]; bm.faces.new(vs)
         obj_from_bm('clock_hand', bm, gold)
+
+# pilaster strips (Lisenen) between the aisle windows and on the main apse
+for k in range(8):
+    x = X0 + 0.2 + k * 4.4
+    if x < X1 - 0.5: box('lisene_n', x - 0.25, AN, 0.6, x + 0.25, AN + 0.12, AISLE_E - 0.1, dress)
+    if x < TX0 - 0.3: box('lisene_s', x - 0.25, AS - 0.12, 0.6, x + 0.25, AS, AISLE_E - 0.1, dress)
+for ang in (-60, -20, 20, 60):
+    a = math.radians(ang); px, py = X1 - 0.05 + 4.0 * math.cos(a), -2.0 + 4.0 * math.sin(a)
+    ob = box('apse_lisene', -0.22, -0.08, 0.6, 0.22, 0.08, CLER - 1.3, dress); ob.location = (px, py, 0); ob.rotation_euler = (0, 0, a + math.pi / 2)
+part_cyl('apse_frieze', X1 - 0.05, -2.0, 4.14, CLER - 1.65, CLER - 1.25, dress)
 
 # ---------------------------------------------------------------- export + preview
 out = os.path.join(ROOT, 'assets', 'landmarks', 'martinskirche.glb')
@@ -119,7 +133,7 @@ export_glb(out)
 if 'nopreview' not in sys.argv:
     P = os.path.join(B, 'preview')
     preview([
-        (os.path.join(P, 'martin_se.png'), (38, -52, 14), (-12, -4, 12), 30),
+        (os.path.join(P, 'martin_se.png'), (42, -60, 16), (-12, -4, 15), 28),
         (os.path.join(P, 'martin_nw.png'), (-72, 40, 18), (-14, -2, 10), 32),
         (os.path.join(P, 'martin_sw.png'), (-60, -48, 6), (-14, -6, 12), 28),
     ])
