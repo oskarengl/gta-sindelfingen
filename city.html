@@ -2316,18 +2316,22 @@ function buildRestyled() {
       x /= ctx.walls.length; z /= ctx.walls.length; const F = { o: [x, z], ux: W0.ux, n: W0.n }, A = new SolidAcc(ctx.g0);
       A.box(F, -0.1, 0.1, top, top + 5.5, -0.1, 0.1, '#cfd2d4'); A.box(F, -1.1, 1.1, top + 3.6, top + 3.8, -0.1, 0.1, '#cfd2d4'); ctx.grp.add(A.mesh()); } });
   // ---- Christuskirche (Protestant, 1960s, Goldberg side): red brick nave in a white concrete frame, glazed base, a slim
-  // free-standing beige concrete campanile (not in LoD2 or OSM, so missing here) ("Christuskirche Sindelfingen 05")
-  restyle('DEBW_001000spCAd', { name: 'Christuskirche', seed: 1961, wall: { kind: 'brick', cols: ['#9a4a36', '#8f4230', '#a5553e', '#874030'] },
-    quoins: { col: '#e9e6de', w: 0.45, h: 99 }, ledges: [{ y: 'top', any: true, h: 0.45, d: 0.3, col: '#ecebe5' }],
-    zones: [{ y0: -2, y1: 2.6, mat: { kind: 'concrete', col: '#e6e3da' } }],
-    rows: [{ kind: 'ribbon', y: 0.3, h: 2.0, minL: 6, margin: 0.8, mull: 1.1, frame: '#e9e6de' }],
-    doors: [{ w: 2.0, h: 2.3, col: '#5a4a3a', glass: true }], roof: { kind: 'dark' } });
-  // the slim twin-slab concrete campanile ("Blick auf die Christuskirche Sindelfingen 01", "Christuskirche Sindelfingen 10")
-  // is not in LoD2: two 28 m sand-coloured slabs with a dark gap, placed beside the annex on its longest wall
-  restyle('DEBW_001000spJgA', { name: 'Christuskirche (annex)', seed: 1960, wall: { kind: 'concrete', col: '#d8c9a4' }, rows: [], doors: [], roof: { kind: 'gravel' },
-    extras: (ctx) => { const W = ctx.walls.reduce((a, w) => w.L > a.L ? w : a, ctx.walls[0]); const u = W.L + 2.5;
-      ctx.acc.box(W, u, u + 3.0, 0, 28, 1.0, 2.2, '#d8c48a'); ctx.acc.box(W, u, u + 3.0, 0, 28, 2.7, 3.9, '#d8c48a');
-      ctx.acc.box(W, u + 0.2, u + 2.8, 22, 26, 2.2, 2.7, '#2a2a2a'); ctx.acc.box(W, u + 1.4, u + 1.6, 28, 31, 2.35, 2.55, '#cfd2d4'); ctx.acc.box(W, u + 0.8, u + 2.2, 29.6, 29.8, 2.35, 2.55, '#cfd2d4'); } });
+  // beige concrete campanile (in LoD2 only as a 15.5 m stub) ("Christuskirche Sindelfingen 05")
+  // Blender model (blender/christuskirche.py): brick hall in a white frame, glazed base, pale copper tent roof, the real
+  // ~36 m campanile on the LoD2 stub south of the hall (LoD2 caps it at 15.5 m), white parish centre; restyles = fallback
+  glbLandmark('christuskirche', 'DEBW_001000spCAd', 'Christuskirche', () => {
+    restyle('DEBW_001000spCAd', { name: 'Christuskirche', seed: 1961, wall: { kind: 'brick', cols: ['#9a4a36', '#8f4230', '#a5553e', '#874030'] },
+      quoins: { col: '#e9e6de', w: 0.45, h: 99 }, ledges: [{ y: 'top', any: true, h: 0.45, d: 0.3, col: '#ecebe5' }],
+      zones: [{ y0: -2, y1: 2.6, mat: { kind: 'concrete', col: '#e6e3da' } }],
+      rows: [{ kind: 'ribbon', y: 0.3, h: 2.0, minL: 6, margin: 0.8, mull: 1.1, frame: '#e9e6de' }],
+      doors: [{ w: 2.0, h: 2.3, col: '#5a4a3a', glass: true }], roof: { kind: 'dark' } });
+    // the slim twin-slab concrete campanile ("Blick auf die Christuskirche Sindelfingen 01", "Christuskirche Sindelfingen 10")
+    // is not in LoD2: two 28 m sand-coloured slabs with a dark gap, placed beside the annex on its longest wall
+    restyle('DEBW_001000spJgA', { name: 'Christuskirche (annex)', seed: 1960, wall: { kind: 'concrete', col: '#d8c9a4' }, rows: [], doors: [], roof: { kind: 'gravel' },
+      extras: (ctx) => { const W = ctx.walls.reduce((a, w) => w.L > a.L ? w : a, ctx.walls[0]); const u = W.L + 2.5;
+        ctx.acc.box(W, u, u + 3.0, 0, 28, 1.0, 2.2, '#d8c48a'); ctx.acc.box(W, u, u + 3.0, 0, 28, 2.7, 3.9, '#d8c48a');
+        ctx.acc.box(W, u + 0.2, u + 2.8, 22, 26, 2.2, 2.7, '#2a2a2a'); ctx.acc.box(W, u + 1.4, u + 1.6, 28, 31, 2.35, 2.55, '#cfd2d4'); ctx.acc.box(W, u + 0.8, u + 2.2, 29.6, 29.8, 2.35, 2.55, '#cfd2d4'); } });
+  }, ['DEBW_001000spJgA', 'DEBW_001000spCAe']);
   // ---- Volksbank (Calwer Straße/Rathausplatz, new building): dark blue-grey block, window bands with coloured panels
   // ("Gebäude und Straßenansichten von Sindelfingen 02")
   { const rows = [{ kind: 'ribbon', y: 0.3, h: 3.0, minL: 5, margin: 0.6, mull: 2.2, frame: '#2e3240' }];
