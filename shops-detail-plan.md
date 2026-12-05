@@ -16,3 +16,5 @@ Findings so far
 - Reminder cron (session-only) re-prompts every 17 min to keep going.
 - Paulaner (sign + Biergarten pole + beer benches) done round 1. Bei Schwejk terrace added (`schwejk`) but NOT visible in 4 test views at (-516.9,-252.7): check pin/geocode and the real facade next.
 - Fráula Café: Maps gallery has no exterior photo (only interior/food/cakes); needs Street View elsewhere.
+
+- Sangam (Gartenstraße 24): only interior photos on Maps, no Street View at the pin; shop sits on the building's east wall facing the courtyard. Upgraded with a saffron awning only (no exterior reference). Camera tip: use `__dev.shots` from ~14 m along the wall normal; check `sg_top` overhead first when the facing side is unknown.
