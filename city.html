@@ -2547,6 +2547,15 @@ function powerPylons() {
     const bb = new THREE.Box3().setFromObject(src), size = bb.getSize(new THREE.Vector3());
     const wideX = size.x >= size.z;                         // the arms run along the model's wider axis
     const geos = []; src.traverse((o) => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); geos.push(g); } });
+    // the model's base is about twice as wide as the real masts' (their ~3 m pads in the aerial photo), so legs stood on
+    // streets: slim it along the line, and pull the lower half in to 11 % of the height (legs stay straight)
+    for (const g of geos) { const a = g.attributes.position, mx = (bb.min.x + bb.max.x) / 2, mz = (bb.min.z + bb.max.z) / 2;
+      for (let k = 0; k < a.count; k++) {
+        const fy = (a.getY(k) - bb.min.y) / size.y; let w = wideX ? a.getX(k) - mx : a.getZ(k) - mz, d = (wideX ? a.getZ(k) - mz : a.getX(k) - mx) * 0.65;
+        if (fy < 0.5) { w *= (0.055 - 0.030 * fy) / (0.092 - 0.104 * fy); d *= (0.055 - 0.024 * fy) / (0.072 - 0.058 * fy); }
+        a.setX(k, mx + (wideX ? w : d)); a.setZ(k, mz + (wideX ? d : w));
+      }
+      g.computeBoundingBox(); g.computeBoundingSphere(); }
     const steel = new THREE.MeshLambertMaterial({ color: 0x9aa0a3 });
     // arm tips in model units: vertices far out along the wide axis, clustered by height
     const tips = []; { const pts = [];
@@ -2559,15 +2568,6 @@ function powerPylons() {
       grp.scale.setScalar(k); grp.position.set(p.x - (bb.min.x + bb.max.x) / 2 * k, p.y - bb.min.y * k, p.z - (bb.min.z + bb.max.z) / 2 * k);
       const piv = new THREE.Group(); piv.position.set(p.x, 0, p.z); piv.rotation.y = p.dir + (wideX ? 0 : Math.PI / 2);
       grp.position.x -= p.x; grp.position.z -= p.z; piv.add(grp); scene.add(piv); piv.updateMatrixWorld(true);
-    // the model's base is about twice as wide as the real masts' (their ~3 m pads in the aerial photo), so legs stood on
-    // streets: slim it along the line, and pull the lower half in to 11 % of the height (legs stay straight)
-    for (const g of geos) { const a = g.attributes.position, mx = (bb.min.x + bb.max.x) / 2, mz = (bb.min.z + bb.max.z) / 2;
-      for (let k = 0; k < a.count; k++) {
-        const fy = (a.getY(k) - bb.min.y) / size.y; let w = wideX ? a.getX(k) - mx : a.getZ(k) - mz, d = (wideX ? a.getZ(k) - mz : a.getX(k) - mx) * 0.65;
-        if (fy < 0.5) { w *= (0.055 - 0.030 * fy) / (0.092 - 0.104 * fy); d *= (0.055 - 0.024 * fy) / (0.072 - 0.058 * fy); }
-        a.setX(k, mx + (wideX ? w : d)); a.setZ(k, mz + (wideX ? d : w));
-      }
-      g.computeBoundingBox(); g.computeBoundingSphere(); }
       // attachment points: both ends of every arm level, plus the peak for the earth wire
       const ry = piv.rotation.y, ax = wideX ? Math.cos(ry) : Math.sin(ry), az = wideX ? -Math.sin(ry) : Math.cos(ry);   // the model's arm axis in the world
       p.att = tips.map((t) => [-1, 1].map((sg) => new THREE.Vector3(p.x + ax * sg * t.w * k * 0.97, p.y + (t.y0 - bb.min.y) * k - 1.2, p.z + az * sg * t.w * k * 0.97))).flat();
