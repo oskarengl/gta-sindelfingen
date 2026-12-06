@@ -222,3 +222,5 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Done: City Elsaesser Untere Vorstadt 13-15 (OSM point -188.6,111.1, facade faces east).
 
 - Ana Nails & Kosmetik (Lange Str. 5): built as custom builder `ananails` (Maps photo 10/2024). Time for Beauty: skipped, only interior photos.
+
+- Weinkult (Untere Vorstadt 10): custom builder `weinkult` (Maps photo 11/2023); placed beside Funzel from the pin, position approximate. Haar Cos: skipped (street-view only). Tooling note: when the in-app browser hangs, headless Chrome via global playwright works (scratchpad shoot.js idea: channel chrome, swiftshader args, __dev.cam + __dev.grab).
