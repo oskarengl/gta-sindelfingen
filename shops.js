@@ -1387,6 +1387,44 @@ const CUSTOM = {
     for (const u of [0.3 + lw * 0.5, len - 0.9]) { put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 0.04), M('#cfcdc6')), u, 0.1, 3.4); put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.06), M('#7d8a92')), u, 0.14, 3.4); }   // upper windows with shutters
     return grp;
   },
+  // Paul's bar, Untere Vorstadt 2A courtyard (Maps photos 05/2022, 06/2022, 11/2022, viewed only): off-white plaster front, two dark-framed mullioned windows with
+  // warm light, centre wooden door with arched glazing and four orange sandstone steps with a rail, round blue "Paul's" sign above, wall lanterns,
+  // white-shuttered upper windows; cobbled forecourt with white parasols, round tables and brown chairs.
+  pauls(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const ww = 1.7, wh = 1.55, dw = 1.0, cx = len / 2;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 3.8, 0.06), M('#ebe8df')), cx, 0.06, 1.9);                                        // off-white plaster
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.4, 0.12), M('#8c8a84')), cx, 0.1, 0.2);                                         // stone plinth
+    const wtex = canvasTex(THREE, ww, wh, 70, (g) => { R(g, 0, 0, ww, wh, '#2b2a2a'); R(g, 0.07, 0.07, ww - 0.07, wh - 0.07, '#e8b45e'); R(g, 0.07, 0.07, ww - 0.07, 0.45, '#8a5a2c');
+      for (const x of [ww * 0.5]) R(g, x - 0.03, 0.07, x + 0.03, wh, '#2b2a2a'); R(g, 0.07, wh * 0.62 - 0.03, ww - 0.07, wh * 0.62 + 0.03, '#2b2a2a');
+      g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.6, 0.1); g.lineTo(0.2, wh - 0.1); g.lineTo(0.1, wh - 0.1); g.fill(); });
+    for (const k of [-1, 1]) put(new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), new THREE.MeshBasicMaterial({ map: wtex })), cx + k * (dw / 2 + 0.45 + ww / 2), 0.2, 1.55);
+    const dtex = canvasTex(THREE, dw, 2.2, 70, (g) => { R(g, 0, 0, dw, 2.2, '#5a3a1e'); R(g, 0.08, 0.08, dw - 0.08, 2.1, '#a8703a'); R(g, 0.15, 1.45, dw - 0.15, 2.0, '#d9a85a'); g.fillStyle = '#d9a85a'; g.beginPath(); g.arc(dw / 2, 1.95, dw / 2 - 0.15, 0, 7); g.fill(); R(g, dw / 2 - 0.02, 1.4, dw / 2 + 0.02, 2.1, '#5a3a1e'); R(g, 0.15, 0.2, dw - 0.15, 1.3, '#9a622f'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(dw, 2.2), new THREE.MeshLambertMaterial({ map: dtex })), cx, 0.2, 1.3);
+    for (let k = 0; k < 4; k++) put(new THREE.Mesh(new THREE.BoxGeometry(dw + 0.5, 0.17, 0.32), M('#c58a5a')), cx, 0.3 + k * 0.3, 0.07 + (3 - k) * 0.17);    // orange sandstone steps
+    for (const s of [-1, 1]) put(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.9), M('#2b2a2a')), cx + s * (dw / 2 + 0.3), 0.55, 0.62);
+    const sgn = canvasTex(THREE, 0.8, 0.8, 100, (g) => { g.fillStyle = '#e8e6df'; g.beginPath(); g.arc(0.4, 0.4, 0.4, 0, 7); g.fill(); g.fillStyle = '#12356f'; g.beginPath(); g.arc(0.4, 0.4, 0.35, 0, 7); g.fill(); g.save(); g.scale(1, -1); g.fillStyle = '#f4f1e6'; g.font = 'italic bold 0.2px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText("Paul's", 0.4, -0.4); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshBasicMaterial({ map: sgn, transparent: true })), cx, 0.2, 2.95);
+    for (const k of [-1, 1]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.16), new THREE.MeshBasicMaterial({ color: '#ffd89a' })), cx + k * (dw / 2 + 0.3), 0.22, 2.2); }   // wall lanterns
+    for (const k of [-1, 0, 1]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.04), M('#d8d6d0')), cx + k * 1.9, 0.1, 3.5); put(new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.0, 0.05), M('#3e4b55')), cx + k * 1.9, 0.14, 3.5); }   // upper windows + shutters
+    const cob = canvasTex(THREE, 9, 6, 40, (g) => { R(g, 0, 0, 9, 6, '#8d8b86'); for (let r = 0; r < 24; r++) for (let c = 0; c < 36; c++) { const v = 118 + ((r * 7 + c * 13) % 5) * 7; R(g, c * 0.25 + (r % 2) * 0.12, r * 0.25, c * 0.25 + (r % 2) * 0.12 + 0.22, r * 0.25 + 0.22, 'rgb(' + v + ',' + (v - 2) + ',' + (v - 6) + ')'); } });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), new THREE.MeshLambertMaterial({ map: cob })); put(cp, cx, 2.4, 0.05); cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2;   // cobbled forecourt
+    for (const u of [cx - 3.4, cx + 3.4]) {                                                                                       // white parasols
+      put(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), M('#cfcfcf')), u, 2.8, 1.2);
+      put(new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.5, 10, 1, true), new THREE.MeshLambertMaterial({ color: '#f1efe8', side: THREE.DoubleSide })), u, 2.8, 2.45);
+    }
+    for (const [u, d] of [[cx - 3.4, 2.8], [cx + 3.4, 2.8], [cx - 1.9, 4.4], [cx + 1.9, 4.4]]) {                                  // round tables with chairs
+      put(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 12), M('#5a3b25')), u, d, 0.74);
+      put(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 6), M('#2b2a2a')), u, d, 0.37);
+      for (const a of [0.6, 2.2, 3.8, 5.4]) { const c = put(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.42), M('#6b4630')), u + Math.cos(a) * 0.65, d + Math.sin(a) * 0.65, 0.45); put(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.05), M('#6b4630')), u + Math.cos(a) * 0.82, d + Math.sin(a) * 0.82, 0.7); }
+    }
+    return grp;
+  },
   // Coiffeur Erdal, Poststrasse (Maps photos 01/2018, 01/2024, viewed only): modern concrete-grey front, tall dark glass front with round mint-grey pillars,
   // dark band with metal "COIFFEUR ERDAL" letters, white strips "Haarverlaengerung" and "Nagelmodellage" with red dots either side, grey planters with shrubs.
   erdal(env, spec) {
@@ -1618,6 +1656,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: "Paul's", custom: 'pauls', hand: true, at: [-135, 108], len: 7, h: 3.8 },
   { name: 'Friseur Giuseppe', custom: 'giuseppe', hand: true, at: [-227.7, 136.6], len: 6.2, h: 3.8 },
   { name: "Enrique's Schnittraum", custom: 'enrique', hand: true, at: [-210.6, 91.4], len: 6.5, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, at: [-157.5, 158.5], len: 9, h: 3.6 },
