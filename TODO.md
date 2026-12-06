@@ -45,7 +45,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - [ ] 28. **Roofs in general**: the aerial-photo roof texture and our own walls sometimes don't go together. Where it looks bad, build our own roof instead.
 
 ## G. Last item, but important
-- [ ] 29. **The player's car** still looks like the first version (coloured blocks stuck together). It needs a lot more attention: it should look cool and good, since you see it all the time. (Check first whether the "realistic cars" work from the other chat already exists somewhere.)
+- [x] 29. **The player's car** (done 2026-12-06: no "realistic cars" work found on this PC, so `makeHeroCar()` builds a sporty coupé: curved body with wheel arches, clear-coat paint with sky reflections, dark glasshouse, 10-spoke alloys, red callipers, LED lights on the body surface, light bar, exhausts, BB plates. `?oldcar` = old Kenney car, `__HERO.paint("#hex")` recolours) still looks like the first version (coloured blocks stuck together). It needs a lot more attention: it should look cool and good, since you see it all the time. (Check first whether the "realistic cars" work from the other chat already exists somewhere.)
 
 ## Already with the shop session (2026-12-06)
 - Wettbachplatz: bushes in the wrong places.
