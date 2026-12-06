@@ -1891,6 +1891,32 @@ const CUSTOM = {
     const bm = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 1.6), new THREE.MeshLambertMaterial({ map: bs, side: THREE.DoubleSide })); put(bm, len - 0.3, 0.7, 3.0); bm.rotation.y = ry + Math.PI / 2;
     return grp;
   },
+  // Cityfriseur Gert Held, Ziegelstrasse (Maps Street View 08/2024, viewed only): grey-clad shop front, long mid-grey fascia with white
+  // "GERT HELD Cityfriseur" in pink-white letters and a white WELLA logo at the right end, tall white-framed windows filled with hair-model posters,
+  // a red-white "Z1" sign over the right window, small blue "Hairdreams" blade sign by the door, A-board on the cobbles.
+  held(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Gert Held', custom: undefined, sign: ' ', fascia: '#8e9398', frame: '#e8e8e6', glassFrame: '#e8e8e6', glass: ['#f4d9dc', '#c9a9ae', '#6a5558'], glow: 0.85, bayW: 2.2, door: 0.6, signH: 0.05 });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    // grey fascia band with lettering
+    const fw = len * 0.95, fh = 0.62, ft = canvasTex(THREE, 8, 0.62, 80, (g) => { R(g, 0, 0, 8, 0.62, '#868b90'); R(g, 0, 0.58, 8, 0.62, '#6e7378'); g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#f2d9dc'; g.font = 'bold 0.26px Arial'; g.fillText('GERT HELD', 0.3, -0.3); g.fillStyle = '#f4f2ee'; g.font = 'italic 0.34px "Brush Script MT", "Segoe Script", cursive'; g.fillText('Cityfriseur', 2.05, -0.3); g.textAlign = 'right'; g.fillStyle = '#f4f2ee'; g.font = 'bold 0.34px Arial'; g.fillText('WELLA', 7.75, -0.3); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshLambertMaterial({ map: ft })), len * 0.5, 0.1, 3.3);
+    // posters (hair models) in the tall windows
+    const pc = [['#f6e3dc', '#d9a35c'], ['#f0e8f0', '#5a3a3a'], ['#f8efe6', '#c9a07a'], ['#ece6f2', '#2a2224']];
+    for (let i = 0; i < 4; i++) { const u = len * (0.14 + i * 0.2), c = pc[i];
+      const pt = canvasTex(THREE, 0.8, 1.6, 60, (g) => { R(g, 0, 0, 0.8, 1.6, c[0]); g.fillStyle = c[1]; g.beginPath(); g.ellipse(0.4, 1.0, 0.28, 0.42, 0, 0, 7); g.fill(); g.fillStyle = '#e9c4a8'; g.beginPath(); g.ellipse(0.4, 0.95, 0.15, 0.2, 0, 0, 7); g.fill(); R(g, 0.1, 0.1, 0.7, 0.2, 'rgba(255,255,255,0.6)'); });
+      put(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.6), new THREE.MeshLambertMaterial({ map: pt })), u, 0.3, 1.45); }
+    // Z1 sign over the right window and Hairdreams blade by the door
+    const z1 = canvasTex(THREE, 0.7, 0.5, 90, (g) => { R(g, 0, 0, 0.7, 0.5, '#f3f1ea'); R(g, 0, 0, 0.7, 0.14, '#c8202a'); g.save(); g.scale(1, -1); g.fillStyle = '#1f4f9a'; g.font = 'bold 0.28px Arial'; g.textAlign = 'center'; g.fillText('Z1', 0.35, -0.2); g.restore(); });
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.35), [M('#d8d6d0'), M('#d8d6d0'), M('#d8d6d0'), M('#d8d6d0'), new THREE.MeshLambertMaterial({ map: z1 }), M('#d8d6d0')]), len * 0.92, 0.3, 2.55);
+    const hd = canvasTex(THREE, 0.7, 0.35, 90, (g) => { R(g, 0, 0, 0.7, 0.35, '#2f5f86'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.14px Arial'; g.textAlign = 'center'; g.fillText('Hairdreams', 0.35, -0.2); g.restore(); });
+    const bl = put(new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.35), new THREE.MeshLambertMaterial({ map: hd, side: THREE.DoubleSide })), len * 0.02, 0.5, 2.6); bl.rotation.y = ry + Math.PI / 2;
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.05), M('#eeeeea')), len * 0.4, 1.4, 0.45).rotateX(-0.15);   // A-board
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -1931,6 +1957,7 @@ export const SHOPS = [
   { name: 'Sanitätshaus Bächle', custom: 'baechle', hand: true, at: [-72.0, 82.0], len: 9, h: 3.6 },
   { name: 'Schuhhaus Koch', custom: 'koch', hand: true, at: [-101.6, -161.6], len: 6, h: 3.2 },
   { name: 'Irene Georgii', custom: 'georgii', hand: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
+  { name: 'Gert Held', custom: 'held', hand: true, at: [-9.4, -9.0], len: 9, h: 3.6 },
   { name: 'Metzgerei Mornhinweg', custom: 'mornhinweg', hand: true, at: [-19.8, -19.6], len: 8, h: 3.6 },
   { name: 'Uhren-Schmuck Firnrohr', custom: 'firnrohr', hand: true, at: [-115.3, 125.4], len: 8, h: 3.8 },
   { name: 'Roehm Buch und Buero', custom: 'roehm', hand: true, at: [-59.5, 87.0], len: 11, h: 3.8 },
@@ -2022,7 +2049,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=30';
+import AUTO from './shops_auto.js?v=31';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],

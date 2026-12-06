@@ -254,3 +254,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Skipped: Intersport Klotz (interior-only gallery), Stern-Apotheke (inside Stern-Center), Volksbank (Street View by coordinate snaps to Gustaggio interior; try Maps place gallery by exact name next time). Staufer-Apotheke and Kreissparkasse were already built. Street View by lat/lon often snaps into interior panos in the old town: prefer place-gallery exterior thumbnails.
 - Mornhinweg: already built (ec4667a), skip.
 - Gert Held (Cityfriseur, Maps 48.7091214,9.0028867): gallery not viewed yet (browser pane would not render); next candidate.
+- Gert Held: built (held): grey fascia GERT HELD Cityfriseur + WELLA, hair-model posters, Z1 sign, Hairdreams blade, A-board. Maps Street View 2024.
