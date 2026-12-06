@@ -63,3 +63,4 @@ Findings so far
 - Ciao Giulia SOLVED (attempt 5): pin on the north end wall of the corner house at [-220.6,79.4], len 4.6; CUSTOM.ciao = navy sign, cream lettering, glass front, white planters with red flowers, yellow parasol table with grey chairs.
 - CELEBRE (Untere Vorstadt 4): skipped. Gallery is interior only; Street View (2017) at the pin still shows the former hairdresser Vince & Rob front, not CELEBRE.
 - CAFE & MORE am Marktplatz built (Maps photo 04/2023): hand spec at [-60.0,125.8] on the north wall facing Marktplatz; charcoal sign with gold italic lettering, dark stallriser, green-tinted glass, olive chairs with black tables. Building is pink in game (LGL texture) vs grey in reality.
+- Proper Pizza / klein imbiss (Hanns-Martin-Schleyer-Str. 7): skipped. Gallery shows only a brick-and-wood counter interior and food; no exterior. Salva Curry-Truck is a food truck, not a storefront (skipped).
