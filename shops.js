@@ -638,11 +638,30 @@ const CUSTOM = {
     m.position.set(p[0], terrH(p[0], p[1]) + 1.65, p[1]); m.rotation.y = ry; grp.add(m);
     return grp;
   },
+  // Mode Klein, Marktplatz-Fussgaengerzone (Maps photo 07/2021, viewed only): grey concrete pillars, glass door at the left, big shop windows with mannequins,
+  // white sign boards "MODE klein" (red square) with "Fachgeschaeft fuer Damen- und Herrenmode" above door and window, a "MAENNERMODE" board, grey stone plinth.
+  modeklein(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Mode Klein', custom: undefined });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const board = (u, w, l1, l2) => { const p = at(u, 0.2), m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.6), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, w, 0.6, 100, (g) => { R(g, 0, 0, w, 0.6, '#f4f2ee'); g.strokeStyle = '#2a2a2a'; g.lineWidth = 0.02; g.strokeRect(0.02, 0.02, w - 0.04, 0.56); g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.fillStyle = '#2a2a2a'; if (l2) { g.font = '0.3px Arial'; g.textAlign = 'center'; g.fillText('MODE', w * 0.3, -0.27); g.fillStyle = '#d3202a'; g.fillText('klein', w * 0.75, -0.27); g.fillStyle = '#2a2a2a'; g.font = '0.09px Arial'; g.fillText(l2, w / 2, -0.52); } else { g.font = '0.19px Arial'; g.textAlign = 'center'; g.fillText(l1, w / 2, -0.3); } g.restore(); if (l2) R(g, w * 0.5 - 0.02, 0.2, w * 0.5 + 0.18, 0.4, '#d3202a'); }) })); m.position.set(p[0], terrH(p[0], p[1]) + 3.1, p[1]); m.rotation.y = ry; grp.add(m); };
+    board(len * 0.2, 2.6, '', 'FACHGESCHÄFT FÜR DAMEN- UND HERRENMODE'); board(len * 0.58, 2.6, '', 'FACHGESCHÄFT FÜR DAMEN- UND HERRENMODE'); board(len * 0.88, 1.6, 'MÄNNERMODE', '');
+    // grey concrete pillars at both ends and between door and window
+    for (const u of [-0.15, len * 0.4, len + 0.15]) { const p = at(u, 0.15), m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.4, 0.4), M('#a8a9a6')); m.position.set(p[0], terrH(p[0], p[1]) + 1.7, p[1]); m.rotation.y = ry; grp.add(m); }
+    // stone plinth
+    { const p = at(len / 2, 0.14), m = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.6), M('#6b6c6e')); m.position.set(p[0], terrH(p[0], p[1]) + 0.3, p[1]); m.rotation.y = ry; grp.add(m); }
+    // mannequins behind the glass (simple figures)
+    for (const [u, c] of [[len * 0.5, '#d9a9b0'], [len * 0.63, '#6b8aa8'], [len * 0.74, '#b34a3a'], [len * 0.86, '#3a5a3a']]) { const p = at(u, 0.5), g = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.9, 8), M(c)), head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), M('#ebe8e2')), leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.75, 6), M('#33353a'));
+      leg.position.y = 0.38; body.position.y = 1.2; head.position.y = 1.78; g.add(leg, body, head); g.position.set(p[0], terrH(p[0], p[1]) + 0.1, p[1]); grp.add(g); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
   // clothing / hairdresser (Maps + Nominatim)
-  {"name": "Mode Klein", "sign": "Mode Klein", "sub": "", "at": [-61.6, 55.4], "len": 8, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.85, "signH": 0.7, "bayW": 2.6, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#4a3550", "text": "#f6ecf2", "glass": ["#efe4da", "#cdbfae", "#8a7a68"], "tables": 0},
+  { name: 'Mode Klein', custom: 'modeklein', cover: true, sign: ' ', sub: '', hand: true, at: [-76.4, 55.4], len: 10, h: 3.4, fascia: '#cfcfcb', text: '#2a2a2a', frame: '#2b2f31', glassFrame: '#2b2f31', pil2: '#a8a9a6', glass: ['#efe4da', '#cdbfae', '#8a7a68'], glow: 0.6, signH: 0.8, bayW: 3.2, door: 0.15, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, rows: 1, tables: 0 },
   // Ami Friseursalon, Ziegelstrasse 4 (Street View 09/2023, viewed only): cream corner house, two big white-framed dark windows with window lettering, dark grey retractable awning over the right one, tiny sign.
   { name: 'Ami Friseursalon', custom: 'ami', cover: true, sign: 'Ami', sub: 'Friseursalon', at: [15.5, 23.3], len: 8, h: 3.4, fascia: '#d9cfba', text: '#3a3834', textLit: '#3a3834', frame: '#f2efe8', glassFrame: '#f2efe8', pil2: '#d9cfba', glass: ['#46505a', '#2e363e', '#12161a'], glow: 0.2, signH: 0.45, bayW: 3.2, door: 0.15, weight: 'bold', fontFamily: 'Georgia, serif', fontSize: 0.3, rows: 1, tables: 0, awning: '#3b3e42', awningSolid: true, awningY: 3.0, awningD: 1.3, hand: true },
   // pharmacies (Maps + Nominatim)

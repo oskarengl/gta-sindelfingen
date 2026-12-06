@@ -82,3 +82,5 @@ Findings so far
 - Rotbuehl-Apotheke (Kalkofenstr.): pin moved from inside the row house to the street-facing wall (-32.6,-810.5). Custom `rotbuehl`: dark band, lit white sign panel with red A + blue lettering, green glass canopy, green cross, sandwich board. Last text nudge (A vs lettering overlap) not re-shot. All four pharmacies now custom.
 
 - Ami Friseursalon (Ziegelstr. 4): only interior photos in the gallery, exterior from Street View 09/2023 (cream corner house, dark awning, small sign). Hand spec + custom `ami` adds a cream plaster plane over the dark ground floor of its wall. The big dark windows on the adjacent walls belong to the model / neighbouring shops and were left alone.
+
+- Mode Klein: original pin (-61.6,55.4) was inside a big flat-roof building; storefront moved to its west wall on Planiestr. (-76.4,55.4). Custom `modeklein`: concrete pillars, three white sign boards (MODE klein with red square, MAENNERMODE), stone plinth, 4 mannequins. The Maps photo shows a pedestrian zone with a P sign; here it faces the street with a tree row. Not sure it is the exact wall, but it is the one facing a public street.
