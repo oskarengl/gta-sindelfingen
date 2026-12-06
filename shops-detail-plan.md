@@ -228,3 +228,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Caliente Cafe-Bar built (custom `caliente`: dark glass bar front under brown office block, sign board, white-parasol rattan terrace). Street View 09/2023.
 - Mieder Müller built (custom `miedermueller`: white house, red-framed double door and mannequin windows, red pilasters, grey sign band, canopy, flower pot). Facade is in a narrow lane facing south; view from the east. Pizzaboy skipped (delivery, only food photos). NB: __dev.shots y values are relative to terrain.
 - Hagenlocher built (custom `hagenlocher`: navy fascia, tall sample-rack windows, glass door with hours sticker). Facade faces east; view from x≈-39.
+- Oliver Britsch built (custom `britsch`: white house, awning with script lettering, three dark-framed windows, street tree, pink-flower flag). Facade faces WSW; view from (-62,-106).

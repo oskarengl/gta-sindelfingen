@@ -1574,6 +1574,37 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
     return grp;
   },
+
+  // Oliver Britsch Juwelier & Goldschmiede (Maps photo 04/2026, viewed only): white plastered house, long white retractable awning printed
+  // "Oliver Britsch" (script) and "Juwelier · Goldschmiede", three dark-framed small-pane display windows, dark glass door at the left,
+  // round-crowned street tree in front, hanging flag banner with pink flowers at the right edge.
+  britsch(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(10, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sx = len / 10, H = 3.6, ft = canvasTex(THREE, len, H, 55, (g) => {
+      g.scale(sx, 1); R(g, 0, 0, 10, H, '#efede7'); R(g, 0, 0, 10, 0.4, '#cfcabd');
+      R(g, 0.4, 0.4, 2.1, 2.7, '#2b2c2e'); R(g, 0.5, 0.45, 2.0, 2.6, '#53666e'); R(g, 1.2, 0.45, 1.26, 2.6, '#2b2c2e'); R(g, 0.5, 1.5, 2.0, 1.56, '#2b2c2e');
+      const win = (x0, x1) => { R(g, x0, 0.8, x1, 2.7, '#2b2c2e'); R(g, x0 + 0.08, 0.88, x1 - 0.08, 2.62, '#6d8189'); for (let k = 1; k < 3; k++) R(g, x0 + k * (x1 - x0) / 3 - 0.03, 0.88, x0 + k * (x1 - x0) / 3 + 0.03, 2.62, '#2b2c2e'); R(g, x0 + 0.08, 1.5, x1 - 0.08, 1.55, '#2b2c2e');
+        R(g, x0 + 0.3, 0.95, x1 - 0.3, 1.1, '#d9c89a'); for (let k = 0; k < 4; k++) R(g, x0 + 0.4 + k * (x1 - x0 - 0.8) / 4, 1.15, x0 + 0.55 + k * (x1 - x0 - 0.8) / 4, 1.4, '#e3c864'); };
+      win(2.9, 5.2); win(5.5, 7.8); win(8.1, 9.8);
+      R(g, 0, 3.1, 10, 3.6, '#e7e4dc');
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    // white awning with printed lettering on the front valance
+    const vt = canvasTex(THREE, len, 0.4, 55, (g) => { R(g, 0, 0, len, 0.4, '#f6f5f0'); g.save(); g.scale(1, -1); g.fillStyle = '#25272a'; g.font = 'italic 0.22px Georgia'; g.fillText('Oliver Britsch', 0.3, -0.14); g.font = '0.17px Arial'; g.textAlign = 'right'; g.fillText('Juwelier · Goldschmiede', len - 0.3, -0.14); g.restore(); });
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 1.3), M('#f4f3ee')); put(aw, len / 2, 0.75, 3.0); aw.rotation.set(0.15, ry, 0, 'YXZ');
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.4), new THREE.MeshLambertMaterial({ map: vt })), len / 2, 1.4, 2.78);
+    // round-crowned street tree in front of the door
+    { const p = at(-0.7, 2.2), g2 = new THREE.Group(), tr = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 2.4, 8), M('#4f3f30')), cr = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), M('#4b7f3a')); tr.position.y = 1.2; cr.position.y = 2.9; g2.add(tr, cr); g2.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g2); addCircle(p[0], p[1], 0.3); }
+    // hanging flag banner with pink flowers at the right edge
+    const fl = canvasTex(THREE, 0.6, 1.8, 60, (g) => { R(g, 0, 0, 0.6, 1.8, '#f2f0ea'); for (const [x, y] of [[0.2, 1.4], [0.42, 1.1], [0.25, 0.8], [0.4, 0.5]]) { g.fillStyle = '#d9468a'; g.beginPath(); g.arc(x, y, 0.1, 0, 7); g.fill(); g.fillStyle = '#7ab04a'; g.beginPath(); g.arc(x + 0.1, y - 0.08, 0.05, 0, 7); g.fill(); } });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.8), new THREE.MeshLambertMaterial({ map: fl, side: THREE.DoubleSide })), len + 0.1, 0.5, 2.6);
+    return grp;
+  },
   // Hohl Optik, Planiestrasse (Maps photos 2022, viewed only): white plastered house, tall black-framed shop windows over a light stone plinth,
   // black vertical banners "NACHTS BESSER SEHEN" with the red logo, a black disc blade sign with red rings, vertical white/red "HOHL OPTIK"
   // lettering on the entrance pier, red-framed entrance recess with red carpet, three stone steps with a steel handrail.
@@ -1616,6 +1647,7 @@ const CUSTOM = {
 };
 
 export const SHOPS = [
+  { name: 'Oliver Britsch Juwelier', custom: 'britsch', hand: true, cover: true, at: [-54.8, -113.5], len: 10, h: 3.6 },
   { name: 'Hagenlocher Raumausstattung', custom: 'hagenlocher', hand: true, cover: true, at: [-48.0, -44.6], len: 10, h: 3.7 },
   { name: 'Mieder Müller', custom: 'miedermueller', hand: true, cover: true, at: [-94.0, 41.5], len: 9, h: 4.2 },
   { name: 'Caliente Cafe-Bar', custom: 'caliente', hand: true, cover: true, at: [-73.3, 310.9], len: 10, h: 3.4 },
@@ -1735,7 +1767,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=20';
+import AUTO from './shops_auto.js?v=21';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
