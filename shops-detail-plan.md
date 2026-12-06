@@ -200,3 +200,5 @@ Street View 04/2022 shows an arcade (cream pillars, green copper canopy, "Bistro
 
 ## Volksbank Hauptstelle, Mercedesstr. 3 (skipped)
 Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (same problem as Bistro Freestyle); a custom attached to the Stern Center wall. Reverted.
+
+- Mueller drugstore (Marktplatz): custom mueller at Maps pin (-51.5,131.2); white fascia + orange Mueller wordmark, M logo panel, white-framed display windows, grey canopy slab; auto entry removed. Maps photo 06/2022.

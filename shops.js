@@ -1283,9 +1283,34 @@ const CUSTOM = {
     const ap = at(len - 0.8, 1.9), ab = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.95, 0.05), M('#d9d4c6')); ab.position.set(ap[0], terrH(ap[0], ap[1]) + 0.5, ap[1]); ab.rotation.y = ry; grp.add(ab);
     return grp;
   },
+  // Mueller drugstore, Marktplatz (Maps photo 06/2022, viewed only): wide white-framed display windows with large posters, white fascia with orange
+  // "Mueller" wordmark, projecting white-orange "M" logo panel left of the glass entrance with a handrail, grey sloping canopy band above.
+  mueller(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const dw = len * 0.8, gt = canvasTex(THREE, dw, 2.6, 60, (g) => { R(g, 0, 0, dw, 2.6, '#f1f2f2'); const n = 3, w = dw / n;
+      for (let i = 0; i < n; i++) { const x = i * w; R(g, x + 0.06, 0.08, x + w - 0.06, 2.5, '#d9dfe3'); R(g, x + 0.3, 0.4, x + w - 0.3, 1.8, ['#c9b79d', '#e3e6ea', '#8fb1c9'][i]); R(g, x + 0.3, 1.8, x + w - 0.3, 2.0, '#fff'); R(g, x + 0.2, 2.1, x + w - 0.2, 2.3, '#f3efe6'); g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.moveTo(x + 0.2, 0.08); g.lineTo(x + 0.8, 0.08); g.lineTo(x + 0.3, 2.5); g.lineTo(x + 0.06, 2.5); g.fill(); } });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(dw, 2.6), new THREE.MeshLambertMaterial({ map: gt })), len - dw / 2 - 0.1, 0.2, 1.4);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len - dw - 0.3, 2.6, 0.08), M('#1a1d20')), (len - dw - 0.3) / 2 + 0.05, 0.14, 1.3);                       // entrance, dark glass
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len - dw - 0.7, 2.4), new THREE.MeshBasicMaterial({ color: '#b9c4cc' })), (len - dw - 0.3) / 2 + 0.05, 0.2, 1.25);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.24), new THREE.MeshBasicMaterial({ color: '#f4f4f2' })), len / 2, 0.12, 3.25);                          // fascia
+    put(new THREE.Mesh(new THREE.BoxGeometry(len + 0.2, 0.2, 1.0), M('#7d848b')), len / 2, 0.45, 3.78);                                                          // canopy slab
+    const lg = canvasTex(THREE, 3.6, 0.8, 90, (g) => { R(g, 0, 0, 3.6, 0.8, '#f4f4f2'); g.save(); g.scale(1, -1); g.fillStyle = '#f26a1f'; g.font = 'bold 0.62px Arial'; g.textBaseline = 'middle'; g.fillText('Müller', 0.2, -0.42); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.8), new THREE.MeshBasicMaterial({ map: lg })), 4.4, 0.26, 3.25);
+    const mg = canvasTex(THREE, 0.8, 1.1, 90, (g) => { R(g, 0, 0, 0.8, 1.1, '#f4f4f2'); g.fillStyle = '#f26a1f'; g.fillRect(0.1, 0.12, 0.6, 0.86); g.fillStyle = '#c3302a'; g.fillRect(0.1, 0.12, 0.6, 0.12); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.6px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('M', 0.4, -0.6); g.restore(); });
+    for (const sgn of [0.0]) { const m = put(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.1), new THREE.MeshBasicMaterial({ map: mg, side: THREE.DoubleSide })), len - dw - 0.15, 0.45, 2.7); m.rotation.y = ry + Math.PI / 2; }
+    for (const u of [0.3, 1.5]) put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.9, 0.04), M('#9aa0a6')), u, 0.9, 0.5);
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.04), M('#9aa0a6')), 0.9, 0.9, 0.95);
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
   { name: 'NKD', custom: 'nkd', hand: true, at: [-167.5, 123.0], len: 9, h: 3.6 },
   { name: 'Cafe-Bar Amphora', custom: 'amphora', hand: true, at: [-263.6, 464.9], len: 9, h: 3.6 },
   { name: 'TARGOBANK', custom: 'targobank', hand: true, at: [81.4, 127.5], len: 7, h: 3.6 },
@@ -1391,7 +1416,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=9';
+import AUTO from './shops_auto.js?v=10';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
