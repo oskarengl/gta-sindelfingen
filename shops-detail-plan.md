@@ -72,3 +72,5 @@ Findings so far
 - Sehne (Untere Vorstadt 5) refined (Maps photo 05/2025): bigger copper sign on dark mesh-grey cladding, dark stallriser, two outdoor tables with rattan chairs. Sehne Mercedesstr. 5/1 still auto spec.
 - Sehne Mercedesstr. 5/1 restyled like the Untere Vorstadt branch (Maps 12/2022 shows the same dark mesh cladding and copper lettering in a modern balcony building). In game it sits in a covered passage under a large roof, so shots look dark.
 - NEW (not in stores.md): Apotheke am Marktplatz (Marktplatz 4, Maps 2021-2023) built as CUSTOM.apotheke at [-13.6,122.7]: cream fascia with red APOTHEKE am Marktplatz, dark slate-stone base, projecting red A plate. Other pharmacies (Sonnen, Staufer, Rotbuehl) are still auto specs.
+
+- Kreissparkasse Böblingen (Marktplatz): original pin sat inside a courtyard building; moved to (-0.9, 69.2) on the square-facing wall. Custom builder `sparkasse` (grey sign band, red S disc, red entrance panel, grey canopy slab, green chairs). Maps photos show a white modern building with a blue tower, but the LoD2 model here is a grey block, so only the storefront details were matched.

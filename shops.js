@@ -542,6 +542,27 @@ const CUSTOM = {
       plate.position.set(0, 0, 0); arm.position.set(0.375, 0.5, 0); g.add(plate, arm); g.position.set(p[0], terrH(p[0], p[1]) + 3.2, p[1]); g.rotation.y = ry + Math.PI / 2; grp.add(g); }
     return grp;
   },
+  // Kreissparkasse Böblingen, Marktplatz (Maps photos 2018/2022, viewed only): light-grey sign band with red lettering, big red
+  // Sparkasse "S" disc projecting from the corner, red entrance panel in a dark glass front, flat grey canopy slab, green terrace chairs.
+  sparkasse(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = addShop(env, { ...spec, name: 'Kreissparkasse Böblingen', custom: undefined });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    // flat grey canopy slab
+    { const p = at(len / 2, 0.9), m = new THREE.Mesh(new THREE.BoxGeometry(len - 0.6, 0.14, 1.8), M('#8d9195')); m.position.set(p[0], terrH(p[0], p[1]) + 3.15, p[1]); m.rotation.y = ry + Math.PI / 2 * 0; grp.add(m); }
+    // red entrance panel
+    { const p = at(len * 0.72, 0.2), m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.1), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 1.4, 2.1, 80, (g) => { R(g, 0, 0, 1.4, 2.1, '#d6101c'); g.beginPath(); g.arc(0.7, 1.5, 0.3, 0, 7); g.fillStyle = '#fff'; g.fill(); g.save(); g.scale(1, -1); g.fillStyle = '#d6101c'; g.font = 'bold 0.5px Arial'; g.textAlign = 'center'; g.fillText('S', 0.7, -1.32); g.restore(); }) })); m.position.set(p[0], terrH(p[0], p[1]) + 1.05, p[1]); m.rotation.y = ry; grp.add(m); }
+    // projecting red S disc
+    { const p = at(0.1, 0.8), g = new THREE.Group(), plate = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, transparent: true, alphaTest: 0.5, map: canvasTex(THREE, 1, 1, 128, (c) => { c.clearRect(0, 0, 1, 1); c.beginPath(); c.arc(0.5, 0.5, 0.48, 0, 7); c.fillStyle = '#d6101c'; c.fill(); c.save(); c.scale(1, -1); c.fillStyle = '#fff'; c.font = 'bold 0.7px Arial'; c.textAlign = 'center'; c.fillText('S', 0.5, -0.28); c.restore(); }) }));
+      g.add(plate); g.position.set(p[0], terrH(p[0], p[1]) + 4.0, p[1]); g.rotation.y = ry + Math.PI / 2; grp.add(g); }
+    // green terrace chairs + small tables
+    for (const u of [1.8, 3.4]) { const p = at(u, 2.2), t = new THREE.Group(), top = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.04, 14), M('#e8e6df')), lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), M('#4a4c4e')); top.position.y = 0.74; lg.position.y = 0.36; t.add(top, lg);
+      for (const a of [0.8, 3.9]) { const c = new THREE.Group(), seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), M('#3f8a4a')), bk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.04), M('#3f8a4a')); seat.position.y = 0.45; bk.position.set(0, 0.68, 0.2); c.add(seat, bk); c.position.set(Math.sin(a) * 0.65, 0, Math.cos(a) * 0.65); c.rotation.y = a + Math.PI; t.add(c); }
+      t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.5); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -584,6 +605,7 @@ export const SHOPS = [
   { name: 'Wiesengarten', custom: 'wiesengarten', hand: true, at: [216.5, -762.0], len: 8 },
   { name: 'Action', custom: 'action', cover: true, sign: 'ACTION', sub: '', hand: true, at: [217.0, 47.0], len: 9, h: 3.6, fascia: '#f3f3f1', text: '#1d3fa6', textLit: '#3a62d4', frame: '#1b3a9a', glassFrame: '#1b3a9a', pil2: '#8a8074', stallriser: '#7c7268', glass: ['#e9ecee', '#c9ced2', '#7d8388'], glow: 0.9, signH: 1.0, bayW: 2.6, door: 0.5, weight: 'italic bold', fontFamily: 'Arial, sans-serif', fontSize: 0.7, tables: 0 },
   { name: 'Apotheke am Marktplatz', custom: 'apotheke', cover: true, sign: 'APOTHEKE am Marktplatz', sub: '', hand: true, at: [-13.6, 122.7], len: 9, h: 3.4, fascia: '#fbf4e2', text: '#d3202a', textLit: '#ff4a52', frame: '#f0efe9', glassFrame: '#f0efe9', pil2: '#3f4042', glass: ['#fff3dc', '#e8d6b4', '#8a7a62'], glow: 0.85, signH: 0.8, bayW: 3.4, door: 0.12, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.36, tables: 0 },
+  { name: 'Kreissparkasse Böblingen', custom: 'sparkasse', cover: true, sign: 'Kreissparkasse Böblingen', sub: '', hand: true, at: [-0.9, 69.2], len: 10, h: 3.6, fascia: '#e9e9e7', text: '#d6101c', textLit: '#ff3a44', frame: '#2a2e33', glassFrame: '#2a2e33', pil2: '#d8d8d4', glass: ['#9fb4c8', '#6f8aa4', '#33475c'], glow: 0.6, signH: 0.9, bayW: 3.2, door: 0.72, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.42, tables: 0 },
   { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#16171a", "text": "#e8d8a8", "textLit": "#ffe9a8", "glass": ["#7a4fd0", "#43257e", "#1a0f33"], "tableCol": "#222", "chairCol": "#6a5a7a", "tables": 0, "bayW": 4.6, "frame": "#0f1012", "glassFrame": "#0f1012", "fontFamily": "Arial, sans-serif", "weight": "600"},
   {"name": "Indian Palace", "sign": "Indian Palace", "sub": "", "at": [576.9, 4.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0},
