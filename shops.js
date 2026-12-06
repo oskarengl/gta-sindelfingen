@@ -1658,6 +1658,38 @@ const CUSTOM = {
     { const p = at(7.6 * sx, 0.8), g2 = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.03), M('#e8e0b8')), b = a.clone(); a.position.set(0, 0.45, 0.14); a.rotation.x = -0.18; b.position.set(0, 0.45, -0.14); b.rotation.x = 0.18; g2.add(a, b); g2.position.set(p[0], terrH(p[0], p[1]), p[1]); g2.rotation.y = ry; grp.add(g2); }
     return grp;
   },
+
+  // Zeile Raumausstattung, Wettbachstrasse 25-27 (Maps Street View photo 06/2022, viewed only): white plastered house with a long glass ground-floor
+  // front in white aluminium frames, colourful fabric-stripe band above the glass, long grey glass-and-steel canopy, white double glass door at the right
+  // end, vertical red "Zeile" blade sign at the left corner, parking sign pole.
+  zeile(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(18, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sx = len / 18, H = 3.5, cols = ['#7fb04a', '#e8c43a', '#d9453a', '#e58aa8', '#3f7fbf', '#f2eddc', '#c9772e', '#8a5aa0'], ft = canvasTex(THREE, len, H, 50, (g) => {
+      g.scale(sx, 1); R(g, 0, 0, 18, H, '#f0efea'); R(g, 0, 0, 18, 0.35, '#c8c6c0');
+      // fabric stripe band
+      for (let k = 0; k < 36; k++) R(g, k * 0.5, 2.85, (k + 1) * 0.5, 3.3, cols[(k * 3 + (k >> 2)) % cols.length]);
+      R(g, 0, 3.3, 18, 3.35, '#d4d2cc');
+      // glass front: white frames, glass, colourful curtains inside
+      for (let k = 0; k < 11; k++) { const x0 = 0.3 + k * 1.2; R(g, x0, 0.35, x0 + 1.2, 2.85, '#fafaf8'); R(g, x0 + 0.07, 0.42, x0 + 1.13, 2.78, '#5e7078'); R(g, x0 + 0.07, 1.8, x0 + 1.13, 2.78, '#7f929a'); if (k % 2 === 0) R(g, x0 + 0.2, 0.45, x0 + 0.95, 2.3, cols[(k * 2) % cols.length]); else R(g, x0 + 0.3, 0.45, x0 + 0.9, 1.0, '#c26a3a'); }
+      // double glass door at the right end
+      R(g, 13.6, 0.35, 17.6, 2.85, '#fafaf8'); R(g, 13.7, 0.42, 15.55, 2.78, '#9db2ba'); R(g, 15.65, 0.42, 17.5, 2.78, '#9db2ba'); R(g, 15.57, 0.35, 15.63, 2.85, '#fafaf8'); R(g, 14.0, 0.9, 15.2, 2.2, '#e8d9a0'); R(g, 16.0, 0.9, 17.2, 2.2, '#e9b8c8'); R(g, 15.3, 1.1, 15.5, 1.6, '#444'); R(g, 15.7, 1.1, 15.9, 1.6, '#444');
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    // long grey glass-and-steel canopy
+    const can = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 1.3), new THREE.MeshLambertMaterial({ color: '#8f9ba1' })); put(can, len / 2, 0.75, 3.05); can.rotation.set(0.1, ry, 0, 'YXZ');
+    for (const u of [0.3, len / 2, len - 0.3]) put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.2), M('#3a3f42')), u, 0.65, 3.0);
+    // vertical red Zeile blade sign at the left corner
+    const bs = canvasTex(THREE, 0.45, 1.8, 70, (g) => { R(g, 0, 0, 0.45, 1.8, '#c8202a'); g.save(); g.translate(0.22, 0.9); g.rotate(-Math.PI / 2); g.scale(1, -1); g.fillStyle = '#f6f6f2'; g.font = 'italic bold 0.3px Georgia'; g.textAlign = 'center'; g.fillText('Zeile', 0, 0.1); g.restore(); });
+    for (const sg of [0, Math.PI / 2]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 1.8), new THREE.MeshLambertMaterial({ map: bs, side: THREE.DoubleSide })); put(m, 0.0, 0.5, 3.6); m.rotation.y = ry + sg; }
+    // parking sign pole
+    { const p = at(1.2, 1.7), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 6), M('#8b8f92')), sgn = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.02), M('#1f5fb0')); pole.position.set(p[0], terrH(p[0], p[1]) + 1.3, p[1]); sgn.position.set(p[0], terrH(p[0], p[1]) + 2.4, p[1]); sgn.rotation.y = ry; grp.add(pole, sgn); addCircle(p[0], p[1], 0.1); }
+    return grp;
+  },
   // Hohl Optik, Planiestrasse (Maps photos 2022, viewed only): white plastered house, tall black-framed shop windows over a light stone plinth,
   // black vertical banners "NACHTS BESSER SEHEN" with the red logo, a black disc blade sign with red rings, vertical white/red "HOHL OPTIK"
   // lettering on the entrance pier, red-framed entrance recess with red carpet, three stone steps with a steel handrail.
@@ -1700,6 +1732,7 @@ const CUSTOM = {
 };
 
 export const SHOPS = [
+  { name: 'Zeile Raumausstattung', custom: 'zeile', hand: true, cover: true, at: [-334.8, 190.3], len: 18, h: 3.5 },
   { name: 'Reisebuero Levent Fly', custom: 'leventfly', hand: true, cover: true, at: [-322.4, 171.6], len: 12, h: 3.2 },
   { name: 'Handy Doktor-BB', custom: 'handydoktor', hand: true, cover: true, at: [-348.8, 211.1], len: 7, h: 3.4 },
   { name: 'Oliver Britsch Juwelier', custom: 'britsch', hand: true, cover: true, at: [-54.8, -113.5], len: 10, h: 3.6 },
@@ -1822,7 +1855,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=23';
+import AUTO from './shops_auto.js?v=24';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
