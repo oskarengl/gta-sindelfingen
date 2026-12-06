@@ -1631,6 +1631,33 @@ const CUSTOM = {
     for (let k = 0; k < 3; k++) put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16 * (3 - k), 0.3), M('#8d8b88')), 5.4 * sx, 0.2 + (k + 1) * 0.28, 0.08 * (3 - k));
     return grp;
   },
+
+  // Reisebuero Levent Fly, Wettbachstrasse 21/23 (Street View 09/2023 + Maps logo, viewed only): yellow plastered house, ground floor with two brown
+  // wooden garage doors, a grey side door in a red-brick frame and a small shop window in red brick with blue plinth; cream sign board with navy
+  // italic "Levent Fly" and plane; A-frame board on the pavement; beige roller-blind windows upstairs.
+  leventfly(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(12, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sx = len / 12, H = 3.2, ft = canvasTex(THREE, len, H, 55, (g) => {
+      g.scale(sx, 1); R(g, 0, 0, 12, H, '#cdbf8e'); R(g, 0, 0, 12, 0.25, '#a69d78');
+      const garage = (x0, x1) => { R(g, x0, 0.1, x1, 2.5, '#6b3d24'); for (let k = 0; k < 6; k++) R(g, x0 + 0.1, 0.2 + k * 0.38, x1 - 0.1, 0.22 + k * 0.38, '#5a3220'); R(g, x1 - 0.5, 1.0, x1 - 0.4, 1.2, '#cfcfcf'); R(g, x1 - 0.7, 1.6, x1 - 0.2, 1.8, '#f4f4f0'); };
+      garage(0.2, 2.8); garage(8.8, 11.6);
+      R(g, 3.0, 0.1, 8.5, 2.7, '#a4452f'); for (let k = 0; k < 10; k++) for (let j = 0; j < 12; j++) if ((j + k) % 2 === 0) R(g, 3.0 + j * 0.46, 0.1 + k * 0.26, 3.0 + j * 0.46 + 0.02, 0.1 + k * 0.26 + 0.26, '#8d3a28');
+      R(g, 3.3, 0.1, 4.3, 2.3, '#3c4146'); R(g, 3.4, 0.2, 4.2, 2.2, '#585e63');
+      R(g, 4.6, 0.7, 7.1, 2.4, '#2a2b2d'); R(g, 4.7, 0.8, 7.0, 2.3, '#b4ced0'); R(g, 4.7, 0.8, 7.0, 1.0, '#2f6fb0'); R(g, 4.9, 1.0, 6.8, 1.15, '#8b6a45'); R(g, 5.2, 1.15, 5.6, 1.55, '#d8dad8'); R(g, 6.0, 1.15, 6.5, 1.8, '#e07a2d'); R(g, 5.0, 1.8, 6.8, 2.3, '#cfd9dc');
+      R(g, 7.3, 0.9, 8.2, 2.1, '#f1f1ec'); R(g, 7.4, 1.0, 8.1, 2.0, '#9dc3d8');
+      R(g, 3.4, 2.65, 7.8, 3.15, '#f2eddc'); g.save(); g.scale(1, -1); g.fillStyle = '#1b2a62'; g.font = 'italic bold 0.36px Georgia'; g.textAlign = 'center'; g.fillText('Levent Fly', 5.5, -2.9); g.restore(); g.fillStyle = '#1b2a62'; g.beginPath(); g.moveTo(7.0, 2.8); g.lineTo(7.5, 2.95); g.lineTo(7.1, 2.98); g.lineTo(7.2, 3.08); g.lineTo(7.05, 3.0); g.closePath(); g.fill();
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    // brick sill step in front of the window and a pavement A-frame board
+    put(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 0.35), M('#8c3f2b')), 5.9 * sx, 0.3, 0.1);
+    { const p = at(7.6 * sx, 0.8), g2 = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.03), M('#e8e0b8')), b = a.clone(); a.position.set(0, 0.45, 0.14); a.rotation.x = -0.18; b.position.set(0, 0.45, -0.14); b.rotation.x = 0.18; g2.add(a, b); g2.position.set(p[0], terrH(p[0], p[1]), p[1]); g2.rotation.y = ry; grp.add(g2); }
+    return grp;
+  },
   // Hohl Optik, Planiestrasse (Maps photos 2022, viewed only): white plastered house, tall black-framed shop windows over a light stone plinth,
   // black vertical banners "NACHTS BESSER SEHEN" with the red logo, a black disc blade sign with red rings, vertical white/red "HOHL OPTIK"
   // lettering on the entrance pier, red-framed entrance recess with red carpet, three stone steps with a steel handrail.
@@ -1673,6 +1700,7 @@ const CUSTOM = {
 };
 
 export const SHOPS = [
+  { name: 'Reisebuero Levent Fly', custom: 'leventfly', hand: true, cover: true, at: [-322.4, 171.6], len: 12, h: 3.2 },
   { name: 'Handy Doktor-BB', custom: 'handydoktor', hand: true, cover: true, at: [-348.8, 211.1], len: 7, h: 3.4 },
   { name: 'Oliver Britsch Juwelier', custom: 'britsch', hand: true, cover: true, at: [-54.8, -113.5], len: 10, h: 3.6 },
   { name: 'Hagenlocher Raumausstattung', custom: 'hagenlocher', hand: true, cover: true, at: [-48.0, -44.6], len: 10, h: 3.7 },
@@ -1794,7 +1822,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=22';
+import AUTO from './shops_auto.js?v=23';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],

@@ -230,3 +230,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Hagenlocher built (custom `hagenlocher`: navy fascia, tall sample-rack windows, glass door with hours sticker). Facade faces east; view from x≈-39.
 - Oliver Britsch built (custom `britsch`: white house, awning with script lettering, three dark-framed windows, street tree, pink-flower flag). Facade faces WSW; view from (-62,-106).
 - Handy Doktor-BB built (custom `handydoktor`: white sign band, window with poster, brown-framed corner door, granite steps, no. 29). Skipped as permanently closed on Maps: Kindersache, Wok Express (Stern Center), Caffe Bellucci. Chrome extension went unresponsive; built-in browser (tab-2) works for Maps photos.
+- Levent Fly built (custom `leventfly`: two brown garage doors, grey side door, red-brick surround with small shop window, cream sign board, A-frame). Street View 09/2023.
