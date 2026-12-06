@@ -78,6 +78,7 @@
   <div><b>Shift</b>Rennen (zu Fuß)</div>
   <div><b>F</b>Ein- / Aussteigen</div>
   <div><b>H</b>Hupe</div>
+  <div><b>E</b>Münze / Programm (Waschanlage)</div>
   <div><b>V</b>Kamera wechseln</div>
   <div><b>M</b>Stadtplan</div>
   <div><b>R</b>Zurück auf die Straße</div>
@@ -3572,10 +3573,154 @@ FIRE.tick = function (t) {
     T.m.userData.blue[0].visible = on; T.m.userData.blue[1].visible = sOut > 0 && !on;
   }
 };
+// ---- SB-Waschpark opposite the Gottlieb-Daimler-Schule (Oskar: "a real working self-service car wash: get out, put in a
+// coin and spray your car"). LGL has the two wash canopies as solid blocks (51009_1610 spJad, spJag) and the plant room
+// between them (spDox). The canopies become open bays: slab, posts, roof with a blue fascia, frosted partitions, a coin
+// machine and a swivelling hose boom per bay. On foot at a machine: E = insert a coin (1 $) / next programme
+// (SCHAUM -> SPUELEN). Hold Space to spray: foam sticks to the car, rinsing washes it off again.
+const WASH = (window.__WASH = { bays: [], prog: null, hintBay: null });
+function carWash() {
+  const BLUE = '#1f5fbf', STEEL = '#cfd3d7';
+  const tech = LGL.list.findIndex((b) => b.id === 'DEBW_001000spDox');
+  if (tech >= 0) restyle('DEBW_001000spDox', { name: 'SB-Waschpark (Technik)', seed: 41, wall: { kind: 'plaster', col: '#e3e5e7', noise: '110,110,108' },
+    rows: [], bands: [{ y: -0.1, h: 0.55, col: BLUE }], doors: [{ w: 1.0, h: 2.1, col: '#8a9096' }], roof: { kind: 'gravel', tint: '#9a9894' } });
+  const sign = (() => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 96; const g = c.getContext('2d');
+    g.fillStyle = BLUE; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#ffffff'; g.font = 'bold 64px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('SB-WASCHPARK', 512, 50); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(70, 48, 26, 0, 7); g.fill(); g.beginPath(); g.arc(954, 48, 26, 0, 7); g.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t });
+  })();
+  const mats = {}, M = (c, o) => (mats[c + (o ? JSON.stringify(o) : '')] ||= new THREE.MeshLambertMaterial({ color: c, ...(o || {}) }));
+  const BOX = new THREE.BoxGeometry(1, 1, 1);
+  for (const id of ['DEBW_001000spJad', 'DEBW_001000spJag']) {
+    const bi = LGL.list.findIndex((b) => b.id === id); if (bi < 0) continue; CUSTOM.add(bi);
+    const pts = LGL.list[bi].fp.flat();
+    let R = null;
+    for (let a = 0; a < 180; a++) {
+      const r = a * Math.PI / 180, ux = Math.cos(r), uz = Math.sin(r); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+      for (const [x, z] of pts) { const u = x * ux + z * uz, v = -x * uz + z * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+      const A = (u1 - u0) * (v1 - v0); if (u1 - u0 >= v1 - v0 && (!R || A < R.A - 0.01)) R = { A, ux, uz, u0, u1, v0, v1 };
+    }
+    const { ux, uz } = R, vx = -uz, vz = ux, Lu = R.u1 - R.u0, Lv = R.v1 - R.v0, cu = (R.u0 + R.u1) / 2, cv = (R.v0 + R.v1) / 2;
+    const C = [cu * ux + cv * vx, cu * uz + cv * vz], rot = -Math.atan2(uz, ux);
+    const W = (u, v) => [C[0] + u * ux + v * vx, C[1] + u * uz + v * vz];
+    let gy = -1e9; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) { const [x, z] = W(a * Lu / 2, b * Lv / 2); gy = Math.max(gy, terrH(x, z)); }
+    const box = (u, v, y0, y1, su, sv, mat) => { const m = new THREE.Mesh(BOX, mat); const [x, z] = W(u, v); m.position.set(x, gy + (y0 + y1) / 2, z); m.scale.set(su, y1 - y0, sv); m.rotation.y = rot; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+    box(0, 0, -0.6, 0.06, Lu + 0.6, Lv + 0.6, M('#a3a5a5'));                       // wash slab
+    const n = Math.max(1, Math.round(Lu / 4.6)), bw = Lu / n, H = 4.3;
+    box(0, 0, H, H + 0.35, Lu + 0.9, Lv + 0.9, M('#eceef0'));                     // roof
+    for (const s of [-1, 1]) {
+      box(0, s * (Lv / 2 + 0.47), H - 0.15, H + 0.5, Lu + 0.95, 0.06, M(BLUE));     // fascia
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(Lu * 0.8, 8), 0.5), sign); const [x, z] = W(0, s * (Lv / 2 + 0.51));
+      p.position.set(x, gy + H + 0.17, z); p.rotation.y = rot + (s > 0 ? 0 : Math.PI) + Math.PI / 2 * 0; p.lookAt(x + vx * s, gy + H + 0.17, z + vz * s); scene.add(p);
+    }
+    for (let k = 0; k <= n; k++) {
+      const u = -Lu / 2 + k * bw;
+      for (const s of [-1, 1]) { box(u, s * (Lv / 2 - 0.15), 0.06, H, 0.22, 0.22, M(STEEL)); const [x, z] = W(u, s * (Lv / 2 - 0.15)); addCircle(x, z, 0.2); }
+      box(u, 0, 0.35, 2.6, 0.08, Lv * 0.56, M('#d7e2e8', { transparent: true, opacity: 0.82 }));   // frosted partition
+      box(u, 0, 0.06, 0.35, 0.16, Lv * 0.56, M('#7d8184'));
+      { const [ax, az] = W(u, -Lv * 0.28), [bx, bz] = W(u, Lv * 0.28); addSeg(ax, az, bx, bz); }
+    }
+    for (let k = 0; k < n; k++) {
+      const uc = -Lu / 2 + (k + 0.5) * bw, um = -Lu / 2 + k * bw + 0.42;
+      box(uc, 0, 0.061, 0.075, 1.6, 0.3, M('#3b3f42'));                            // drain
+      for (const s of [-1, 1]) box(uc + s * (bw / 2 - 0.45), 0, 0.061, 0.07, 0.12, Lv * 0.9, M('#e9e6d8'));   // bay lines
+      const mach = box(um, -Lv * 0.12, 0.06, 1.55, 0.5, 0.42, M(BLUE));          // coin machine against the partition
+      box(um + 0.26, -Lv * 0.12, 1.05, 1.35, 0.02, 0.3, M('#a6e6a0', { emissive: 0x2a6a28 }));   // display
+      box(um + 0.26, -Lv * 0.12, 0.7, 0.95, 0.02, 0.25, M('#c9ccd0'));            // coin slot panel
+      box(um + 0.28, -Lv * 0.12 + 0.14, 0.75, 0.9, 0.03, 0.04, M('#222222'));
+      const [mx, mz] = W(um + 0.3, -Lv * 0.12); addCircle(...W(um, -Lv * 0.12), 0.35);
+      const [px, pz] = W(uc, 0), pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.3, 10), M('#8a9096')); pivot.position.set(px, gy + H - 0.15, pz); scene.add(pivot);
+      const arm = new THREE.Group(), beam = new THREE.Mesh(BOX, M('#8a9096')); beam.scale.set(0.09, 0.09, 2.4); beam.position.z = 1.2; arm.add(beam); arm.position.set(px, gy + H - 0.3, pz); arm.rotation.y = rot + Math.PI / 2; scene.add(arm);
+      WASH.bays.push({ cx: px, cz: pz, gy, mx, mz, arm, ux, uz, n: WASH.bays.length + 1 });
+    }
+  }
+  // spray droplets and the hose
+  const N = 500, pos = new Float32Array(N * 3).fill(-1e4), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  WASH.drops = { pts: new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.12, color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false })), pos, vel: new Float32Array(N * 3), life: new Float32Array(N), next: 0 };
+  WASH.drops.pts.frustumCulled = false; scene.add(WASH.drops.pts);
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 3), 3));
+  WASH.hose = new THREE.Line(hg, new THREE.LineBasicMaterial({ color: 0x1b1b1b })); WASH.hose.frustumCulled = false; WASH.hose.visible = false; scene.add(WASH.hose);
+  WASH.blobGeo = new THREE.IcosahedronGeometry(0.12, 1); WASH.blobMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.93 });
+}
+const _wv = new THREE.Vector3(), _ws = new THREE.Vector3();
+function washLocalBox(c) {
+  if (c._wb) return c._wb; const m = c.mesh; m.updateMatrixWorld(true);
+  const inv = m.matrixWorld.clone().invert(), b = new THREE.Box3(), t = new THREE.Box3(), M4 = new THREE.Matrix4();
+  m.traverse((o) => { if (!o.geometry || o.userData.foam) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); t.copy(o.geometry.boundingBox).applyMatrix4(M4.multiplyMatrices(inv, o.matrixWorld)); b.union(t); });
+  return (c._wb = b);
+}
+WASH.tick = function (dt) {
+  if (!WASH.bays.length) return;
+  const foot = player.mode === 'foot', P = WASH.prog;
+  let near = null; if (foot) for (const B of WASH.bays) if (Math.hypot(player.x - B.mx, player.z - B.mz) < 1.5) near = B;
+  if (near !== WASH.hintBay) { WASH.hintBay = near; if (near && !P) showMsg('Waschplatz ' + near.n + ' - E: Münze einwerfen (1 $)', 2500); }
+  const eNow = !!keys.KeyE;
+  if (near && eNow && !WASH.eDown) {
+    if (!P || P.bay !== near) {
+      const paid = cash >= 1; if (paid) { cash -= 1; $('money').textContent = '$' + cash.toLocaleString('de-DE'); }
+      WASH.prog = { bay: near, mode: 'foam', left: 120 }; beep(660, 0.08); setTimeout(() => beep(990, 0.1), 90);
+      showMsg((paid ? 'Münze drin! ' : 'Erste Wäsche geht aufs Haus! ') + 'SCHAUM - Leertaste halten zum Sprühen, E = Spülen', 3500, '#8ee07a');
+    } else { P.mode = P.mode === 'foam' ? 'rinse' : 'foam'; beep(520, 0.06); showMsg(P.mode === 'foam' ? 'SCHAUM' : 'SPÜLEN', 1200, '#9fd8ff'); }
+  }
+  WASH.eDown = eNow;
+  const D = WASH.drops;
+  if (P) {
+    P.left -= dt;
+    if (P.left <= 0 || !foot || Math.hypot(player.x - P.bay.cx, player.z - P.bay.cz) > 9) { WASH.prog = null; WASH.hose.visible = false; showMsg('Waschzeit vorbei', 1500); }
+    else {
+      const B = P.bay, fx = Math.sin(player.h), fz = Math.cos(player.h), gy0 = player.gy ?? B.gy;
+      const nx = player.x + fx * 0.55 + fz * 0.25, ny = gy0 + 1.15, nz = player.z + fz * 0.55 - fx * 0.25;
+      // boom swings towards the player, hose hangs from its tip to the lance
+      const ang = Math.atan2(player.x - B.cx, player.z - B.cz), reach = Math.min(2.4, Math.hypot(player.x - B.cx, player.z - B.cz));
+      B.arm.rotation.y += Math.atan2(Math.sin(ang - B.arm.rotation.y), Math.cos(ang - B.arm.rotation.y)) * Math.min(1, dt * 3);
+      const tx = B.cx + Math.sin(B.arm.rotation.y) * 2.4, tz = B.cz + Math.cos(B.arm.rotation.y) * 2.4, ty = B.gy + 4.0;
+      const hp = WASH.hose.geometry.attributes.position;
+      for (let i = 0; i < 16; i++) { const f = i / 15; hp.setXYZ(i, tx + (nx - tx) * f, ty + (ny - ty) * f - Math.sin(f * Math.PI) * (0.6 + (2.4 - reach) * 0.2), tz + (nz - tz) * f); }
+      hp.needsUpdate = true; WASH.hose.visible = true;
+      if (Math.floor(P.left) !== P.shown) { P.shown = Math.floor(P.left); if (P.shown % 5 === 0) showMsg((P.mode === 'foam' ? 'SCHAUM' : 'SPÜLEN') + ' · ' + P.shown + ' s   (E wechseln, Leertaste sprühen)', 1600, P.mode === 'foam' ? '#ffffff' : '#9fd8ff'); }
+      if (keys.Space) {
+        let dx = fx, dy = -0.32, dz = fz; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+        D.pts.material.color.setHex(P.mode === 'foam' ? 0xffffff : 0xa8dcff);
+        const first = D.next;
+        for (let k = 0; k < 14; k++) { const i = D.next; D.next = (D.next + 1) % D.life.length; D.pos[i * 3] = nx; D.pos[i * 3 + 1] = ny; D.pos[i * 3 + 2] = nz;
+          const sp = 11 + Math.random() * 3; D.vel[i * 3] = dx * sp + (Math.random() - 0.5) * 0.9; D.vel[i * 3 + 1] = dy * sp + (Math.random() - 0.5) * 0.9; D.vel[i * 3 + 2] = dz * sp + (Math.random() - 0.5) * 0.9; D.life[i] = 0.45 + Math.random() * 0.2; }
+        // what the jet hits: the first car box along it
+        let hit = null;
+        for (const c of cars) {
+          if (!c.mesh || Math.hypot(c.x - player.x, c.z - player.z) > 9) continue;
+          const bb = washLocalBox(c);
+          for (let t = 0.3; t < 5; t += 0.15) { _wv.set(nx + dx * t, ny + dy * t, nz + dz * t); c.mesh.worldToLocal(_wv); if (bb.containsPoint(_wv)) { if (!hit || t < hit.t) hit = { c, t, p: _wv.clone() }; break; } }
+        }
+        if (hit) for (let k = 0, i = first; k < 14; k++, i = (i + 1) % D.life.length) D.life[i] = Math.min(D.life[i], hit.t / 12.5);
+        if (hit) {
+          const c = hit.c, bb = washLocalBox(c); c._foam ||= [];
+          // onto the box face the jet came through (the nearest face to the entry point), a little outside it
+          { const q = hit.p, f = [q.x - bb.min.x, bb.max.x - q.x, q.y - bb.min.y, bb.max.y - q.y, q.z - bb.min.z, bb.max.z - q.z]; let j = 0; for (let m = 1; m < 6; m++) if (m !== 2 && f[m] < f[j]) j = m;
+            if (j === 0) q.x = bb.min.x - 0.02; else if (j === 1) q.x = bb.max.x + 0.02; else if (j === 3) q.y = bb.max.y + 0.02; else if (j === 4) q.z = bb.min.z - 0.02; else q.z = bb.max.z + 0.02; hit.face = j; }
+          if (P.mode === 'foam') {
+            for (let q = 0; q < 2; q++) if (c._foam.length < 360 && Math.random() < dt * 40) { const b = new THREE.Mesh(WASH.blobGeo, WASH.blobMat); b.userData.foam = 1; c.mesh.getWorldScale(_ws); const j = hit.face, jx = j < 2 ? 0 : 1, jy = j === 3 ? 0 : 1, jz = j > 3 ? 0 : 1; b.position.copy(hit.p).add(new THREE.Vector3((Math.random() - 0.5) * 0.9 * jx, (Math.random() - 0.5) * 0.5 * jy, (Math.random() - 0.5) * 0.9 * jz).divide(_ws)); b.position.y = Math.max(bb.min.y + 0.25, Math.min(bb.max.y + 0.02, b.position.y)); b.scale.set(1 / _ws.x, 1 / _ws.y, 1 / _ws.z).multiplyScalar(0.6 + Math.random() * 0.6); c.mesh.add(b); c._foam.push(b); c._foamed = (c._foamed || 0) + 1; }
+          } else {
+            c.mesh.getWorldScale(_ws); const r = 0.85 / _ws.x;
+            c._foam = c._foam.filter((b) => { if (b.position.distanceTo(hit.p) < r) { c.mesh.remove(b); return false; } return true; });
+            if (!c._foam.length && c._foamed > 25) { c._foamed = 0; c.clean = true; showMsg('Blitzsauber! ✨', 2500, '#8ee07a'); beep(880, 0.1); setTimeout(() => beep(1320, 0.16), 110); }
+          }
+        }
+      }
+    }
+  }
+  if (D) {
+    let any = false;
+    for (let i = 0; i < D.life.length; i++) { if (D.life[i] <= 0) continue; any = true; D.life[i] -= dt; D.vel[i * 3 + 1] -= 9.8 * dt;
+      D.pos[i * 3] += D.vel[i * 3] * dt; D.pos[i * 3 + 1] += D.vel[i * 3 + 1] * dt; D.pos[i * 3 + 2] += D.vel[i * 3 + 2] * dt; if (D.life[i] <= 0) D.pos[i * 3 + 1] = -1e4; }
+    if (any || D.was) D.pts.geometry.attributes.position.needsUpdate = true; D.was = any;
+  }
+};
 function buildRestyled() {
   powerPylons();
   supermarkets();
   fireStation();
+  carWash();
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
@@ -5606,7 +5751,7 @@ function frame(t) {
     sun.position.copy(SUN_OFF).add(new THREE.Vector3(cx, 0, cz)); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); }
   foliageTick(t); deferTick();
   if (INFRA) { INFRA.tick(Math.min(0.05, dt), t / 1000); if (started) trainPush(); }
-  FIRE.tick(t / 1000);
+  FIRE.tick(t / 1000); WASH.tick(Math.min(0.05, dt));
   waterTick(Math.min(0.05, dt), t / 1000); streamTick(t);
   if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
