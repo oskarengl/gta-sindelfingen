@@ -1009,9 +1009,30 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.7, 0.14, 1.1), M('#2b2e33')), len * 0.5, 1.4, 3.4);                      // flat canopy over the lobby
     return grp;
   },
+  // Appartis Hotel am Stadtpark (Maps photos 08/2020, viewed only): pale grey rendered house with red tile roofs; the entrance sits in a small glazed white-framed porch
+  // with a sloping glass roof, blue "HOTEL / AM STADTPARK" letters on the wall above and to the right of it, small white-framed windows, low white wall and hedge in front.
+  appartis(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const gl = new THREE.MeshLambertMaterial({ color: '#cfe6ee', transparent: true, opacity: 0.55 });
+    put(new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.5, 1.6), gl), 1.8, 2.2, 1.25);                                            // glazed porch
+    for (const du of [-1.2, 1.2]) put(new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 0.08), M('#f2f2ee')), 1.8 + du, 3.0, 1.25);       // white posts
+    put(new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 1.7), M('#f2f2ee')), 1.8, 2.2, 2.55); // porch roof edge
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.0, 0.06), M('#e8eef0')), 1.8, 3.02, 1.0);                                   // door
+    const sg = canvasTex(THREE, 2.2, 1.0, 100, (g) => { g.save(); g.scale(1, -1); g.fillStyle = '#2a4f9a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold italic 0.5px Arial'; g.fillText('HOTEL', 1.1, -0.35); g.font = 'bold 0.2px Arial'; g.fillText('AM STADTPARK', 1.1, -0.8); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.0), new THREE.MeshLambertMaterial({ map: sg, transparent: true })), 5.6, 1.3, 3.55);
+    for (const u of [0.9, 4.0, 6.6]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.12), M('#f6f6f2')), u, 1.3, 1.6); put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.05, 0.05), M('#5c6e7a')), u, 1.4, 1.6); }
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, 0.3), M('#e9e9e4')), len * 0.5, 2.6, 0.28);                                 // low white wall
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Appartis Hotel am Stadtpark', custom: 'appartis', hand: true, at: [515.0, 52.0], len: 8, h: 3.2 },
   { name: 'Hotel Knote', custom: 'knote', hand: true, at: [212.0, 71.0], len: 14, h: 3.6 },
   { name: 'Hotel Fässle', custom: 'faessle', hand: true, at: [3.0, 115.5], len: 9, h: 3.6 },
   { name: 'Volksbank Sindelfingen', custom: 'volksbank', hand: true, at: [-130.0, 230.5], len: 20, h: 3.6 },
