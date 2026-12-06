@@ -892,9 +892,30 @@ const CUSTOM = {
     for (const u of [len * 0.28, len * 0.72]) put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.3, 0.55, 0.3), M('#e9e6dd')), u, 0.55, 0.3);   // white window plinths
     return grp;
   },
+  // Schuhhaus Koch, Stiftstrasse 2 (Chorherrenhaus; Street View 07/2023 + Maps photo 10/2026, viewed only): a narrow dark doorway in the long white and dark-oak
+  // half-timbered house, with a clothes rail and a wooden bench outside, small oak-framed display window beside it, cobbled lane.
+  koch(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const u0 = Math.max(0.2, Math.min(wl.L - 6, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - 3));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.5), M('#1e1812')), 1.5, 0.45, 1.05);          // dark recessed doorway
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.15, 0.6), M('#3b2a1c')), 1.5, 0.5, 2.2);            // oak lintel
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 0.1), M('#7f93a0')), 3.4, 0.4, 1.4);             // small display window
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 0.08), M('#3b2a1c')), 3.4, 0.36, 1.4);           // oak window frame
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.1), M('#c8a24a')), 1.5, 0.9, 2.45);           // brass bar for the sign
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.4), M('#5a4630')), 5.0, 0.95, 0.45);          // wooden bench seat
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 0.04), M('#5a4630')), 5.0, 0.75, 0.7);
+    { const p = at(2.5, 1.4), rail = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.04), M('#2a2a2a')); rail.position.set(p[0], terrH(p[0], p[1]) + 1.6, p[1]); rail.rotation.y = ry + Math.PI / 2; grp.add(rail);
+      for (const [dx, col] of [[-0.45, '#c8d4e0'], [-0.15, '#9aa89a'], [0.15, '#d8c4b0'], [0.45, '#7a8aa8']]) { const q = at(2.5 + dx, 1.4), c = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.35), M(col)); c.position.set(q[0], terrH(q[0], q[1]) + 1.15, q[1]); c.rotation.y = ry; grp.add(c); } }
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Schuhhaus Koch', custom: 'koch', hand: true, at: [-101.6, -161.6], len: 6, h: 3.2 },
   { name: 'Irene Georgii', custom: 'georgii', hand: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
   { name: 'Metzgerei Mornhinweg', custom: 'mornhinweg', hand: true, at: [-19.8, -19.6], len: 8, h: 3.6 },
   { name: 'Uhren-Schmuck Firnrohr', custom: 'firnrohr', hand: true, at: [-115.3, 125.4], len: 8, h: 3.8 },

@@ -142,3 +142,6 @@ Custom `mornhinweg`: glass canopy on rods, dark-framed glass front, concrete ste
 
 ## Irene Georgii (Marktplatz 15)
 Custom `georgii`: dark-steel framed glass bays, navy sign plate with white script, white window plinths. Source: Maps photo 02/2021 (view only). Faces north-ish (wall -1.9,70.2 to -12.2,74.4); the LGL wall behind is a tall plain slab so the shop reads as a glass box on it. Real windows are tall with transoms and white plaster; not matched exactly.
+
+## Schuhhaus Koch (Stiftstrasse 2, Chorherrenhaus)
+Custom `koch` (no addShop; free group): dark recessed doorway with oak lintel, brass sign bar, small oak-framed window, clothes rail with garments, wooden bench. Source: Street View 07/2023 plus Maps photo 10/2026 (view only). Facade faces west onto the lane (x about -101.6, z about -161.6). Bench back was flipped, fixed.
