@@ -210,3 +210,5 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 
 - Juwelier-Kutsche: custom kutsche at Maps pin (-184.3,-196.2) facing west; ochre plaster front, green arched display window with watches, white arched door, curved brown sign, A-board. Auto entry removed. Maps 04/2016.
 - Skipped: Joti/Gyros bei Teo (food photos only).
+
+- (branch clever-lamarr) Hohl Optik (Planiestr. 19) built as `hohl` from Maps photos 2016/2022 (commit d05a4ad). Eiscafe Venedig was already built (OSM name "Gelateria Stadtcafé" is the same place). Pop's Burger & Sportsbar (-117,177): photos are food/interior only and Street View at the pin is an upper-floor office -> skipped.
