@@ -812,9 +812,30 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.02, 1.4), M('#b8b2a2')), len / 2, 0.9, 0.02);
     return grp;
   },
+  // Roehm Buch und Buero, Marktplatz 9 (Maps photo 08/2025, viewed only; no Street View in the pedestrian zone): 1970s block with grey-beige tile piers,
+  // glass entrance with a pale canopy, grey "roehm" lettering on a white-grey plate, round porthole window above the door, big glass shop windows.
+  roehm(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Roehm Buch und Buero', custom: undefined, sign: ' ', fascia: '#cdc6b6', frame: '#5d6064', glassFrame: '#5d6064', glass: ['#dfe6ea', '#b3bec6', '#6a7480'], glow: 0.6, bayW: 3.2, door: 0.5, signH: 0.05 });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tile = canvasTex(THREE, 1.2, 1.2, 40, (g) => { R(g, 0, 0, 1.2, 1.2, '#c9c1b0'); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) R(g, i * 0.2 + 0.01, j * 0.2 + 0.01, i * 0.2 + 0.19, j * 0.2 + 0.19, (i + j) % 3 ? '#cfc8b8' : '#bdb5a4'); });
+    tile.wrapS = tile.wrapT = THREE.RepeatWrapping;
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.6, 1.3), new THREE.MeshLambertMaterial({ map: tile })), 0.3, 1.0, 1.8);              // left tile pier
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.6, 1.3), new THREE.MeshLambertMaterial({ map: tile })), len - 0.3, 1.0, 1.8);       // right tile pier
+    const sg = canvasTex(THREE, 1.9, 0.6, 100, (g) => { R(g, 0, 0, 1.9, 0.6, '#b9bcbf'); R(g, 0.04, 0.04, 1.86, 0.56, '#d4d6d8'); g.save(); g.scale(1, -1); g.fillStyle = '#7d8084'; g.font = 'bold 0.4px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('r\u00f6hm', 0.95, -0.3); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.6), new THREE.MeshLambertMaterial({ map: sg })), len * 0.5, 1.65, 3.45);       // roehm plate
+    const ph = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 20), M('#e9ecee')); ph.rotation.x = Math.PI / 2; put(ph, len * 0.5, 1.62, 4.35);   // round porthole window
+    const ph2 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.09, 20), M('#5a6874')); ph2.rotation.x = Math.PI / 2; put(ph2, len * 0.5, 1.63, 4.35);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.5, 0.06, 1.2), new THREE.MeshLambertMaterial({ color: '#d8e0e4', transparent: true, opacity: 0.6 })), len * 0.5, 1.5, 3.1);   // glass canopy
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Roehm Buch und Buero', custom: 'roehm', hand: true, at: [-59.5, 87.0], len: 11, h: 3.8 },
   { name: 'Tennis Bistro', custom: 'tennis', at: [-1158.7, -524.5], len: 9, h: 3.4, hand: true },
   { name: 'Kaufland Calwer Carree', custom: 'calwer', at: [-441.6, 147.1], len: 12, h: 4.0, hand: true },
   // clothing / hairdresser (Maps + Nominatim)

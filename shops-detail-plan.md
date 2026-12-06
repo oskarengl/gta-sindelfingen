@@ -127,3 +127,6 @@ Lagano: Maps gallery interior only, Street View pin snaps to a hair salon interi
 
 ## Skipped (interior-only imagery): Kramers Stueble, AMAIA, Bier Bar Ethno
 Kramers Stueble is a hotel restaurant (Erikson) and AMAIA a lounge, both interior photos only, Street View at the pin is an indoor tour. Bier Bar Ethno (Lange Str. 24): Street View at the pin shows a tailor shop and Photostudio Frick, no Ethno exterior found. Salva (a curry truck) and klein imbiss not checked. stores.md candidates with exteriors are now essentially exhausted; next useful step is shops not in stores.md (banks, opticians, hairdressers, bakeries on Mercedesstrasse).
+
+## Roehm Buch und Buero (Marktplatz 9)
+Custom `roehm`: tile piers (boxes), grey roehm plate, round porthole, glass canopy over recessed glass front. Source: Maps photo 08/2025 (no Street View in the pedestrian zone). The LGL wall sits ~1.5 m behind the visible face, so add-ons need d about 1.0-1.7. Building faces south onto the Marktplatz.
