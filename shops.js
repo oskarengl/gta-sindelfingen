@@ -988,9 +988,31 @@ const CUSTOM = {
     for (const u of [len * 0.4, len * 0.9]) put(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.3, 0.2), M('#161616')), u, 1.4, 2.5);        // black wall lanterns
     return grp;
   },
+  // Hotel Knote, Vaihinger Strasse 14 (Maps photos 06/2022, viewed only): the white block with red bands (restyled in city.html) gets its ground floor: glazed lobby and
+  // restaurant windows, a tall white "HOTEL Knote" blade sign (vertical black letters, red crest) at the street corner, a round-topped "Elia Restaurant Hotel Knote" plate
+  // above the entrance, a small blue-white Deutscher Ring sign, and a yellow spoil chute hanging down the wall (construction in 2022).
+  knote(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Hotel Knote', custom: undefined, sign: ' ', fascia: '#f3f2ee', frame: '#2b2e33', glassFrame: '#2b2e33', pil2: '#2b2e33', glass: ['#e3ebee', '#a8b4ba', '#5c666c'], glow: 0.7, signH: 0.05, bayW: 2.6, door: 0.35, tables: 0 });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const vert = canvasTex(THREE, 0.5, 3.0, 100, (g) => { R(g, 0, 0, 0.5, 3.0, '#3c3f45'); R(g, 0.03, 0.03, 0.47, 2.97, '#f6f4ee'); g.save(); g.scale(1, -1); g.fillStyle = '#1f1f22'; g.font = 'bold 0.3px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      'HOTEL'.split('').forEach((c, i) => g.fillText(c, 0.25, -(0.35 + i * 0.36))); g.fillStyle = '#b3262e'; g.font = 'italic 0.24px Georgia'; g.fillText('Knote', 0.25, -2.55); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 3.0), new THREE.MeshLambertMaterial({ map: vert, side: THREE.DoubleSide })), 0.9, 1.7, 4.6);   // tall HOTEL Knote board
+    const plate = canvasTex(THREE, 2.2, 0.9, 100, (g) => { R(g, 0, 0, 2.2, 0.9, '#efece4'); g.strokeStyle = '#6b6258'; g.lineWidth = 0.03; g.strokeRect(0.05, 0.05, 2.1, 0.8); g.save(); g.scale(1, -1); g.fillStyle = '#3a342e'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic bold 0.3px Georgia'; g.fillText('Elia', 0.45, -0.34); g.font = 'bold 0.11px Arial'; g.fillText('RESTAURANT', 0.45, -0.66); g.font = 'bold 0.17px Arial'; g.fillStyle = '#b3262e'; g.fillText('HOTEL Knote', 1.5, -0.45); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.9), new THREE.MeshLambertMaterial({ map: plate })), len * 0.38, 1.25, 3.05);
+    const dr = canvasTex(THREE, 0.7, 0.3, 64, (g) => { R(g, 0, 0, 0.7, 0.3, '#f4f4f6'); R(g, 0.02, 0.02, 0.2, 0.26, '#1c4ea0'); g.save(); g.scale(1, -1); g.fillStyle = '#1c4ea0'; g.font = 'bold 0.09px Arial'; g.fillText('Deutscher Ring', 0.25, -0.17); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.3), new THREE.MeshLambertMaterial({ map: dr })), len * 0.62, 1.25, 2.6);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.6, 0.3), M('#f2cc1f')), len * 0.2, 1.3, 2.3);                              // yellow spoil chute
+    put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.7, 0.14, 1.1), M('#2b2e33')), len * 0.5, 1.4, 3.4);                      // flat canopy over the lobby
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Hotel Knote', custom: 'knote', hand: true, at: [212.0, 71.0], len: 14, h: 3.6 },
   { name: 'Hotel Fässle', custom: 'faessle', hand: true, at: [3.0, 115.5], len: 9, h: 3.6 },
   { name: 'Volksbank Sindelfingen', custom: 'volksbank', hand: true, at: [-130.0, 230.5], len: 20, h: 3.6 },
   { name: 'Optiker Mezger', custom: 'mezger', hand: true, at: [-73.4, -6.7], len: 8, h: 3.6 },
