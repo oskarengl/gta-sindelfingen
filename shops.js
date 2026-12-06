@@ -1182,9 +1182,33 @@ const CUSTOM = {
     }
     return grp;
   },
+  // Santander / Openbank, Boeblinger Str. 2 (Maps photos 06/2022, viewed only): white fascia with red italic "Santander" script, tall glazed bays in
+  // black frames over a grey sandstone plinth, pale blue-grey vertical blinds behind the glass, orange-white sale posters, recessed dark entrance door at the left.
+  santander(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.7, 0.2), M('#9b9588')), len / 2, 0.1, 0.35);                                                      // sandstone plinth
+    const gl = canvasTex(THREE, len - 1.6, 2.4, 70, (g) => { const W = len - 1.6; R(g, 0, 0, W, 2.4, '#34454f'); for (let x = 0.05; x < W - 0.1; x += 0.22) R(g, x, 0.05, x + 0.18, 1.25, '#a9bfc6'); g.save(); g.scale(1, -1);
+      for (const [px, py, pw, ph, c] of [[0.5, 1.5, 0.9, 1.1, '#e8e0d6'], [1.6, 1.3, 0.7, 0.9, '#e07a3a'], [W * 0.55, 1.4, 0.9, 1.2, '#f2ede6'], [W * 0.75, 1.2, 0.6, 0.8, '#e8e0d6'], [W * 0.88, 1.5, 0.5, 1.0, '#e0452f']]) { g.fillStyle = c; g.fillRect(px, -(py + ph), pw, ph); }
+      g.restore(); g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(1.4, 0); g.lineTo(0.2, 2.4); g.lineTo(0, 2.4); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len - 1.6, 2.4), new THREE.MeshLambertMaterial({ map: gl })), 1.6 + (len - 1.6) / 2, 0.22, 1.9);              // shop window
+    for (let u = 1.6; u <= len + 0.01; u += (len - 1.6) / 3) put(new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.5, 0.12), M('#16191b')), u, 0.24, 1.9);
+    for (const y of [0.7, 3.1]) put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.14), M('#16191b')), len / 2, 0.22, y);
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, 0.1), M('#11151a')), 0.8, 0.12, 1.85);                                                         // recessed entrance, dark glass
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.3, 0.12), M('#2a2e31')), 0.8, 0.2, 1.85);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.8, 0.2), M('#f1f0ec')), len / 2, 0.1, 3.55);                                                       // white fascia
+    const sg = canvasTex(THREE, len, 0.8, 80, (g) => { g.save(); g.scale(1, -1); g.fillStyle = '#e0242c'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = 'italic bold 0.46px Arial'; g.fillText('Santander', 1.6, -0.42); g.restore(); g.fillStyle = '#e0242c'; g.beginPath(); g.arc(1.05, 0.4, 0.2, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(1.05, 0.4, 0.09, 0, 7); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.8), new THREE.MeshLambertMaterial({ map: sg, transparent: true })), len / 2, 0.22, 3.55);
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Santander Bank', custom: 'santander', hand: true, at: [81.4, 119.9], len: 8, h: 3.6 },
   { name: 'Cafe & More am Marktplatz', custom: 'cafemore', hand: true, at: [-62.5, 128.6], len: 8, h: 3.6 },
   { name: "Ireland's Own Irish Pub", custom: 'irishpub', hand: true, at: [-6.3, -1.6], len: 7, h: 3.6 },
   { name: 'Balkan Baeckerei Ideal', custom: 'balkan', hand: true, at: [489.2, 65.5], len: 9, h: 3.6 },
@@ -1286,7 +1310,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=5';
+import AUTO from './shops_auto.js?v=6';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],

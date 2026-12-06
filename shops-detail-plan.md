@@ -183,3 +183,6 @@ Building restyle only (city.html): cream plaster corner house, grey plinth zone,
 
 ## Cafe & More am Marktplatz (Maps photo 2023-24, viewed only)
 Custom `cafemore`: grey pilaster, black-framed glazing over a black bulkhead, dark sign band with round logo, olive-green chairs at black round tables. Replaced an older SHOPS entry (`at:[-60,125.8]`) plus the auto entry. Gotcha: the building wall here sits ~1 m in front of the polygon edge, so offset add-ons by d+0.9 or they vanish inside the wall. Chrome renderer froze on the exterior panorama photo; only the header photo was used.
+
+## Santander / Openbank, Boeblinger Str. 2 (Maps photos 06/2022, viewed only)
+Custom `santander` at the real position (81.4, 119.9); the old auto entry at (41.5, 111.4) was misplaced and removed. White fascia with red italic Santander script and ring logo, glazed bays in black frames over a sandstone plinth, blue-grey blinds, posters, dark entrance at the left. Add-ons use d+0.9 like cafemore.
