@@ -50,3 +50,5 @@ Findings so far
 - Café Lagano (Planiestraße 18): interior photos only (bar with turquoise LED strip); Street View lands in Hairsalon by Doli interior -> skipped.
 - Eiscafé Glasshouse (Gartenstraße 25/1): interior photos (green wall, neon "Eiscafe Glasshouse", Marilyn pop-art), no exterior -> skipped.
 - Marktstüble (Untere Vorstadt 1): only photo of the outside shows the Marktplatz with an orange awning at the edge; Street View lands in njm Geschenke interior -> skipped.
+- Palast Kebap (Mercedesstraße 9): photos interior only (menu boards, wood counter); Street View lands inside Yazgülü Supermarkt -> skipped. After this, every remaining stores.md candidate lacks a usable exterior photo.
+- Perf check 2026-12-06 (software-rendered preview pane, v=56, at the Italvino spot): __dev.gpu = 76 ms/frame, 851 draw calls, 4.8 M triangles. No A/B without shops yet; needs a real GPU to judge.
