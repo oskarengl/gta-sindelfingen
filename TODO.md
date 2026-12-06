@@ -36,7 +36,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 
 ## F. Places that matter to Oskar: extra detailed, accurate to reality and good-looking
 - [x] 22. **Vordere Halde 18** (done: `vordereHalde18()`, white block, glass-block stair mosaic, ochre end, brown roof, shutters, "18" sign)
-- [ ] 23. **Brucknerstraße 20**
+- [x] 23. **Brucknerstraße 20** (done: `brucknerstr20()`, white flats, grey stair bay with entrance, roller shutters, dark brown roof, street hedge)
 - [ ] 24. **Gottlieb-Daimler-Schule 2**
 - [ ] 25. **Realschule am Goldberg**
 - [ ] 26. **Königsknoll-Grundschule**
