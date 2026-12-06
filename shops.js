@@ -927,9 +927,30 @@ const CUSTOM = {
     for (const u of [0.0, len]) put(new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.5, 0.3), M('#2d3236')), u, 1.0, 1.25);                      // dark piers
     return grp;
   },
+  // Optiker Mezger, Planiestrasse 14 (Maps photos 06/2022, viewed only): white corner house, bright green portal around the display windows with green
+  // cabinets below, white sign board "OPTIKER MEZGER" with a green circle logo, black wood-slat bay above carrying a big green spectacles sculpture, house number 14.
+  mezger(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Optiker Mezger', custom: undefined, sign: ' ', fascia: '#eeeeea', frame: '#27a844', glassFrame: '#27a844', pil2: '#27a844', glass: ['#f3efe6', '#c9bfa8', '#7a705c'], glow: 0.8, signH: 0.05, bayW: 2.4, door: 0.6, tables: 0 });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sg = canvasTex(THREE, 3.6, 0.9, 100, (g) => { R(g, 0, 0, 3.6, 0.9, '#f4f4f0'); g.fillStyle = '#27a844'; g.beginPath(); g.arc(0.5, 0.45, 0.3, 0, 7); g.fill(); g.fillStyle = '#f4f4f0'; g.beginPath(); g.arc(0.5, 0.45, 0.2, 0, 7); g.fill(); g.save(); g.scale(1, -1); g.fillStyle = '#2a2a2a'; g.font = 'bold 0.27px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OPTIKER MEZGER', 2.2, -0.45); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), new THREE.MeshLambertMaterial({ map: sg })), len * 0.5, 1.5, 3.0);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.8, 0.6), M('#27a844')), len * 0.12, 1.3, 1.4);                    // green portal pier
+    put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.8, 0.9, 0.5), M('#27a844')), len * 0.5, 1.2, 0.45);               // green cabinets under the windows
+    put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.8, 1.1, 0.7), M('#1b1b1b')), len * 0.5, 1.35, 3.95);               // black slat bay above
+    for (let i = 0; i < 14; i++) put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.0, 0.06), M('#3a3a3a')), len * 0.1 + i * len * 0.8 / 13, 1.72, 3.95);   // wood slats
+    for (const dx of [-0.55, 0.55]) { const r = put(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.1, 8, 18), M('#27a844')), len * 0.5 + dx * 1.1, 1.4, 5.1); }   // spectacles
+    const hn = canvasTex(THREE, 0.4, 0.4, 64, (g) => { R(g, 0, 0, 0.4, 0.4, '#27a844'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.25px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('14', 0.2, -0.2); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshLambertMaterial({ map: hn })), len * 0.92, 1.6, 2.1);
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Optiker Mezger', custom: 'mezger', hand: true, at: [-73.4, -6.7], len: 8, h: 3.6 },
   { name: 'Sanitätshaus Bächle', custom: 'baechle', hand: true, at: [-72.0, 82.0], len: 9, h: 3.6 },
   { name: 'Schuhhaus Koch', custom: 'koch', hand: true, at: [-101.6, -161.6], len: 6, h: 3.2 },
   { name: 'Irene Georgii', custom: 'georgii', hand: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
