@@ -1605,6 +1605,32 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.8), new THREE.MeshLambertMaterial({ map: fl, side: THREE.DoubleSide })), len + 0.1, 0.5, 2.6);
     return grp;
   },
+
+  // Handy Doktor-BB, Wettbachstrasse 29 (Maps photo 06/2026, viewed only): red-brick corner house, white-plastered ground floor on a granite plinth,
+  // white sign band "Handy Doktor - BB" (red/blue lettering) with phone number, window with white blind and blue Lycamobile poster, brown-framed glass
+  // corner door with three granite steps, house number 29.
+  handydoktor(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(7, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sx = len / 7, H = 3.4, ft = canvasTex(THREE, len, H, 60, (g) => {
+      g.scale(sx, 1); R(g, 0, 0, 7, H, '#f1f0ec'); R(g, 0, 0, 7, 0.6, '#9b9a98'); for (let k = 0; k < 3; k++) R(g, 0, 0.2 * k + 0.19, 7, 0.2 * k + 0.2, '#868583');
+      // sign band
+      R(g, 0, 2.55, 7, 3.3, '#fbfbf9'); R(g, 0, 2.55, 7, 2.6, '#c9c9c6'); g.save(); g.scale(1, -1); g.font = 'bold 0.42px Arial'; g.textAlign = 'left'; g.fillStyle = '#c8202a'; g.fillText('Handy', 0.35, -2.98); g.fillStyle = '#1f3f8f'; g.fillText('Doktor', 1.6, -2.98); g.fillStyle = '#c8202a'; g.fillText('- BB', 3.2, -2.98); g.font = '0.13px Arial'; g.fillStyle = '#2b2b2b'; g.fillText('Tel.: 07031 / 49 109 44   www.handydoktor-bb.de', 0.35, -2.72); g.restore();
+      // window with blind + poster
+      R(g, 0.4, 0.8, 3.7, 2.4, '#f6f6f2'); R(g, 0.5, 0.9, 3.6, 2.3, '#35495a'); R(g, 0.5, 1.9, 3.6, 2.3, '#e9e9e3'); R(g, 2.2, 0.95, 3.1, 2.25, '#1c3f7c'); R(g, 2.3, 2.0, 3.0, 2.15, '#6ab2e8'); R(g, 2.35, 1.1, 3.0, 1.4, '#e8f0f6'); R(g, 1.0, 1.0, 1.8, 1.6, '#cdd5da');
+      // corner door (brown frame, glass)
+      R(g, 4.5, 0.55, 6.3, 2.5, '#6b3f2a'); R(g, 4.62, 0.55, 6.18, 2.4, '#b9c8cc'); for (let k = 0; k < 8; k++) R(g, 4.7 + k * 0.18, 0.55, 4.72 + k * 0.18, 2.4, '#7d8a8f');
+      R(g, 6.55, 1.1, 6.85, 1.5, '#e8e8e2'); g.save(); g.scale(1, -1); g.fillStyle = '#444'; g.font = '0.22px Arial'; g.fillText('29', 6.62, -1.4); g.restore();
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    // three granite steps up to the door
+    for (let k = 0; k < 3; k++) put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16 * (3 - k), 0.3), M('#8d8b88')), 5.4 * sx, 0.2 + (k + 1) * 0.28, 0.08 * (3 - k));
+    return grp;
+  },
   // Hohl Optik, Planiestrasse (Maps photos 2022, viewed only): white plastered house, tall black-framed shop windows over a light stone plinth,
   // black vertical banners "NACHTS BESSER SEHEN" with the red logo, a black disc blade sign with red rings, vertical white/red "HOHL OPTIK"
   // lettering on the entrance pier, red-framed entrance recess with red carpet, three stone steps with a steel handrail.
@@ -1647,6 +1673,7 @@ const CUSTOM = {
 };
 
 export const SHOPS = [
+  { name: 'Handy Doktor-BB', custom: 'handydoktor', hand: true, cover: true, at: [-348.8, 211.1], len: 7, h: 3.4 },
   { name: 'Oliver Britsch Juwelier', custom: 'britsch', hand: true, cover: true, at: [-54.8, -113.5], len: 10, h: 3.6 },
   { name: 'Hagenlocher Raumausstattung', custom: 'hagenlocher', hand: true, cover: true, at: [-48.0, -44.6], len: 10, h: 3.7 },
   { name: 'Mieder Müller', custom: 'miedermueller', hand: true, cover: true, at: [-94.0, 41.5], len: 9, h: 4.2 },
@@ -1767,7 +1794,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=21';
+import AUTO from './shops_auto.js?v=22';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
