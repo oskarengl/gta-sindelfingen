@@ -177,6 +177,8 @@ for j, i in zip(J, I):
     h = float(nd[j, i]) if nd[j, i] > 0.45 else 1.5
     c = col[j, i]
     out += [round(x, 1), round(z, 1), round(min(h, 3.5), 2), 1 if hed[j, i] else 0, int(c[0]), int(c[1]), int(c[2])]
+# Wettbachplatz is paved: tree shade there was classed as bush, so drop the 'bushes' on the plaza
+out = [v for k in range(0, len(out), 7) for v in out[k:k + 7] if not (-264 < out[k] < -220 and 58 < out[k + 1] < 92)]
 np.array(out, np.float32).tofile(os.path.join(ROOT, 'city', 'bushes.bin'))
 print('bushes', len(out) // 7)
 
