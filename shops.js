@@ -728,6 +728,25 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.6, 0.4), M('#2e6a38')), len * 0.28, 1.6, 0.3);
     return grp;
   },
+  // Sangam Indisches Restaurant, Sindelfingen (Street View 02/2026 side view, viewed only): the entrance sits in a small porch with whitewashed rough-stone pillars and
+  // knee-high stone walls, a white-painted timber pergola roof, pots of pink and red flowers, hanging bunting and an orange awning; wine-red sign band with gold lettering.
+  sangam(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = addShop(env, { ...spec, name: 'Sangam - Indisches Restaurant', custom: undefined });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const stone = canvasTex(THREE, 1, 1, 64, (g) => { R(g, 0, 0, 1, 1, '#e9e4d6'); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { R(g, j / 3 + (i % 2) * 0.12, i / 4 + 0.02, (j + 1) / 3 + (i % 2) * 0.12 - 0.03, (i + 1) / 4 - 0.01, i % 3 ? '#d8d2c0' : '#cfc8b4'); } });
+    const sm = new THREE.MeshLambertMaterial({ map: stone });
+    const pu = len * 0.5, pw = 3.6;
+    for (const du of [-pw / 2, pw / 2]) put(new THREE.Mesh(new THREE.BoxGeometry(0.55, 3.5, 0.55), sm), pu + du, 1.8, 1.75);                  // stone pillars
+    for (const du of [-pw / 4, pw / 4]) put(new THREE.Mesh(new THREE.BoxGeometry(pw / 2 - 0.55, 0.9, 0.4), sm), pu + du, 1.8, 0.45);        // knee walls (door gap in the middle)
+    put(new THREE.Mesh(new THREE.BoxGeometry(pw + 0.8, 0.12, 2.0), M('#f2f0ea')), pu, 0.95, 3.55);                                         // pergola roof
+    for (let i = 0; i < 6; i++) put(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 2.0), M('#f7f5ef')), pu - pw / 2 + i * pw / 5, 0.95, 3.4);  // beams
+    for (const [du, c] of [[-1.5, '#d84a8c'], [-0.9, '#c8282e'], [1.0, '#e0507a'], [1.6, '#d8302c']]) { const p = at(pu + du, 1.2), b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), M(c)); b.position.set(p[0], terrH(p[0], p[1]) + 0.95, p[1]); grp.add(b); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -745,7 +764,7 @@ export const SHOPS = [
   { name: 'Ingrids Glückswelt', custom: 'ingrids', z0: -1445.1, th: 0.083, hand: true, at: [-2385.0, -1445.1], len: 9 },
   { name: 'GSV Maichingen', custom: 'gsv', at: [-2143.0, -1042.1], len: 9, h: 3.4, hand: true },
   // bulk-generated from stores.md by type palette (exteriors not yet individually checked against Street View)
-  {"name": "Sangam - Indisches Restaurant", "sign": "Sangam - Indisches Restaurant", "sub": "", "at": [-254.0, 207.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0, "awning": "#d98a1c", "awningSolid": true, "awningY": 3.0, "door": 0.3},
+  { name: 'Sangam - Indisches Restaurant', custom: 'sangam', sign: 'Sangam', sub: 'Indisches Restaurant', at: [-254.0, 207.7], len: 9, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.3, rows: 1, weight: 'bold', fontFamily: 'Georgia, serif', fascia: '#6e1b1b', text: '#f0d58a', glass: ['#e6b276', '#b9854a', '#5a3a22'], tableCol: '#4a2a1c', chairCol: '#3a2a20', tables: 0, awning: '#d98a1c', awningSolid: true, awningY: 3.0, awningD: 1.2 },
   { name: 'Gustaggio', custom: 'gustaggio', cover: true, at: [-119.7, 243.8], len: 14 },
   { name: 'Funzel', custom: 'funzel', at: [-220.3, 61.2], len: 20 },
   { name: 'Bei Schwejk', custom: 'schwejk', at: [-517.9, -252.5], len: 12 },
