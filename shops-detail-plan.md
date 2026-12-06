@@ -242,3 +242,5 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Skipped (Maps gallery shows only interior/food photos): Sangam, Pop's Burger. Saffron (Planiestrasse 20) not yet viewed (browser pane hidden). Next: Saffron, Celebre, 3 Mohren, Adria, Koa Cafe Bar, Mr. Eis.
 
 - Vince & Rob Hairstyling (Untere Vorstadt, next to Celebre): white ground floor on black plinth, poster window, shelf window under black sign board, door, mannequin window, round orange bench. Street View 2017. Celebre itself is interior-only on Maps (kept auto). v237.
+
+- Skipped (interior/arcade only): 3 Mohren, KOA Cafe Bar, Mr. Eis (Stern-Center arcade). Not yet checked: Restaurant Adria.
