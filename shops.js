@@ -421,6 +421,24 @@ const CUSTOM = {
       t.position.set(p[0], terrH(p[0], p[1]), p[1]); t.rotation.y = Math.atan2(nx, nz); grp.add(t); addCircle(p[0], p[1], 0.6); }
     return grp;
   },
+  // Mikel Coffee, Mercedesstraße 11/1 (Maps photo 04/2026, viewed only): navy sign band with the round red "THE COFFEE COMPANY" emblem left of the
+  // lettering, dark soffit, glass front; a teal feather flag ("JOIN THE COFFEE COMMUNITY", cup picture) on a pole by the entrance.
+  mikel(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Mikel Coffee', custom: undefined });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    { const p = at(len * 0.5 - 2.1, 0.2), r = new THREE.Mesh(new THREE.CircleGeometry(0.24, 28), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 1, 1, 128, (g) => { g.beginPath(); g.arc(0.5, 0.5, 0.5, 0, 7); g.fillStyle = '#f4efe6'; g.fill(); g.beginPath(); g.arc(0.5, 0.5, 0.44, 0, 7); g.fillStyle = '#d8262e'; g.fill(); g.beginPath(); g.arc(0.5, 0.52, 0.2, 0, 7); g.fillStyle = '#f4efe6'; g.fill(); g.beginPath(); g.arc(0.5, 0.52, 0.12, 0, 7); g.fillStyle = '#2a2220'; g.fill(); }) }));
+      r.position.set(p[0], terrH(p[0], p[1]) + 2.36, p[1]); r.rotation.y = Math.atan2(nx, nz); grp.add(r); }
+    { const p = at(len + 0.2, 1.6), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 3.0, 6), M('#2a2c30')); pole.position.set(p[0], terrH(p[0], p[1]) + 1.5, p[1]);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.9), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, transparent: true, alphaTest: 0.5, map: canvasTex(THREE, 0.55, 1.9, 120, (g) => {
+        g.clearRect(0, 0, 0.55, 1.9); g.beginPath(); g.moveTo(0.02, 0); g.bezierCurveTo(0.6, 0.1, 0.6, 1.2, 0.05, 1.9); g.lineTo(0.02, 1.9); g.closePath(); g.fillStyle = '#28a9c8'; g.fill();
+        g.fillStyle = '#f4efe6'; g.beginPath(); g.arc(0.25, 1.15, 0.13, 0, 7); g.fill(); g.fillStyle = '#d8262e'; g.fillRect(0.17, 1.02, 0.16, 0.2);
+        g.save(); g.scale(1, -1); g.fillStyle = '#ffffff'; g.font = 'bold 0.075px Arial'; g.textAlign = 'center'; g.fillText('JOIN THE', 0.27, -1.68); g.fillText('COFFEE', 0.27, -1.6); g.fillText('COMMUNITY', 0.27, -1.52); g.restore(); }) }));
+      flag.position.set(p[0] + tx * 0.28, terrH(p[0], p[1]) + 2.0, p[1] + tz * 0.28); flag.rotation.y = Math.atan2(nx, nz) + 0.12; grp.add(pole, flag); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -453,7 +471,7 @@ export const SHOPS = [
   { name: 'Gyros bei Teo', sign: 'Gyros bei Teo', sub: '', at: [-161.3, -158.7], len: 8, h: 3.5, fascia: '#141416', text: '#f4f4ee', textLit: '#ffffff', frame: '#5c3226', glassFrame: '#3a1f17', glass: ['#3a74c4', '#2456a0', '#0f2650'], glow: 0.85, signH: 0.8, bayW: 2.7, door: 0.8, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.42, rows: 1, tables: 0, hand: true },
   // Mikel Coffee, Mercedesstraße 11/1 (Maps photo 04/2026, viewed only): dark navy sign band with round red logo and "mikel coffee" lettering,
   // tall glass front under a concrete slab block, feather flag by the door.
-  { name: 'Mikel Coffee', sign: 'mikel coffee', sub: '', at: [-188.6, 410.8], len: 10, h: 3.2, fascia: '#142238', text: '#f6f1e6', textLit: '#ffffff', frame: '#1a1d22', glassFrame: '#121418', glass: ['#f2dcb0', '#c9a672', '#6a5030'], glow: 0.85, signH: 0.75, bayW: 3.0, door: 0.5, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.4, signDx: 0.3, rows: 1, tables: 0, hand: true },
+  { name: 'Mikel Coffee', custom: 'mikel', cover: true, sign: 'mikel coffee', sub: '', at: [-188.6, 410.8], len: 10, h: 3.2, fascia: '#142238', text: '#f6f1e6', textLit: '#ffffff', frame: '#1a1d22', glassFrame: '#121418', glass: ['#f2dcb0', '#c9a672', '#6a5030'], glow: 0.85, signH: 0.75, bayW: 3.0, door: 0.5, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.4, signDx: 0.3, rows: 1, tables: 0, hand: true },
   // Devran Kebap, Gartenstraße 22 (Street View 09/2023, viewed only; the shop was "Royal Döner" then): white corner house with a red-tiled roof,
   // a red-brown skirt roof over the ground floor, dark maroon sign board with gold lettering, glass door.
   { name: 'Devran Kebap', sign: 'Devran Kebap', sub: '', at: [-236.0, 215.6], len: 6, h: 3.4, fascia: '#4a1620', text: '#e0be66', textLit: '#ffd98a', frame: '#2b1a14', glassFrame: '#241512', glass: ['#ffd9a0', '#d49c58', '#6a4422'], glow: 0.9, signH: 0.7, bayW: 3.5, door: 0.7, weight: 'bold', fontFamily: 'Georgia, serif', fontSize: 0.36, rows: 1, tables: 0, awning: '#9c3a22', awningSolid: true, awningY: 3.15, awningD: 1.2, hand: true },
