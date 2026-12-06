@@ -468,10 +468,10 @@ async function setupLGL() {
   }
   // trees from the surface model: real positions, heights and crown sizes; type and crown colour from the aerial photo (foliage.js)
   LT('terrain+walls+roofs');
-  LGL.trees2 = zobClear(new Float32Array(tr2));   // x, gy, z, h, r, type, RGB: the trees that are drawn (and collide, see lglTreeCollision)
+  LGL.trees2 = poolClear(zobClear(new Float32Array(tr2)), 9, 2);   // x, gy, z, h, r, type, RGB: the trees that are drawn (and collide, see lglTreeCollision)
   LGL.treeMeshes = buildFoliageTrees(scene, LGL.trees2, terrH, (i, bm, id, x, gy, z, h) => { TREE_INST[i] = [bm, bm, id, x, gy, z, h]; }).map((r) => r.bm);
   LT('trees');
-  buildBushes(scene, new Float32Array(bu), terrH);
+  buildBushes(scene, poolClear(new Float32Array(bu), 7, 1), terrH);
   LT('bushes');
   {                                                                 // grass and flowers near the camera: heights at 2 m for the GPU
     const hw = Math.ceil(meta.W / 2), hh = Math.ceil(meta.H / 2), hd = new Float32Array(hw * hh);
@@ -4152,6 +4152,175 @@ function realschuleGoldberg() {
   }
   RSG.canopy = { yT, cols: done.length };
 }
+// ---- Freibad Sindelfingen (Badezentrum, Hohenzollernstraße 23), one of Oskar's places. Pool positions measured from the
+// aerial photo (blue pixels): the 50 m sports pool with 8 lanes and the diving pool beside it on one light paved terrace,
+// the free-form fun pool with a wide slide and a water mushroom higher up the valley, the kids' pool with sun umbrellas,
+// and the winding tube slide coming down the hill north of the diving pool. Reference (viewed, not saved): photos of
+// the white concrete 10 m diving tower, the lane ropes and the light tiled surrounds. window.__FB = what was built.
+// Freibad outlines (measured from the aerial photo) and the paved terraces around them; trees and bushes standing in
+// those terraces are dropped at load (poolClear), since the photo trees overhang the pools.
+function fbShapes() {
+  if (fbShapes.s) return fbShapes.s;
+  const FUN = [[1057.7, -882.7], [1059, -878.2], [1058.1, -873.8], [1053, -871.1], [1051.6, -867.3], [1044.6, -867.6], [1038.5, -869.1], [1035.6, -868.7], [1031.7, -870.9], [1028.1, -870.7], [1024.9, -871.1], [1022, -871.9], [1018.7, -872], [1015, -872.8], [1012.5, -873.2], [1008.3, -873.1], [1003.5, -873.8], [996.3, -875], [991.6, -878.3], [992.1, -882.7], [992.8, -886.9], [993.6, -891.1], [993.9, -895.6], [997.5, -898.5], [1005, -895], [1013.8, -891.2], [1016.6, -892.3], [1018.1, -894.5], [1018.9, -897.1], [1020.1, -900.5], [1022.6, -900.5], [1024.9, -898.7], [1028.8, -897.4], [1032.3, -895.5], [1036.2, -894], [1039.2, -893.7], [1041.5, -892.3], [1044.5, -890.8], [1048.5, -889], [1054.2, -886.6]];
+  const KID = [[1111.8, -870.3], [1115.7, -869], [1115.5, -867.8], [1110.3, -868.6], [1108.4, -867.4], [1106.2, -865.9], [1103.9, -864.8], [1102.8, -864.4], [1102.2, -866.3], [1101.4, -868.3], [1101, -869.6], [1101.9, -871.4], [1103, -872.7], [1103.8, -873.5], [1101.8, -877.9], [1102.7, -878.8], [1104, -878.4], [1105.6, -874.7], [1107.8, -876.1], [1109.6, -874.7], [1110.7, -872.9], [1111.8, -871]];
+  const hull = (pts) => { const P = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+    for (const p of P) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (const p of P.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    return lo.slice(0, -1).concat(up.slice(0, -1)); };
+  const grow = (pts, d) => { const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cz = pts.reduce((a, p) => a + p[1], 0) / pts.length; return pts.map(([x, z]) => { const L = Math.hypot(x - cx, z - cz) || 1; return [x + (x - cx) / L * d, z + (z - cz) / L * d]; }); };
+  const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  return (fbShapes.s = { FUN, KID, hull, grow, rect, clear: [rect(884, -960, 982, -925), rect(899, -970, 911, -960), grow(hull(FUN), 6), grow(hull(KID), 4.5), rect(902, -996, 908, -989)] });
+}
+function poolClear(T, stride, zi) {
+  const P = fbShapes().clear, inP = (x, z, Q) => { let ins = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const [ax, az] = Q[i], [bx, bz] = Q[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) ins = !ins; } return ins; };
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const Q of P) for (const [x, z] of Q) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const out = new Float32Array(T.length); let n = 0;
+  for (let i = 0; i < T.length; i += stride) { const x = T[i], z = T[i + zi];
+    if (x > x0 && x < x1 && z > z0 && z < z1 && P.some((Q) => inP(x, z, Q))) continue;
+    out.set(T.subarray(i, i + stride), n); n += stride; }
+  return out.slice(0, n);
+}
+const FB = (window.__FB = { pools: [] });
+function freibadSindelfingen() {
+  const { FUN, KID, hull, grow } = fbShapes();
+  const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  // light tiled pool surround (UV = metres): 0.5 m slabs with grout
+  const deckTex = cv(128, 128, (g, w, h) => { g.fillStyle = '#d9d3c6'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = `rgb(${212 + ((i * 7 + j * 13) % 5) * 4},${206 + ((i * 3 + j * 11) % 5) * 3},${194 + ((i + j * 5) % 4) * 3})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); } });
+  const deckMat = new THREE.MeshLambertMaterial({ map: deckTex }), sideMat = new THREE.MeshLambertMaterial({ color: '#cfd7d8' });
+  const tileTex = cv(64, 64, (g, w, h) => { g.fillStyle = '#8fd0e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#a6dcee'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.fillRect(i * 16 + 1, j * 16 + 1, 14, 14); });
+  const waterMat = new THREE.MeshPhongMaterial({ color: 0x1f86b8, specular: 0xe8f6ff, shininess: 160, transparent: true, opacity: 0.42, depthWrite: false });
+  const toShape = (pts) => { const s = new THREE.Shape(); pts.forEach(([x, z], i) => (i ? s.lineTo(x, -z) : s.moveTo(x, -z))); return s; };
+  const flat = (pts, y, mat, ro = 0) => { const geo = new THREE.ShapeGeometry(toShape(pts)); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, mat); m.position.y = y; m.renderOrder = ro; m.receiveShadow = true; scene.add(m); return m; };
+  const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  const tMinMax = (pts) => { let lo = 1e9, hi = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } for (let x = x0; x <= x1; x += 1.5) for (let z = z0; z <= z1; z += 1.5) { const h = terrH(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); } return [lo, hi]; };
+  // a paved terrace with pools cut into it. The pool floor sits just above the ground (the photo pool), the water a little
+  // below the deck, and the hole walls of the extruded terrace are the pool walls.
+  const terrace = (outline, pools, top) => {
+    const [lo] = tMinMax(outline), s = toShape(outline);
+    for (const p of pools) s.holes.push(new THREE.Path(p.pts.map(([x, z]) => new THREE.Vector2(x, -z))));
+    const D = top - lo + 0.3, geo = new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, [deckMat, sideMat]); m.position.y = top - D; m.receiveShadow = true; m.castShadow = false; scene.add(m);
+    for (const p of pools) {
+      const [, hi] = tMinMax(p.pts), fy = Math.max(hi + 0.03, top - 0.55);
+      flat(p.pts, fy, new THREE.MeshLambertMaterial({ map: p.floor || tileTex }), 0);
+      flat(p.pts, top - 0.12, waterMat, 2);
+      for (let i = 0; i < p.pts.length; i++) { const a = p.pts[i], b = p.pts[(i + 1) % p.pts.length]; addSeg(a[0], a[1], b[0], b[1]); }
+      FB.pools.push({ name: p.name, top, floor: +fy.toFixed(2) });
+    }
+  };
+  const box = (x, y, z, w, h, d, col, ry = 0, cast = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), col.isMaterial ? col : new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
+  const cyl = (a, b, r, mat) => { const d = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), mat); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; scene.add(m); return m; };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const steel = new THREE.MeshLambertMaterial({ color: '#b9c0c4' }), white = new THREE.MeshLambertMaterial({ color: '#eeeeea' });
+
+  // ===== the 50 m sports pool and the diving pool on one terrace
+  const SP = { x0: 925.4, x1: 975.5, z0: -954.3, z1: -933.1 }, DV = { x0: 892, x1: 916.5, z0: -952.5, z1: -931 };
+  const laneFloor = cv(1002, 424, (g, w, h) => {                       // 20 px per metre, 8 lanes of 2.5 m: dark lane lines with T ends
+    g.fillStyle = '#93d3e8'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1;
+    for (let x = 0; x < w; x += 5) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    g.fillStyle = '#1f3f74'; const m = (h - 400) / 2;
+    for (let k = 0; k < 8; k++) { const y = m + 25 + k * 50; g.fillRect(40, y - 5, w - 80, 10); g.fillRect(40, y - 20, 10, 40); g.fillRect(w - 50, y - 20, 10, 40); }
+  });
+  laneFloor.wrapS = laneFloor.wrapT = THREE.ClampToEdgeWrapping;
+  // ShapeGeometry UVs are the shape coordinates: map the 50x21 m rectangle onto the texture
+  laneFloor.repeat.set(1 / (SP.x1 - SP.x0), 1 / (SP.z1 - SP.z0)); laneFloor.offset.set(-SP.x0 / (SP.x1 - SP.x0), SP.z1 / (SP.z1 - SP.z0));
+  const diveFloor = cv(64, 64, (g, w, h) => { g.fillStyle = '#6ec0de'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fcbe6'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.fillRect(i * 16 + 1, j * 16 + 1, 14, 14); });
+  const T1 = 23.49 + 0.45;
+  terrace(rect(884, -960, 982, -925), [{ name: 'sport', pts: rect(SP.x0, SP.z0, SP.x1, SP.z1), floor: laneFloor }, { name: 'dive', pts: rect(DV.x0, DV.z0, DV.x1, DV.z1), floor: diveFloor }], T1);
+  // lane ropes: red/white floats between the lanes, blue on the outside
+  const ropeTex = (a, b) => cv(32, 4, (g) => { g.fillStyle = a; g.fillRect(0, 0, 16, 4); g.fillStyle = b; g.fillRect(16, 0, 16, 4); });
+  const rIn = ropeTex('#d8262c', '#f4f4f4'), rOut = ropeTex('#1d55c4', '#f4f4f4'), L = SP.x1 - SP.x0 - 0.2;
+  const zm = (SP.z0 + SP.z1) / 2 - 10;
+  for (let k = 0; k <= 8; k++) { const t = (k === 0 || k === 8 ? rOut : rIn).clone(); t.needsUpdate = true; t.repeat.set(1, L / 0.6);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, L, 8, 1), new THREE.MeshLambertMaterial({ map: t })); r.rotation.z = Math.PI / 2; r.position.set((SP.x0 + SP.x1) / 2, T1 - 0.11, zm + k * 2.5); scene.add(r); }
+  // starting blocks at the east end, backstroke flags 5 m from both ends
+  for (let k = 0; k < 8; k++) { const z = zm + 1.25 + k * 2.5;
+    box(SP.x1 + 0.35, T1 + 0.36, z, 0.6, 0.72, 0.55, white); const top = box(SP.x1 + 0.3, T1 + 0.74, z, 0.72, 0.05, 0.55, '#2c62b5'); top.rotation.z = 0.17; }
+  const flagTex = cv(64, 16, (g) => { const cs = ['#d8262c', '#f4f4f4', '#1d55c4', '#f2c218']; for (let i = 0; i < 8; i++) { g.fillStyle = cs[i % 4]; g.beginPath(); g.moveTo(i * 8, 0); g.lineTo(i * 8 + 8, 0); g.lineTo(i * 8 + 4, 14); g.fill(); } });
+  flagTex.wrapT = THREE.ClampToEdgeWrapping;
+  for (const x of [SP.x0 + 5, SP.x1 - 5]) { const za = SP.z0 - 0.8, zb = SP.z1 + 0.8;
+    for (const z of [za, zb]) cyl(V(x, T1, z), V(x, T1 + 2.0, z), 0.04, steel);
+    const ft = flagTex.clone(); ft.needsUpdate = true; ft.repeat.set((zb - za) / 1.0, 1);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(zb - za, 0.28), new THREE.MeshLambertMaterial({ map: ft, side: THREE.DoubleSide, transparent: true, alphaTest: 0.3 }));
+    fl.rotation.y = Math.PI / 2; fl.position.set(x, T1 + 1.82, (za + zb) / 2); scene.add(fl); }
+  // pool ladders on the long sides
+  for (const [x, z, s] of [[SP.x0 + 2, SP.z0, 1], [SP.x1 - 2, SP.z0, 1], [SP.x0 + 2, SP.z1, -1], [SP.x1 - 2, SP.z1, -1], [DV.x1 - 2, DV.z1, -1], [DV.x1 - 2, DV.z0, 1]])
+    for (const dx of [-0.25, 0.25]) { cyl(V(x + dx, T1 - 0.5, z + s * 0.12), V(x + dx, T1 + 0.75, z + s * 0.12), 0.025, steel); cyl(V(x + dx, T1 + 0.75, z + s * 0.12), V(x + dx, T1 + 0.75, z - s * 0.2), 0.025, steel); cyl(V(x + dx, T1 + 0.75, z - s * 0.2), V(x + dx, T1, z - s * 0.35), 0.025, steel); }
+
+  // ===== the 10 m diving tower on the west edge of the diving pool: white concrete column, stair core behind, platforms
+  // at 1, 3, 5, 7.5 and 10 m projecting over the water, steel railings
+  const concrete = new THREE.MeshLambertMaterial({ color: '#e4e3dd' }), dzc = (DV.z0 + DV.z1) / 2, xe = DV.x0;
+  box(xe - 1.2, T1 + 5.2, dzc, 2.0, 10.4, 3.2, concrete);                         // main column
+  box(xe - 3.6, T1 + 4.6, dzc, 2.8, 9.2, 3.0, concrete);                          // stair core
+  for (let y = 1.2; y < 9; y += 1.2) box(xe - 5.02, T1 + y, dzc + 0.9, 0.04, 0.5, 0.5, '#59636a', 0, false);   // stair-core slits
+  const plats = [[10, 6.2, 2.6, 0], [7.5, 5.0, 2.2, -1.1], [5, 4.6, 2.2, 1.1], [3, 3.8, 1.6, -1.0], [1, 3.4, 1.6, 1.0]];
+  for (const [h, len, wid, dz] of plats) { const z = dzc + dz, y = T1 + h;
+    box(xe + (len - 2.2) / 2, y - 0.14, z, len + 2.2, 0.28, wid, concrete);
+    box(xe + len - 0.1, y - 0.42, z, 0.2, 0.28, wid, concrete);                // nose
+    if (h >= 3) for (const s of [-1, 1]) { const zz = z + s * (wid / 2 - 0.06);
+      cyl(V(xe - 1, y + 1.0, zz), V(xe + len - 0.6, y + 1.0, zz), 0.03, steel); cyl(V(xe - 1, y + 0.5, zz), V(xe + len - 0.6, y + 0.5, zz), 0.02, steel);
+      for (let x = xe - 1; x < xe + len - 0.5; x += 1.2) cyl(V(x, y, zz), V(x, y + 1.0, zz), 0.025, steel); }
+    // thin blue anti-slip mat on the platform
+    box(xe + len / 2, y + 0.005, z, len - 0.6, 0.01, wid - 0.3, '#3f78b3', 0, false);
+  }
+  for (const s of [-1, 1]) cyl(V(xe - 1.2, T1 + 10.0, dzc + s * 1.6), V(xe - 1.2, T1 + 11.0, dzc + s * 1.6), 0.03, steel);
+  addCircle(xe - 2.4, dzc, 2.6);
+  // two springboards (1 m and 3 m) on the north edge, pointing south over the pool
+  for (const [x, h] of [[DV.x0 + 15, 1], [DV.x0 + 20.5, 3]]) { const z = DV.z0;
+    box(x, T1 + h / 2 - 0.1, z - 1.3, 0.9, h - 0.2, 1.4, concrete);
+    const b = box(x, T1 + h, z + 1.2, 0.5, 0.07, 4.8, '#f2f2ee'); b.rotation.x = 0.02;
+    box(x, T1 + h + 0.04, z + 2.2, 0.48, 0.01, 2.4, '#3f78b3', 0, false);
+    if (h > 1) { for (const s of [-1, 1]) { cyl(V(x + s * 0.45, T1, z - 2.0), V(x + s * 0.45, T1 + h + 0.9, z - 0.1), 0.03, steel); cyl(V(x + s * 0.45, T1 + h + 0.9, z - 0.1), V(x + s * 0.45, T1 + h + 0.9, z + 0.6), 0.03, steel); } }
+  }
+
+  // ===== the free-form fun pool, higher up: wide slide on the south edge, water mushroom
+  const T2 = 30.93 + 0.45;
+  terrace(grow(hull(FUN), 4.5), [{ name: 'fun', pts: FUN }], T2);
+  { // wide slide: a 3-lane yellow chute from a platform south of the pool down into the water
+    const x = 1036, z0 = -861.5, z1 = -869.5, hTop = 3.2, w = 3.0, yel = new THREE.MeshLambertMaterial({ color: '#f2b51c', side: THREE.DoubleSide });
+    const geo = new THREE.PlaneGeometry(w, Math.hypot(z1 - z0, hTop - 0.25), 3, 1); const sl = new THREE.Mesh(geo, yel);
+    sl.position.set(x, T2 + (hTop + 0.25) / 2, (z0 + z1) / 2); sl.rotation.x = -Math.PI / 2 - Math.atan2(hTop - 0.25, Math.abs(z1 - z0)); scene.add(sl); sl.castShadow = true;
+    for (const dx of [-w / 2, -w / 6, w / 6, w / 2]) cyl(V(x + dx, T2 + hTop + 0.25, z0), V(x + dx, T2 + 0.5, z1), 0.05, yel);
+    box(x, T2 + hTop / 2 - 0.5, z0 + 1.0, w + 0.6, hTop + 1, 2.0, concrete);
+    for (let s = 0; s < 8; s++) box(x + w / 2 + 0.8, T2 + (s + 0.5) * hTop / 8 - 0.25, z0 + 4.2 - s * 0.3, 1.0, hTop / 8 + 0.5, 0.3, concrete);   // steps up to the platform
+    for (const s of [-1, 1]) cyl(V(x + s * (w / 2 + 0.25), T2 + hTop, z0 + 0.1), V(x + s * (w / 2 + 0.25), T2 + hTop + 1.0, z0 + 0.1), 0.03, steel);
+    addCircle(x, z0 + 1.0, 2.0);
+  }
+  { // water mushroom: a curtain of water falling from a white cap
+    const x = 1051, z = -879, cap = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), new THREE.MeshLambertMaterial({ color: '#f1f1ec' }));
+    cap.scale.y = 0.45; cap.position.set(x, T2 + 2.3, z); scene.add(cap); cyl(V(x, T2 - 0.4, z), V(x, T2 + 2.3, z), 0.12, white);
+    const cur = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.55, 2.3, 24, 1, true), new THREE.MeshPhongMaterial({ color: 0xcfeefc, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, shininess: 120 }));
+    cur.position.set(x, T2 + 1.1, z); cur.renderOrder = 3; scene.add(cur);
+  }
+
+  // ===== kids' pool with sun umbrellas
+  const kHi = tMinMax(KID)[1], T3 = kHi + 0.3;
+  terrace(grow(hull(KID), 3.2), [{ name: 'kids', pts: KID }], T3);
+  const umb = ['#e8432f', '#f2c218', '#2b7fd0', '#3aa856', '#f07b1d', '#e8432f'];
+  [[1097, -874], [1098, -866], [1106, -861], [1114, -863], [1119, -872], [1110, -881]].forEach(([x, z], k) => { const y = terrH(x, z);
+    cyl(V(x, y, z), V(x, y + 2.3, z), 0.035, white);
+    const c = new THREE.Mesh(new THREE.ConeGeometry(1.4, 0.55, 8, 1, true), new THREE.MeshLambertMaterial({ color: umb[k], side: THREE.DoubleSide })); c.position.set(x, y + 2.25, z); c.castShadow = true; scene.add(c); });
+
+  // ===== the tube slide down the hill north of the diving pool into a small landing pool
+  { const pts = [[905, -992], [899.5, -987], [910, -981], [899.5, -975], [909, -970], [905, -965.5]];
+    const yTop = terrH(905, -992) + 3.2, yEnd = T1 + 0.4, P = [];
+    pts.forEach(([x, z], i) => { const t = i / (pts.length - 1), y = Math.max(yTop + (yEnd - yTop) * t, terrH(x, z) + 0.9); P.push(V(x, y, z)); });
+    const curve = new THREE.CatmullRomCurve3(P, false, 'centripetal');
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, 0.55, 14, false), new THREE.MeshPhongMaterial({ color: '#f08a1c', shininess: 60, side: THREE.DoubleSide }));
+    tube.castShadow = true; scene.add(tube);
+    for (let t = 0.04; t < 0.97; t += 0.06) { const p = curve.getPoint(t), gy = terrH(p.x, p.z); if (p.y - gy > 0.7) cyl(V(p.x, gy, p.z), V(p.x, p.y - 0.5, p.z), 0.09, steel); }
+    // start tower at the top of the hill
+    const [sx, sz] = pts[0], sy = terrH(sx, sz);
+    box(sx, sy + 1.5, sz - 1.6, 3.0, 3.0, 2.2, concrete); box(sx, sy + 3.05, sz - 0.9, 3.4, 0.15, 3.6, concrete);
+    for (const s of [-1, 1]) cyl(V(sx + s * 1.6, sy + 3.1, sz - 2.6), V(sx + s * 1.6, sy + 4.1, sz - 2.6), 0.03, steel);
+    cyl(V(sx - 1.6, sy + 4.1, sz - 2.6), V(sx + 1.6, sy + 4.1, sz - 2.6), 0.03, steel);
+    addCircle(sx, sz - 1.6, 1.8);
+    // landing pool where the tube ends
+    const T4 = Math.max(T1, tMinMax(rect(901, -968, 909, -962))[1] + 0.3);
+    terrace(rect(899, -970, 911, -960), [{ name: 'landing', pts: rect(901.5, -967.5, 908.5, -962.2) }], T4);
+  }
+}
 // ---- Grundschule Königsknoll (LGL spAqO + low wing spCeF), one of Oskar's places. Reference (viewed, not saved): Google
 // Maps photos 2019-2023. White modernist cubes with flat roofs: a ribbon of dark-framed windows with grey blinds on the
 // upper floor, the ground floor set back and glazed behind white pillars, and a windowless white block rising above.
@@ -4230,6 +4399,7 @@ function buildRestyled() {
   gds2School();
   realschuleGoldberg();
   koenigsknollSchool();
+  freibadSindelfingen();
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
