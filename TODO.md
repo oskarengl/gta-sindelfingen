@@ -19,9 +19,9 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - [x] 9. (the Sommerhofenbach through the park now runs in its hollow beside the paths and goes into a pipe at the paths/road; paths are levelled so they no longer dip into the ditch. Paths that cross an open stream get a footbridge) **Park near the Feuerwehr**: the footpath dips through the ditch; it should cross on a small bridge.
 
 ## D. Traffic infrastructure
-- [ ] 10. **Railway**: real tracks along all lines through Sindelfingen (near the Stern-Center, etc.) with a few trains, signals, switches and signs.
-- [ ] 11. **Traffic lights** everywhere real ones exist (OSM `highway=traffic_signals`, crossings), plus zebra crossings and pedestrian crossings.
-- [ ] 12. **Bus station in front of the Stern-Center** (ZOB): stops, shelters and buses instead of trees.
+- [x] 10. (new `infra.js`: 34 km of track with ballast, sleepers, rails, overhead-line masts and wire, bridge slabs; 104 rail signals, 89 point motors, 37 level crossings whose barriers close when a train comes; two 3-car S-Bahn trains run the 7.1 km main line Maichingen Nord – Maichingen – tunnel – Sindelfingen, stopping 22 s at each station, and push people/cars aside. Open: trains don't yet stop for the Goldberg branch; signals always show green) **Railway**: real tracks along all lines through Sindelfingen (near the Stern-Center, etc.) with a few trains, signals, switches and signs.
+- [x] 11. (319 traffic lights from OSM with a real 50 s two-phase cycle, 466 pedestrian lights at 233 signal crossings with the dashed ford markings, 75 zebra crossings. `INFRA.lightState(x, z, heading)` is ready for AI cars to obey, but they don't yet) **Traffic lights** everywhere real ones exist (OSM `highway=traffic_signals`, crossings), plus zebra crossings and pedestrian crossings.
+- [x] 12. (Sindelfingen ZOB from OSM: 11 bays with islands, canopies, glass walls, benches and H signs, 6 buses waiting; trees on the bus station removed. Also all 224 bus stops in town got H signs, with shelters where OSM says so) **Bus station in front of the Stern-Center** (ZOB): stops, shelters and buses instead of trees.
 
 ## E. Buildings and places (looks first, but build them so they can work later)
 - [ ] 13. **Feuerwehr**: looks nothing like it yet. Real look: red, garage doors on the ground floor. Later fire trucks drive in and out. (Probably no tree in front, or only a Christmas tree.)

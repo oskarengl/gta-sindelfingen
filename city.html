@@ -196,6 +196,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=13';
+import { buildInfra } from './infra.js?v=6';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -435,7 +436,7 @@ async function setupLGL() {
   }
   // trees from the surface model: real positions, heights and crown sizes; type and crown colour from the aerial photo (foliage.js)
   LT('terrain+walls+roofs');
-  LGL.trees2 = new Float32Array(tr2);   // x, gy, z, h, r, type, RGB: the trees that are drawn (and collide, see lglTreeCollision)
+  LGL.trees2 = zobClear(new Float32Array(tr2));   // x, gy, z, h, r, type, RGB: the trees that are drawn (and collide, see lglTreeCollision)
   LGL.treeMeshes = buildFoliageTrees(scene, LGL.trees2, terrH, (i, bm, id, x, gy, z, h) => { TREE_INST[i] = [bm, bm, id, x, gy, z, h]; }).map((r) => r.bm);
   LT('trees');
   buildBushes(scene, new Float32Array(bu), terrH);
@@ -553,6 +554,23 @@ async function buildStreamsLilies() {
     }
     pads.count = np; fls.count = nf; pads.receiveShadow = fls.receiveShadow = true; pads.renderOrder = fls.renderOrder = 3;
     scene.add(pads, fls); WX.lilies = { pads, fls, n: np, flowers: nf };
+  }
+}
+// the ZOB in front of the Stern-Center: no trees on the bus station itself (Oskar: stops and buses there instead of trees)
+function zobClear(T) {
+  const Z = (CITY.infra?.zob || []).filter((z) => /ZOB/.test(z.n)).map((z) => toPts(z.p)); if (!Z.length) return T;
+  const inP = (x, z, P) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) ins = !ins; } return ins; };
+  const keep = []; for (let i = 0; i < T.length; i += 9) if (!Z.some((P) => inP(T[i], T[i + 2], P))) keep.push(...T.subarray(i, i + 9));
+  return new Float32Array(keep);
+}
+// trains shove people and cars out of the way (sideways) instead of driving through them
+function trainPush() {
+  for (const T of INFRA.trains) {
+    const fx = Math.sin(T.h), fz = Math.cos(T.h);
+    const push = (o, r) => { const dx = o.x - T.x, dz = o.z - T.z, a = dx * fx + dz * fz, b = dx * fz - dz * fx; if (Math.abs(a) > T.len / 2 + r || Math.abs(b) > 1.6 + r) return false;
+      const nb = (Math.sign(b) || 1) * (1.6 + r + 0.05); o.x = T.x + fx * a + fz * nb; o.z = T.z + fz * a - fx * nb; return true; };
+    if (player.mode === 'foot' && push(player, 0.4)) player.hitByTrain = performance.now();
+    for (const c of cars) if (push(c, 1.2)) { c.vx = (c.vx || 0) * 0.3; c.vz = (c.vz || 0) * 0.3; }
   }
 }
 function streamTick(t) { for (const U of WX.mats) U.uT.value = t / 1000; }
@@ -741,7 +759,8 @@ function flattenRoads(meta) {
   const KEEP = new Set(['footway', 'pedestrian', 'cycleway', 'service']);
   const jobs = [];
   // pass 1: smoothed profiles from the untouched terrain
-  for (const r of CITY.roads) {
+  const RAILS = (CITY.rail || []).filter((rl) => !rl.b && rl.pts.length > 1).map((rl) => ({ pts: rl.pts, w: 2.4, d: 1, t: 'rail' }));   // track beds too
+  for (const r of [...CITY.roads, ...RAILS]) {
     if (r.b || r.tu || !(r.d || KEEP.has(r.t)) || r.pts.length < 2) continue;
     const P = densePoly(r.pts, 2), n = P.length; if (n < 2) continue;
     const h0 = P.map(([x, z]) => terrH(x, z)), h = new Float32Array(n);
@@ -4567,7 +4586,7 @@ function buildGraph(filter) {
   return nodes;
 }
 const CAR_ROADS = new Set(['primary', 'secondary', 'tertiary', 'primary_link', 'secondary_link', 'tertiary_link', 'unclassified', 'residential', 'living_street', 'trunk']);
-let DRIVE, WALK;
+let DRIVE, WALK, INFRA = null;
 
 // road segment grid for street names and snapping
 const RCELL = 30, rgrid = new Map();
@@ -5398,6 +5417,7 @@ function frame(t) {
     const [cx, , cz] = window.__cam.p; camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld();
     sun.position.copy(SUN_OFF).add(new THREE.Vector3(cx, 0, cz)); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); }
   foliageTick(t); deferTick();
+  if (INFRA) { INFRA.tick(Math.min(0.05, dt), t / 1000); if (started) trainPush(); }
   waterTick(Math.min(0.05, dt), t / 1000); streamTick(t);
   if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
@@ -5440,6 +5460,7 @@ async function init(real, token) {
   }
   player.mesh = makeCharacter('Hoodie_Character'); scene.add(player.mesh);
   buildCity(); LT('buildCity');
+  if (LGL && !QS.has('noinfra')) { INFRA = buildInfra({ scene, CITY, terrH }); LT('rail+lights+stops'); }   // infra.js
   segStamp = new Int32Array(segs.length + 8);
   circStamp = new Int32Array(200000);
   buildTrees();
@@ -5467,7 +5488,7 @@ async function init(real, token) {
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); } LT('shaders');
   { const seen = new Set(); scene.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'alphaMap']) if (m[k] && !seen.has(m[k])) { seen.add(m[k]); renderer.initTexture(m[k]); } }); } LT('textures');
   $('loading').style.display = 'none';
-  window.__game = { STREAMS, streamFlow, FLAT, BRIDGES, LIDS, deckAt, WATER, WX, waterLevel, FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { get INFRA() { return INFRA; }, STREAMS, streamFlow, FLAT, BRIDGES, LIDS, deckAt, WATER, WX, waterLevel, FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(() => requestAnimationFrame(() => { LT('first frame'); console.log('load times', JSON.stringify(LOADT)); }));
   requestAnimationFrame(frame);
 }
