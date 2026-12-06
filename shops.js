@@ -458,6 +458,25 @@ const CUSTOM = {
       ab.position.set(p[0], terrH(p[0], p[1]) + 0.55, p[1]); ab.rotation.y = ry; grp.add(ab); }
     return grp;
   },
+  // Ciao Giulia, Untere Vorstadt 19 (Maps photo 05/2025, viewed only): grey corner house, navy sign boards with cream lettering,
+  // glass corner front, white planters with red mandevilla either side of the door, a small table with a yellow parasol and grey chairs.
+  ciao(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = addShop(env, { ...spec, name: 'Ciao Giulia', custom: undefined });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    const plant = (u, d) => { const p = at(u, d), t = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.5, 12), M('#f2f1ec')), bush = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), M('#3f7a3a'));
+      pot.position.y = 0.25; bush.position.y = 0.72; bush.scale.y = 1.2; t.add(pot, bush);
+      for (let i = 0; i < 7; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), M('#d42a35')), a = i * 2.4; f.position.set(Math.sin(a) * 0.24, 0.55 + (i % 4) * 0.13, Math.cos(a) * 0.24); t.add(f); }
+      t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.25); };
+    plant(0.15, 0.4); plant(len - 0.15, 0.4); plant(len * 0.5 + 0.9, 0.35);
+    { const p = at(len * 0.5 + 0.3, 2.2), t = new THREE.Group(), top = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.03, 14), M('#3a3d41')), lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), M('#2c2e31')), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.3, 6), M('#8a8a86')), cone = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.35, 12, 1, true), new THREE.MeshLambertMaterial({ color: '#e8c43a', side: THREE.DoubleSide }));
+      top.position.y = 0.74; lg.position.y = 0.37; pole.position.y = 1.15; cone.position.y = 2.3; t.add(top, lg, pole, cone);
+      for (const a of [0.9, 4.0]) { const c = new THREE.Group(), seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.4), M('#8d9094')), bk = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.04), M('#8d9094')); seat.position.y = 0.45; bk.position.set(0, 0.68, 0.2); c.add(seat, bk); c.position.set(Math.sin(a) * 0.62, 0, Math.cos(a) * 0.62); c.rotation.y = a + Math.PI; t.add(c); }
+      t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.6); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -516,7 +535,7 @@ export const SHOPS = [
   { name: 'Bistro Planie', sign: 'Bistro Planie', sub: '', at: [-103.2, 66.8], len: 9, h: 3.4, fascia: '#2a2320', text: '#f0e0c0', textLit: '#ffe9b8', frame: '#2b2f31', glassFrame: '#2b2f31', glass: ['#d8a560', '#a07a44', '#4a3822'], glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.5, weight: 'bold', fontFamily: 'Georgia, serif', fontSize: 0.4, rows: 2, tables: 5, terraceW: 9, umbrella: '#1f6b4c', umbrellaR: 1.6, tableCol: '#26282a', chairCol: '#1e1f21', hand: true },
   { name: 'Kovas Burger & Cevapcici', custom: 'kovas', cover: true, at: [-47.0, 632.2], len: 9, hand: true },
   {"name": "Boso`s Imbiss", "sign": "Boso's Imbiss", "sub": "", "at": [-29.0, 77.8], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
-  {"name": "Ciao Giulia", "sign": "Ciao Giulia", "sub": "", "at": [-217.6, 84.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#d8587a", "text": "#fffaf2", "glass": ["#f1d0bc", "#d7a88e", "#7a5a4a"], "umbrella": "#f6a9bd", "tableCol": "#f4eee6", "chairCol": "#d8587a", "tables": 0},
+  { name: 'Ciao Giulia', custom: 'ciao', cover: true, sign: 'Ciao Giulia', sub: '', at: [-220.6, 79.4], len: 4.6, h: 3.4, fascia: '#1f2a44', text: '#efe6d0', textLit: '#fff4d8', frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.0, door: 0.6, weight: 'bold', fontFamily: 'Georgia, serif', fontSize: 0.34, glass: ['#e8dccb', '#c9b9a3', '#6a5a4c'], hand: true },
   // Pizzeria Italvino, Obere Vorstadt 19 (Maps photo 03/2023, viewed only): small old half-timbered house, stone plinth, open wooden door into a warm-lit pizza oven room, weathered grey-green shutters, white-framed windows with Italian flag strips, small dark carved board 'ITALVINO' above, red/green/yellow fairy lights.
   { name: 'Pizzeria Italvino', sign: 'ITALVINO', sub: '', at: [-220.5, -274.8], len: 4.6, h: 2.8, fascia: '#4b453d', text: '#cfc6b2', textLit: '#e8dcc0', frame: '#ece7dc', glassFrame: '#ece7dc', glass: ['#f2c98a', '#c9904e', '#6a4424'], glow: 0.85, signH: 0.45, bayW: 1.5, door: 0.45, weight: 'bold', fontFamily: 'Georgia, serif', fontSize: 0.26, rows: 1, tables: 0, hand: true },
   {"name": "Bier Bar Ethno", "sign": "Bier Bar Ethno", "sub": "", "at": [-169.7, -32.3], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2a2320", "text": "#f0e0c0", "glass": ["#d8a560", "#a07a44", "#4a3822"], "tableCol": "#6a4a2c", "chairCol": "#3a2a20", "tables": 0},

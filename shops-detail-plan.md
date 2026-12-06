@@ -60,3 +60,4 @@ Findings so far
 - KrasSchnitzel (Mercedesstr. 12): skipped. Maps photos show a food-court style unit inside the shopping centre (black slat front with neon sign, interior seating); no street-facing exterior in Street View.
 - Sehne Familienbaecker (Calwer Str.): skipped. Hero photo is a counter inside a store; no exterior.
 - Ciao Giulia fourth attempt (pin on the brown-roofed half-timbered annex at [-223.4,86.5]): that house is a restyled fw() half-timbered building, not the real grey corner house; pink block behind it only shows a hidden cream wall to the plaza. Reverted. Needs a custom builder with explicit wall coordinates after checking the real corner in Street View; leaving it.
+- Ciao Giulia SOLVED (attempt 5): pin on the north end wall of the corner house at [-220.6,79.4], len 4.6; CUSTOM.ciao = navy sign, cream lettering, glass front, white planters with red flowers, yellow parasol table with grey chairs.
