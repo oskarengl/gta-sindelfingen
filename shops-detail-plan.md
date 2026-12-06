@@ -47,3 +47,6 @@ Findings so far
 - Ciao Giulia (Untere Vorstadt 19): exterior known (Maps 05/2025: grey corner house, navy sign boards with cream lettering + ice-cream logo, glass corner, white planters with red mandevilla, grey chairs, yellow parasol, olive tree) but the pin sits in a block of buildings and no wall that clearly faces the real corner could be confirmed in game (tried alley wall at (-222.2,83) and plaza wall at (-221,91): sign hidden / no storefront visible). Reverted, left for a round-2 look.
 - Bier Bar Ethno (Lange Str. 24): Maps photos interior only (wood-plank bar, barrels, purple/pink light); Street View at no. 24 shows a scaffolded half-timbered house with no readable signage -> exterior not verifiable, skipped.
 - Einfach Brot (Bahnhofstraße 1): photos are a bakery stand inside (wood counter, dark logo "EINFACH BROT"), no street exterior -> skipped.
+- Café Lagano (Planiestraße 18): interior photos only (bar with turquoise LED strip); Street View lands in Hairsalon by Doli interior -> skipped.
+- Eiscafé Glasshouse (Gartenstraße 25/1): interior photos (green wall, neon "Eiscafe Glasshouse", Marilyn pop-art), no exterior -> skipped.
+- Marktstüble (Untere Vorstadt 1): only photo of the outside shows the Marktplatz with an orange awning at the edge; Street View lands in njm Geschenke interior -> skipped.
