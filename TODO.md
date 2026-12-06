@@ -42,7 +42,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - [ ] 26. **Königsknoll-Grundschule**
 - [ ] 27. **Freibad** (outdoor pool)
 - (his list may continue: add more addresses here)
-- [ ] 28. **Roofs in general**: the aerial-photo roof texture and our own walls sometimes don't go together. Where it looks bad, build our own roof instead.
+- [x] 28. **Roofs in general** (done 2026-12-06, first pass: roofs whose aerial photo is covered by trees or deep shadow (~390 of 7600) get our own roof - shader tiles on pitched faces, gravel on flat ones - in the roof's real colour snapped to a roof palette. `?photoroofs` = old look, `__ROOFS` = list. Not caught yet: a few pale grey-green roofs, e.g. by Ziegelstraße): the aerial-photo roof texture and our own walls sometimes don't go together. Where it looks bad, build our own roof instead.
 
 ## G. Last item, but important
 - [x] 29. **The player's car** (done 2026-12-06: no "realistic cars" work found on this PC, so `makeHeroCar()` builds a sporty coupé: curved body with wheel arches, clear-coat paint with sky reflections, dark glasshouse, 10-spoke alloys, red callipers, LED lights on the body surface, light bar, exhausts, BB plates. `?oldcar` = old Kenney car, `__HERO.paint("#hex")` recolours) still looks like the first version (coloured blocks stuck together). It needs a lot more attention: it should look cool and good, since you see it all the time. (Check first whether the "realistic cars" work from the other chat already exists somewhere.)
