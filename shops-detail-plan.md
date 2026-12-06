@@ -250,3 +250,5 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Kreissparkasse Marktplatz was already built earlier (custom 'sparkasse'); duplicate attempt reverted. Irene Georgii also exists. Before researching a shop, grep shops.js for the name AND address.
 
 - Hotel Post (Bahnhofstrasse corner, auto 'Gasthof Post'): cream ground floor with small white-sill windows, brown HOTEL POST board, copper band, vertical HOTEL blade sign. Maps photo 2020 + Street View 2023. Note: LoD2 buildings already have shuttered windows and a dark floor ledge slab around 3.5 m - design signs below it. v242.
+
+- Skipped: Intersport Klotz (interior-only gallery), Stern-Apotheke (inside Stern-Center), Volksbank (Street View by coordinate snaps to Gustaggio interior; try Maps place gallery by exact name next time). Staufer-Apotheke and Kreissparkasse were already built. Street View by lat/lon often snaps into interior panos in the old town: prefer place-gallery exterior thumbnails.
