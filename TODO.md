@@ -25,7 +25,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 
 ## E. Buildings and places (looks first, but build them so they can work later)
 - [x] 13. (the long hall LGL spBN2 gets 12 red sectional gates on the yard side, red bands, FEUERWEHR SINDELFINGEN lettering, the hose tower red with 112; two fire trucks drive out of gates 3 and 6 with blue lights, wait and back in; the yard conifer is a Christmas tree with fairy lights and a star) **Feuerwehr**: looks nothing like it yet. Real look: red, garage doors on the ground floor. Later fire trucks drive in and out. (Probably no tree in front, or only a Christmas tree.)
-- [ ] 14. **Cemetery next to the Feuerwehr**: hedges, bushes, graves and paths, not an open lawn you can drive through.
+- [x] 14. (all 3 OSM cemeteries: hedge round the edge with gaps at paths, ~19800 graves in rows lined up with the path grid - stones, crosses, planted beds, flowers, red grave candles - low hedges between fields, bushes; stones and hedges are solid. 0.4 s at load, ?nocemetery skips it) **Cemetery next to the Feuerwehr**: hedges, bushes, graves and paths, not an open lawn you can drive through.
 - [ ] 15. **Stern-Center**: the sign says only "Stern" ("Center" is missing), the logo doesn't match the real one, and the lettering floats detached from the building. The Cinemaxx logo should be visible like in reality. (Shop session or here)
 - [ ] 16. **Car wash** opposite Gottlieb-Daimler-Schule 2 (IKEA side): currently a grey block. Make it a self-service car wash where you get out, put in a coin and spray your car.
 - [ ] 17. **KFC** nearby: true to the original. (Shop session)

@@ -557,6 +557,96 @@ async function buildStreamsLilies() {
   }
 }
 // the ZOB in front of the Stern-Center: no trees on the bus station itself (Oskar: stops and buses there instead of trees)
+// ---- cemeteries (OSM landuse=cemetery): Oskar - "hedges, bushes, graves and paths, not an open lawn you can drive
+// through". A hedge runs round the edge (gaps where a path or road comes in), graves stand in rows lined up with the
+// cemetery's own path grid, low hedges split the fields, a grave candle burns on many graves. Stones and hedges are
+// solid (cars stop, people walk round them on the paths).
+const CEM = (window.__CEM = { graves: 0, hedges: 0 });
+function buildCemeteries() {
+  if (!ROADMASK || !CM) return;
+  const W = CM.W, ox = CM.E0 - CM.EMIN - 0.5, oz = CM.NMAX - CM.N0 - 0.5;
+  const mask = (x, z) => { const i = Math.round(x + ox), j = Math.round(z + oz); return i < 0 || j < 0 || i >= W || j >= CM.H ? 0 : ROADMASK[j * W + i]; };
+  const inP = (x, z, P) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) ins = !ins; } return ins; };
+  const inTri = (x, z, [a, b, c]) => { const s1 = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]), s2 = (c[0] - b[0]) * (z - b[1]) - (c[1] - b[1]) * (x - b[0]), s3 = (a[0] - c[0]) * (z - c[1]) - (a[1] - c[1]) * (x - c[0]); return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0); };
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const stones = [], beds = [], tops = [], candles = [], hedges = [], bushes = [];   // [x, y, z, sx, sy, sz, rotY, colour]
+  const STONE = [0x8d8e8c, 0x5b5d60, 0x2c2e31, 0xb9b2a3, 0xa39f97, 0x6d6a66, 0xcfc8b8], TOPC = [0x2f4a26, 0x3a5a2c, 0x45622f, 0x2b3f22], FLOW = [0xa8323e, 0xcfc9bb, 0xb45a7e, 0xc9a23e, 0x76508f];
+  for (const A of CITY.areas) {
+    if (A.k !== 'cemetery') continue;
+    const P = A.pts || toPts(A.p); if (P.length < 3) continue;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    // the cemetery's own grid: length-weighted direction of its footpaths (mod 90 deg), else of its outline
+    let cx = 0, cz = 0;
+    const vote = (ax, az, bx, bz) => { const a = Math.atan2(bz - az, bx - ax) * 4, L = Math.hypot(bx - ax, bz - az); cx += Math.cos(a) * L; cz += Math.sin(a) * L; };
+    for (const rd of CITY.roads) { if (rd.d) continue; const Q = rd.pts; for (let i = 0; i < Q.length - 1; i++) if (Q[i][0] > x0 && Q[i][0] < x1 && Q[i][1] > z0 && Q[i][1] < z1 && inP((Q[i][0] + Q[i + 1][0]) / 2, (Q[i][1] + Q[i + 1][1]) / 2, P)) vote(Q[i][0], Q[i][1], Q[i + 1][0], Q[i + 1][1]); }
+    if (Math.hypot(cx, cz) < 30) for (let i = 0, j = P.length - 1; i < P.length; j = i++) vote(P[j][0], P[j][1], P[i][0], P[i][1]);
+    const ang = Math.atan2(cz, cx) / 4, ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux, rot = -ang;
+    // 1 m lookup grid over the cemetery: distance to the nearest tree trunk / path or road / outside, buildings, inside
+    const GX = Math.floor(x0) - 4, GZ = Math.floor(z0) - 4, GW = Math.ceil(x1 - GX) + 5, GH = Math.ceil(z1 - GZ) + 5, GN = GW * GH;
+    const tD = new Float32Array(GN).fill(99), wD = new Float32Array(GN).fill(99), eD = new Float32Array(GN).fill(99), bl = new Uint8Array(GN), ins = new Uint8Array(GN);
+    const gi = (x, z) => { const i = Math.round(x - GX), j = Math.round(z - GZ); return i < 0 || j < 0 || i >= GW || j >= GH ? -1 : j * GW + i; };
+    const splat = (F, x, z, R) => { const ci = x - GX, cj = z - GZ; for (let j = Math.max(0, Math.floor(cj - R)); j <= Math.min(GH - 1, Math.ceil(cj + R)); j++) for (let i = Math.max(0, Math.floor(ci - R)); i <= Math.min(GW - 1, Math.ceil(ci + R)); i++) { const d = Math.hypot(i - ci, j - cj); if (d < F[j * GW + i]) F[j * GW + i] = d; } };
+    const T = LGL.trees2; for (let i = 0; i < T.length; i += 9) if (T[i] > x0 - 2 && T[i] < x1 + 2 && T[i + 2] > z0 - 2 && T[i + 2] < z1 + 2) splat(tD, T[i], T[i + 2], 2);
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const x = GX + i, z = GZ + j; if (mask(x, z)) splat(wD, x, z, 2); }
+    for (let j = 0; j < GH; j++) { const z = GZ + j; for (let i = 0; i < GW; i++) ins[j * GW + i] = inP(GX + i, z, P) ? 1 : 0; }
+    for (let j = 1; j < GH - 1; j++) for (let i = 1; i < GW - 1; i++) { const k = j * GW + i; if (!ins[k] && (ins[k - 1] || ins[k + 1] || ins[k - GW] || ins[k + GW])) splat(eD, GX + i, GZ + j, 3); }
+    for (const b of LGL.list) { if (b.c[0] < x0 - 40 || b.c[0] > x1 + 40 || b.c[1] < z0 - 40 || b.c[1] > z1 + 40) continue;
+      for (const t of b.fp) { const tx0 = Math.min(t[0][0], t[1][0], t[2][0]), tx1 = Math.max(t[0][0], t[1][0], t[2][0]), tz0 = Math.min(t[0][1], t[1][1], t[2][1]), tz1 = Math.max(t[0][1], t[1][1], t[2][1]);
+        for (let z = Math.floor(tz0); z <= Math.ceil(tz1); z++) for (let x = Math.floor(tx0); x <= Math.ceil(tx1); x++) { const k = gi(x, z); if (k >= 0 && inTri(x, z, t)) bl[k] = 1; } } }
+    const at = (F, x, z, dflt) => { const k = gi(x, z); return k < 0 ? dflt : F[k]; };
+    const inBld = (x, z) => at(bl, x, z, 0) === 1;
+    const nearTree = (x, z, d) => at(tD, x, z, 99) < d;
+    const nearWayG = (x, z, d) => at(wD, x, z, 99) < d;
+    const inside = (x, z) => at(ins, x, z, 0) === 1, edgeD = (x, z) => at(eD, x, z, 99);
+    // boundary hedge, 1 m in from the outline, in 2 m pieces; no piece across a path/road or into a building
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const [ax, az] = P[j], [bx, bz] = P[i], L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
+      const dx = (bx - ax) / L, dz = (bz - az) / L; let nx = -dz, nz = dx;
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (!inP(mx + nx * 1.5, mz + nz * 1.5, P)) { nx = -nx; nz = -nz; }
+      const n = Math.max(1, Math.round(L / 2)), st = L / n;
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) * st, x = ax + dx * t + nx * 1.0, z = az + dz * t + nz * 1.0;
+        if (nearWayG(x, z, 1.6) || inBld(x, z) || nearTree(x, z, 0.8)) continue;
+        const y = terrH(x, z); hedges.push([x, y + 0.8, z, st + 0.05, 1.6, 0.9, -Math.atan2(dz, dx), TOPC[(rnd() * 4) | 0]]);
+        addSeg(x - dx * st / 2, z - dz * st / 2, x + dx * st / 2, z + dz * st / 2); CEM.hedges++;
+        if (rnd() < 0.06) bushes.push([x + nx * 1.3, y + 0.7, z + nz * 1.3, 1.1, 0.9, 1.1, 0, TOPC[(rnd() * 4) | 0]]);
+      }
+    }
+    // graves: rows along u (2.7 m apart), 1.6 m along the row; a low hedge after every 6th row
+    const corners = P.map(([x, z]) => [x * ux + z * uz, x * vx + z * vz]);
+    let u0 = 1e9, u1 = -1e9, w0 = 1e9, w1 = -1e9; for (const [a, b] of corners) { u0 = Math.min(u0, a); u1 = Math.max(u1, a); w0 = Math.min(w0, b); w1 = Math.max(w1, b); }
+    let row = 0;
+    for (let w = w0 + 3; w < w1 - 3; w += 2.7, row++) {
+      const lowHedge = row % 7 === 6;
+      for (let u = u0 + 3; u < u1 - 3; u += lowHedge ? 1.2 : 1.6) {
+        const x = u * ux + w * vx, z = u * uz + w * vz;
+        if (!inside(x, z) || edgeD(x, z) < 2.6 || nearWayG(x, z, lowHedge ? 1.1 : 1.5) || inBld(x, z) || nearTree(x, z, lowHedge ? 1.0 : 1.6)) continue;
+        const y = terrH(x, z);
+        if (lowHedge) { hedges.push([x, y + 0.4, z, 1.25, 0.8, 0.6, rot, TOPC[(rnd() * 4) | 0]]); continue; }
+        if (rnd() < 0.12) continue;                                  // a free plot here and there
+        // stone at the head (the -v end), the bed in front of it
+        const sx = x - vx * 0.85, sz = z - vz * 0.85, col = STONE[(rnd() * STONE.length) | 0], cross = rnd() < 0.1;
+        if (cross) { const h = 1.0 + rnd() * 0.3; stones.push([sx, y + h / 2, sz, 0.12, h, 0.12, rot, col], [sx, y + h * 0.72, sz, 0.55, 0.11, 0.11, rot, col]); }
+        else { const h = 0.6 + rnd() * 0.55, wd = 0.5 + rnd() * 0.35; stones.push([sx, y + h / 2, sz, wd, h, 0.14 + rnd() * 0.06, rot, col]); }
+        addCircle(sx, sz, 0.35);
+        beds.push([x, y + 0.06, z, 0.95, 0.12, 1.55, rot, 0x9c9a95]);
+        const fl = rnd() < 0.25; tops.push([x, y + 0.13, z, 0.8, 0.06, 1.4, rot, fl ? FLOW[(rnd() * FLOW.length) | 0] : TOPC[(rnd() * 4) | 0]]);
+        if (rnd() < 0.45) candles.push([sx + vx * 0.3 + ux * 0.25, y + 0.22, sz + vz * 0.3 + uz * 0.25, 0.09, 0.16, 0.09, rot, rnd() < 0.8 ? 0xd2202a : 0xf2efe6]);
+        CEM.graves++;
+      }
+    }
+  }
+  const inst = (list, geo, mat) => {
+    if (!list.length) return null; const m = new THREE.InstancedMesh(geo, mat, list.length), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
+    list.forEach(([x, y, z, a, b, d, ry, col], i) => { q.setFromEuler(e.set(0, ry, 0)); M4.compose(pv.set(x, y, z), q, sv.set(a, b, d)); m.setMatrixAt(i, M4); m.setColorAt(i, c.setHex(col)); });
+    m.castShadow = m.receiveShadow = true; scene.add(m); return m;
+  };
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  inst(stones, box, new THREE.MeshLambertMaterial()); inst(beds, box, new THREE.MeshLambertMaterial()); inst(tops, box, new THREE.MeshLambertMaterial());
+  inst(hedges, box, new THREE.MeshLambertMaterial()); inst(bushes, new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ flatShading: true }));
+  const cm = inst(candles, box, new THREE.MeshBasicMaterial()); if (cm) cm.castShadow = false;
+  CEM.stones = stones.length; CEM.candles = candles.length;
+}
 function zobClear(T) {
   const Z = (CITY.infra?.zob || []).filter((z) => /ZOB/.test(z.n)).map((z) => toPts(z.p)); if (!Z.length) return T;
   const inP = (x, z, P) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) ins = !ins; } return ins; };
@@ -5560,6 +5650,7 @@ async function init(real, token) {
   player.mesh = makeCharacter('Hoodie_Character'); scene.add(player.mesh);
   buildCity(); LT('buildCity');
   if (LGL && !QS.has('noinfra')) { INFRA = buildInfra({ scene, CITY, terrH }); LT('rail+lights+stops'); }   // infra.js
+  if (LGL && !QS.has('nocemetery')) { buildCemeteries(); LT('cemeteries'); }
   segStamp = new Int32Array(segs.length + 8);
   circStamp = new Int32Array(200000);
   buildTrees();
