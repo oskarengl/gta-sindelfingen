@@ -238,3 +238,5 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Salva's Curry-Truck (Mercedesstrasse 4): black trailer with white logo, lit serving hatch with awning and ledge, menu board, two standing tables. Maps photos. v232.
 
 - KFC (Neckarstrasse): grey slat base, white upper band with red KFC letters, dark windows, glass door with red awning, red corner tower with Colonel panel, drive-thru menu stand. Maps photo 04/2024. v234.
+
+- Skipped (Maps gallery shows only interior/food photos): Sangam, Pop's Burger. Saffron (Planiestrasse 20) not yet viewed (browser pane hidden). Next: Saffron, Celebre, 3 Mohren, Adria, Koa Cafe Bar, Mr. Eis.
