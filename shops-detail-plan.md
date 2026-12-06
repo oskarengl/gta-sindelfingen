@@ -226,3 +226,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Hohl Optik built (custom `hohl`: black-framed windows, NACHTS BESSER SEHEN banners, vertical HOHL OPTIK pier sign, red entrance, 3 ascending steps). Facade faces west into a narrow lane; view from x≈-99.
 - Segafredo skipped (Stern Center, interior only).
 - Caliente Cafe-Bar built (custom `caliente`: dark glass bar front under brown office block, sign board, white-parasol rattan terrace). Street View 09/2023.
+- Mieder Müller built (custom `miedermueller`: white house, red-framed double door and mannequin windows, red pilasters, grey sign band, canopy, flower pot). Facade is in a narrow lane facing south; view from the east. Pizzaboy skipped (delivery, only food photos). NB: __dev.shots y values are relative to terrain.

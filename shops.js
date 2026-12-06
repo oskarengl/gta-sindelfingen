@@ -1521,6 +1521,34 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshLambertMaterial({ map: sg })), len * 0.3, 0.14, 2.35);
     return grp;
   },
+
+  // Mieder Müller (Maps photo 09/2017, viewed only): white plastered corner house, red-framed glass double door in the middle, two red-framed display
+  // windows with mannequins, red pilasters, light-grey sign band "mieder müller" in dark lowercase, small white canopy over the door, flower pot.
+  miedermueller(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(9, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sx = len / 9, H = 4.2, RED = '#c8202a', ft = canvasTex(THREE, len, H, 55, (g) => {
+      g.scale(sx, 1); R(g, 0, 0, 9, H, '#f1efe9'); R(g, 0, 0, 9, 0.35, '#d8d4c8');
+      for (const x of [0, 1.9, 7.0, 8.8]) R(g, x, 0, x + 0.2, 3.1, RED);
+      const win = (x0, x1) => { R(g, x0, 0.4, x1, 3.0, RED); R(g, x0 + 0.1, 0.5, x1 - 0.1, 2.9, '#a9b6bb'); R(g, x0 + 0.1, 0.5, x1 - 0.1, 1.2, '#8c9a9f'); R(g, x0 + (x1 - x0) / 2 - 0.05, 0.5, x0 + (x1 - x0) / 2 + 0.05, 2.9, RED);
+        R(g, x0 + 0.4, 0.55, x0 + 1.0, 1.9, '#e0d8cc'); R(g, x0 + 0.5, 1.9, x0 + 0.9, 2.2, '#d4b49a'); R(g, x0 + 0.55, 2.2, x0 + 0.85, 2.5, '#e3cdb8'); };
+      win(2.1, 4.1); win(5.0, 6.9); // two display windows with mannequins
+      R(g, 4.2, 0.0, 4.9, 2.9, RED); R(g, 4.28, 0.0, 4.82, 2.8, '#9fb0b6'); R(g, 4.53, 0.0, 4.57, 2.8, RED);
+      for (const x of [0.25, 7.3]) { R(g, x, 0.9, x + 1.3, 2.3, '#e8e5dc'); R(g, x + 0.1, 1.0, x + 1.2, 2.2, '#7c8d94'); R(g, x + 0.62, 1.0, x + 0.68, 2.2, '#e8e5dc'); }
+      for (const x of [0.4, 2.9, 5.4, 7.9]) { R(g, x - 0.05, 3.55, x + 0.8, 4.2, '#e9e6de'); R(g, x, 3.6, x + 0.75, 4.2, '#6d7e86'); R(g, x + 0.34, 3.6, x + 0.4, 4.2, '#e9e6de'); }
+      R(g, 0, 3.15, 9, 3.55, '#d9d8d4'); g.save(); g.scale(1, -1); g.fillStyle = '#2b2b2d'; g.font = 'bold 0.27px Georgia'; g.textAlign = 'center'; g.fillText('mieder müller', 4.5, -3.28); g.restore();
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    // small white canopy over the door
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.6), M('#f4f3ee')), 4.55 * sx, 0.35, 2.95);
+    // flower pot with white blooms left of the door
+    { const p = at(4.0 * sx, 0.55), g2 = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.35, 10), M('#8d8f90')), fl = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), M('#f3f0e6')); pot.position.y = 0.18; fl.position.y = 0.55; fl.scale.y = 0.7; g2.add(pot, fl); g2.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g2); addCircle(p[0], p[1], 0.22); }
+    return grp;
+  },
   // Hohl Optik, Planiestrasse (Maps photos 2022, viewed only): white plastered house, tall black-framed shop windows over a light stone plinth,
   // black vertical banners "NACHTS BESSER SEHEN" with the red logo, a black disc blade sign with red rings, vertical white/red "HOHL OPTIK"
   // lettering on the entrance pier, red-framed entrance recess with red carpet, three stone steps with a steel handrail.
@@ -1563,6 +1591,7 @@ const CUSTOM = {
 };
 
 export const SHOPS = [
+  { name: 'Mieder Müller', custom: 'miedermueller', hand: true, cover: true, at: [-94.0, 41.5], len: 9, h: 4.2 },
   { name: 'Caliente Cafe-Bar', custom: 'caliente', hand: true, cover: true, at: [-73.3, 310.9], len: 10, h: 3.4 },
   // Hohl Optik (Maps pin 48.7094662 / 9.0017229)
   { name: 'Hohl Optik', custom: 'hohl', hand: true, cover: true, at: [-94.0, -51.8], len: 9, h: 4.4 },
@@ -1680,7 +1709,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=18';
+import AUTO from './shops_auto.js?v=19';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
