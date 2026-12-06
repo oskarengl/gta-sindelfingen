@@ -250,7 +250,7 @@ export function addShop(env, spec) {
     for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.4), M(spec.chairCol || '#2a2c2f')); c.position.set(s * 0.6 * 0, 0.45, s * 0.6); const bk = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.04), M(spec.chairCol || '#2a2c2f')); bk.position.set(0, 0.7, s * 0.8); t.add(c, bk); }
     t.traverse((o) => { if (o.isMesh) o.castShadow = true; }); t.position.set(p[0], terrH(p[0], p[1]), p[1]); t.rotation.y = Math.atan2(tx, tz); grp.add(t); addCircle(p[0], p[1], 0.5);
   }
-  console.log('shop', spec.name, wl.id, 'wall len', wl.L.toFixed(1));
+  console.log('shop', spec.name, wl.id, 'wall len', wl.L.toFixed(1), 'a', wl.ax.toFixed(1), wl.az.toFixed(1), 'b', wl.bx.toFixed(1), wl.bz.toFixed(1));
   return grp;
 }
 
@@ -657,6 +657,31 @@ const CUSTOM = {
       leg.position.y = 0.38; body.position.y = 1.2; head.position.y = 1.78; g.add(leg, body, head); g.position.set(p[0], terrH(p[0], p[1]) + 0.1, p[1]); grp.add(g); }
     return grp;
   },
+  // Ingrids Glueckswelt, Maichingen (Maps photo 10/2023, viewed only): white plaster house, grey-blue steel canopy on two posts over a sliding glass door,
+  // purple oval "Ingrids" logos on the wall and on the glass, pink A-frame chalkboards, white planters with plants, lavender-bread banner at the right.
+  ingrids(env, spec) {
+    const { THREE, scene, terrH } = env, grp = new THREE.Group(); scene.add(grp);
+    // absolute frame on the building's south wall (the street-facing logic picks the back wall here): wall line z0, facing +z, u runs along +x
+    const z0 = spec.z0, x0 = spec.at[0], len = spec.len, th = spec.th || 0, tx = Math.cos(th), tz = Math.sin(th), nx = -tz, nz = tx;
+    const at = (u, d) => [x0 + tx * (u - len / 2) + nx * d, z0 + tz * (u - len / 2) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    // glass sliding door + side window, dark grey-blue frames
+    { const p = at(len * 0.45, 0.1), w = 2.4, h = 2.5, m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, w, h, 80, (g) => { R(g, 0, 0, w, h, '#4c5864'); R(g, 0.08, 0.08, w / 2 - 0.04, h - 0.08, '#c9a898'); R(g, w / 2 + 0.04, 0.08, w - 0.08, h - 0.08, '#c9a898'); R(g, 0.08, 0.08, w - 0.08, 0.5, '#e8c4b0'); }) })); m.position.set(p[0], terrH(p[0], p[1]) + h / 2, p[1]); grp.add(m); }
+    { const p = at(len * 0.45 - 2.6, 0.1), w = 2.4, h = 2.5, m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, w, h, 80, (g) => { R(g, 0, 0, w, h, '#4c5864'); R(g, 0.08, 0.5, w - 0.08, h - 0.08, '#d8b8a4'); }) })); m.position.set(p[0], terrH(p[0], p[1]) + h / 2, p[1]); grp.add(m); }
+    const logo = (w, h, big) => canvasTex(THREE, w, h, 120, (g) => { g.clearRect(0, 0, w, h); g.beginPath(); g.ellipse(w / 2, h / 2, w * 0.48, h * 0.46, 0, 0, 7); g.fillStyle = '#8a2a9a'; g.fill(); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'italic bold ' + (h * 0.42) + 'px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Ingrids', w / 2, -h / 2); g.restore(); });
+    // steel canopy on two posts (grey-blue)
+    { const p = at(len * 0.45, 1.0), m = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.1, 2.0), M('#4c5864')); m.position.set(p[0], terrH(p[0], p[1]) + 3.0, p[1]); m.rotation.y = ry; grp.add(m);
+      for (const u of [len * 0.45 - 1.7, len * 0.45 + 1.7]) { const q = at(u, 1.9), r = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.0, 0.1), M('#4c5864')); r.position.set(q[0], terrH(q[0], q[1]) + 1.5, q[1]); grp.add(r); } }
+    // wall logo (left) and door logo
+    { const p = at(len * 0.06, 0.6), m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.8), new THREE.MeshLambertMaterial({ map: logo(1.5, 0.8), transparent: true })); m.position.set(p[0], terrH(p[0], p[1]) + 3.5, p[1]); m.rotation.y = ry; grp.add(m); }
+    { const p = at(len * 0.45, 0.3), m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.6), new THREE.MeshLambertMaterial({ map: logo(1.1, 0.6), transparent: true })); m.position.set(p[0], terrH(p[0], p[1]) + 1.7, p[1]); m.rotation.y = ry; grp.add(m); }
+    // pink chalkboards
+    for (const u of [len * 0.28, len * 0.34]) { const p = at(u, 1.0), g = new THREE.Group(); for (const sg of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 0.03), M(sg < 0 ? '#e8509a' : '#2a2c2e')); b.position.set(0, 0.42, sg * 0.14); b.rotation.x = -sg * 0.2; g.add(b); } g.position.set(p[0], terrH(p[0], p[1]), p[1]); g.rotation.y = ry; grp.add(g); }
+    // white planters with plants
+    for (const u of [len * 0.2, len * 0.72]) { const p = at(u, 0.9), g = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.55, 10), M('#f4f2ee')), pl = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6), M('#4a8a3a')); pot.position.y = 0.28; pl.position.y = 0.9; pl.scale.y = 1.4; g.add(pot, pl); g.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g); }
+    // lavender-bread banner
+    { const p = at(len * 0.92, 0.2), m = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 2.2), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 0.8, 2.2, 60, (g) => { R(g, 0, 0, 0.8, 2.2, '#c8b4d8'); R(g, 0, 0, 0.8, 0.9, '#b4784a'); for (let i = 0; i < 6; i++) R(g, 0.1 + i * 0.1, 1.0, 0.15 + i * 0.1, 2.2, '#7a5aa8'); }) })); m.position.set(p[0], terrH(p[0], p[1]) + 1.3, p[1]); m.rotation.y = ry; grp.add(m); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -671,7 +696,7 @@ export const SHOPS = [
   { name: 'Rotbühl-Apotheke', custom: 'rotbuehl', cover: true, sign: ' ', sub: '', hand: true, at: [-32.6, -810.5], len: 9, h: 3.4, fascia: '#44484d', text: '#ffffff', frame: '#a8aeb4', glassFrame: '#a8aeb4', pil2: '#7c8187', glass: ['#fff3dc', '#e8d6b4', '#8a7a62'], glow: 0.9, signH: 0.7, bayW: 3.0, door: 0.3, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, tables: 0 },
   // outer districts (Maps + Nominatim geocode; only places inside the loaded LGL area)
   { name: 'Kasa Bar & Restaurant', sign: 'Kasa Bar & Restaurant', sub: '', at: [-33.1, -1367.0], len: 9, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.5, rows: 1, weight: 'bold', fontFamily: 'Georgia, serif', fascia: '#1d3a2a', text: '#f4ecd8', glass: ['#e0b980', '#b98f58', '#6a4e32'], tableCol: '#8a6a44', chairCol: '#2a3a2c', tables: 0 },
-  { name: 'Ingrids Glückswelt', sign: 'Ingrids Glückswelt', sub: 'Café', at: [-2385.5, -1452.6], len: 9, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.5, rows: 1, weight: 'bold', fontFamily: 'Georgia, serif', fascia: '#7a3a5a', text: '#fff4ea', glass: ['#f1d0bc', '#d7a88e', '#7a5a4a'], tableCol: '#f4eee6', chairCol: '#7a3a5a', tables: 0 },
+  { name: 'Ingrids Glückswelt', custom: 'ingrids', z0: -1445.1, th: 0.083, hand: true, at: [-2385.0, -1445.1], len: 9 },
   { name: 'GSV Maichingen', sign: 'Gaststätte GSV Maichingen', sub: '', at: [-2143.0, -1042.1], len: 9, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.5, rows: 1, weight: 'bold', fontFamily: 'Georgia, serif', fascia: '#2a4a2a', text: '#f4ecd8', glass: ['#d8b274', '#a98450', '#5c4630'], tableCol: '#8a6a44', chairCol: '#4a3a2c', tables: 0 },
   // bulk-generated from stores.md by type palette (exteriors not yet individually checked against Street View)
   {"name": "Sangam - Indisches Restaurant", "sign": "Sangam - Indisches Restaurant", "sub": "", "at": [-254.0, 207.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0, "awning": "#d98a1c", "awningSolid": true, "awningY": 3.0, "door": 0.3},
