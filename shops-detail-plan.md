@@ -192,3 +192,6 @@ Custom `targobank`: taupe sign panel with TARGO/X/BANK lettering, black-framed g
 
 ## Cafe-Bar Amphora (Maps photo 07/2026, viewed only)
 Custom `amphora` at the Maps pin (-263.6, 464.9); the old auto entry (-251.4, 445.8) was ~22 m off and removed. Black-framed lit glazing with a double door and two steps, dark sign box with yellow AMPHORA lettering, red/blue sky box. Skipped this round (interior or closed only): TEDi, Intersport Klotz (interior panos only), Taverna der Grieche (closed), Pizzeria La Fontana (interior only, listed as closed). Street View pano URL with source=outdoor still returns business interiors in the pedestrian zone.
+
+## Bistro Freestyle, Mercedesstrasse 11 (skipped)
+Street View 04/2022 shows an arcade (cream pillars, green copper canopy, "Bistro" board, fruit stand) but the Maps pin (-177.4, 367.1) lies inside the huge Stern Center building volume in the game, and the place is permanently closed. A custom built there ended up inside the mall; reverted. Would need a Stern Center street-side restyle first.
