@@ -345,6 +345,12 @@ const CUSTOM = {
       pot.position.y = 0.25; tr.position.y = 0.85; cr.position.y = 1.6; cr.scale.y = 0.85; t.add(pot, tr, cr); t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t);
     }
     if (T.noSign) return grp;
+    // entrance: dark-blue wooden double door with a glazed top, light stone step and a lantern, at the middle of the terrace wall
+    { const ud = L * 0.5, p = at(ud, 0.07), y0 = terrH(p[0], p[1]), ry = Math.atan2(nx, nz);
+      const tex = canvasTex(THREE, 1.5, 2.4, 60, (g) => { R(g, 0, 0, 1.5, 2.4, '#e9e5da'); R(g, 0.1, 0.1, 1.4, 2.4, '#1f3358'); for (const x0 of [0.18, 0.82]) { R(g, x0, 1.3, x0 + 0.5, 2.2, '#a9c3d6'); R(g, x0, 0.2, x0 + 0.5, 1.15, '#16284a'); } R(g, 0.74, 0.1, 0.76, 2.4, '#e9e5da'); });
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.4), new THREE.MeshLambertMaterial({ map: tex })); door.position.set(p[0], y0 + 1.2, p[1]); door.rotation.y = ry; grp.add(door);
+      const sp = at(ud, 0.35), step = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.7), M('#b9ad96')); step.position.set(sp[0], y0 + 0.06, sp[1]); step.rotation.y = ry; grp.add(step);
+      for (const du of [-1.0, 1.0]) { const lp = at(ud + du, 0.2), lamp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.2), new THREE.MeshBasicMaterial({ color: '#ffe6a0' })); lamp.position.set(lp[0], y0 + 2.5, lp[1]); grp.add(lamp); } }
     const sp = at(L * 0.62, 0.45), sg = canvasTex(THREE, 0.7, 0.5, 120, (g) => { R(g, 0, 0, 0.7, 0.5, '#f3f1e8'); R(g, 0.03, 0.03, 0.67, 0.47, '#2a4f9a'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.1px Arial'; g.textAlign = 'center'; g.fillText('ERDINGER', 0.35, -0.28); g.restore(); });
     const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.5), new THREE.MeshLambertMaterial({ map: sg, side: THREE.DoubleSide })); sm.position.set(sp[0], terrH(sp[0], sp[1]) + 3.3, sp[1]); sm.rotation.y = Math.atan2(nx, nz) + 1.2; grp.add(sm);
     return grp;
