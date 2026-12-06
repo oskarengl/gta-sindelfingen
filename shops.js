@@ -1690,6 +1690,27 @@ const CUSTOM = {
     { const p = at(1.2, 1.7), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 6), M('#8b8f92')), sgn = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.02), M('#1f5fb0')); pole.position.set(p[0], terrH(p[0], p[1]) + 1.3, p[1]); sgn.position.set(p[0], terrH(p[0], p[1]) + 2.4, p[1]); sgn.rotation.y = ry; grp.add(pole, sgn); addCircle(p[0], p[1], 0.1); }
     return grp;
   },
+
+  // Gustaggio Pizzathek, Mercedesstrasse 3 (Maps Street View photo 06/2022, viewed only): modern grey-clad block with a big glass ground-floor front
+  // and coloured window strips above, small dark sign panel with gold "GUSTAGGIO", big square black parasols over grey metal tables with black
+  // chairs with wooden slat seats, olive trees in black planters, steel rail.
+  gustaggio(env, spec) {
+    const { THREE, terrH } = env, grp = CUSTOM.erdinger(env, { ...spec, terr: { paraCols: ['#26282b', '#26282b', '#26282b'], plainPara: true, chair: '#a67c52', back: '#2a2b2d', top: '#8e949a', cloth: '#9ea4aa', rows: 2, pots: 5, noSign: true } });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz], L = wl.L, ry = Math.atan2(nx, nz);
+    const len = Math.min(12, L - 0.4), u0 = Math.max(0.2, Math.min(L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d];
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sx = len / 12, H = 3.75, cols = ['#2f6fb8', '#e8892d', '#f0d23a', '#e0709a'], ft = canvasTex(THREE, len, H, 50, (g) => {
+      g.scale(sx, 1); R(g, 0, 0, 12, H, '#7c828a'); R(g, 0, 0, 12, 0.3, '#4e5358');
+      for (let k = 0; k < 9; k++) R(g, 0.3 + k * 1.3, 0.3, 0.38 + k * 1.3, 3.2, '#2b2e32');
+      R(g, 0.3, 0.3, 11.9, 3.2, 'rgba(0,0,0,0)'); for (let k = 0; k < 9; k++) { R(g, 0.38 + k * 1.3, 0.35, 1.6 + k * 1.3, 3.15, k % 3 === 1 ? '#3b4a52' : '#56707c'); R(g, 0.38 + k * 1.3, 2.3, 1.6 + k * 1.3, 3.15, k % 3 === 1 ? '#4c6270' : '#7d99a6'); }
+      R(g, 0, 3.5, 12, 3.7, '#4a4f55');
+      R(g, 3.8, 3.05, 5.4, 3.45, '#1b1c1e'); g.save(); g.scale(1, -1); g.fillStyle = '#d9b96a'; g.font = 'bold 0.2px Georgia'; g.textAlign = 'center'; g.fillText('GUSTAGGIO', 4.6, -3.19); g.restore();
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    return grp;
+  },
   // Hohl Optik, Planiestrasse (Maps photos 2022, viewed only): white plastered house, tall black-framed shop windows over a light stone plinth,
   // black vertical banners "NACHTS BESSER SEHEN" with the red logo, a black disc blade sign with red rings, vertical white/red "HOHL OPTIK"
   // lettering on the entrance pier, red-framed entrance recess with red carpet, three stone steps with a steel handrail.
@@ -1732,6 +1753,7 @@ const CUSTOM = {
 };
 
 export const SHOPS = [
+  { name: 'Gustaggio Pizzathek', custom: 'gustaggio', hand: true, cover: true, at: [-139.8, 255.5], len: 12, h: 3.75 },
   { name: 'Zeile Raumausstattung', custom: 'zeile', hand: true, cover: true, at: [-334.8, 190.3], len: 18, h: 3.5 },
   { name: 'Reisebuero Levent Fly', custom: 'leventfly', hand: true, cover: true, at: [-322.4, 171.6], len: 12, h: 3.2 },
   { name: 'Handy Doktor-BB', custom: 'handydoktor', hand: true, cover: true, at: [-348.8, 211.1], len: 7, h: 3.4 },
@@ -1855,7 +1877,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=24';
+import AUTO from './shops_auto.js?v=25';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],

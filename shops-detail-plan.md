@@ -232,3 +232,5 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Handy Doktor-BB built (custom `handydoktor`: white sign band, window with poster, brown-framed corner door, granite steps, no. 29). Skipped as permanently closed on Maps: Kindersache, Wok Express (Stern Center), Caffe Bellucci. Chrome extension went unresponsive; built-in browser (tab-2) works for Maps photos.
 - Levent Fly built (custom `leventfly`: two brown garage doors, grey side door, red-brick surround with small shop window, cream sign board, A-frame). Street View 09/2023.
 - Zeile Raumausstattung built (custom `zeile`: long white-framed glass front, fabric-stripe band, canopy, double door, red blade sign, parking pole). LoD2 wall segment only ~9.5 m, so the 18 m facade is compressed horizontally.
+
+- Gustaggio (Mercedesstrasse 3): glass front with dark mullions, dark sign box with gold GUSTAGGIO, black-parasol terrace (erdinger terrace reused). Built v230.
