@@ -71,3 +71,4 @@ Findings so far
 - Action Vaihinger Str. built (Maps photo 04/2019): CUSTOM.action at [217.0,47.0]; white fascia, blue italic ACTION, blue-framed glass front, granite pillar, teardrop flag. Action in Stern Center is inside the mall (skipped).
 - Sehne (Untere Vorstadt 5) refined (Maps photo 05/2025): bigger copper sign on dark mesh-grey cladding, dark stallriser, two outdoor tables with rattan chairs. Sehne Mercedesstr. 5/1 still auto spec.
 - Sehne Mercedesstr. 5/1 restyled like the Untere Vorstadt branch (Maps 12/2022 shows the same dark mesh cladding and copper lettering in a modern balcony building). In game it sits in a covered passage under a large roof, so shots look dark.
+- NEW (not in stores.md): Apotheke am Marktplatz (Marktplatz 4, Maps 2021-2023) built as CUSTOM.apotheke at [-13.6,122.7]: cream fascia with red APOTHEKE am Marktplatz, dark slate-stone base, projecting red A plate. Other pharmacies (Sonnen, Staufer, Rotbuehl) are still auto specs.

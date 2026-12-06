@@ -527,6 +527,21 @@ const CUSTOM = {
       fl.position.set(p[0] + tx * 0.34, terrH(p[0], p[1]) + 1.4, p[1] + tz * 0.34); fl.rotation.y = ry + 0.3; grp.add(pole, fl); addCircle(p[0], p[1], 0.3); }
     return grp;
   },
+  // Apotheke am Marktplatz, Marktplatz 4 (Maps photos 2021-2023, viewed only): cream fascia with red block letters APOTHEKE and grey script "am Marktplatz",
+  // dark slate-stone ground floor with a large white-framed shop window, recessed glass door, red-white pharmacy "A" projecting from the corner.
+  apotheke(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Apotheke am Marktplatz', custom: undefined });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const stone = canvasTex(THREE, 3, 1, 64, (g) => { R(g, 0, 0, 3, 1, '#4b4b4d'); for (let r = 0; r < 8; r++) for (let c = 0; c < 14; c++) { const x = c * 0.23 + (r % 2) * 0.11, y = r * 0.125; R(g, x, y, x + 0.2, y + 0.1, ['#58585a', '#434345', '#515153', '#3b3b3d'][(r * 3 + c * 5) % 4]); } });
+    { const p = at(len / 2, 0.16), m = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.15), new THREE.MeshLambertMaterial({ map: stone })); m.position.set(p[0], terrH(p[0], p[1]) + 0.55, p[1]); m.rotation.y = ry; grp.add(m); }
+    // projecting red pharmacy A (double sided plate on a bracket)
+    { const p = at(0.1, 0.78), g = new THREE.Group(), plate = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, transparent: true, alphaTest: 0.5, map: canvasTex(THREE, 1, 1, 128, (c) => { c.clearRect(0, 0, 1, 1); c.beginPath(); c.arc(0.5, 0.5, 0.46, 0, 7); c.fillStyle = '#f4f2ec'; c.fill(); c.beginPath(); c.arc(0.5, 0.5, 0.4, 0, 7); c.fillStyle = '#d3202a'; c.fill(); c.save(); c.scale(1, -1); c.fillStyle = '#f4f2ec'; c.font = 'bold 0.55px Arial'; c.textAlign = 'center'; c.fillText('A', 0.5, -0.3); c.restore(); }) })), arm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.05, 0.05), M('#2a2a2c'));
+      plate.position.set(0, 0, 0); arm.position.set(0.375, 0.5, 0); g.add(plate, arm); g.position.set(p[0], terrH(p[0], p[1]) + 3.2, p[1]); g.rotation.y = ry + Math.PI / 2; grp.add(g); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -568,6 +583,7 @@ export const SHOPS = [
   { name: 'Parkrestaurant Stadthalle', custom: 'parkrest', cover: true, sign: 'Park Restaurant', sub: '', hand: true, at: [483.5, -107.7], len: 8, h: 3.6, fascia: '#2b2622', text: '#2f9c97', textLit: '#6fd0cb', frame: '#2a2522', glassFrame: '#2a2522', pil2: '#3a322c', glass: ['#bfc9c4', '#8f9c96', '#4a5650'], glow: 0.6, signH: 0.8, bayW: 2.6, door: 0.3, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.46, awning: '#f2f0ea', awningSolid: true, tables: 0 },
   { name: 'Wiesengarten', custom: 'wiesengarten', hand: true, at: [216.5, -762.0], len: 8 },
   { name: 'Action', custom: 'action', cover: true, sign: 'ACTION', sub: '', hand: true, at: [217.0, 47.0], len: 9, h: 3.6, fascia: '#f3f3f1', text: '#1d3fa6', textLit: '#3a62d4', frame: '#1b3a9a', glassFrame: '#1b3a9a', pil2: '#8a8074', stallriser: '#7c7268', glass: ['#e9ecee', '#c9ced2', '#7d8388'], glow: 0.9, signH: 1.0, bayW: 2.6, door: 0.5, weight: 'italic bold', fontFamily: 'Arial, sans-serif', fontSize: 0.7, tables: 0 },
+  { name: 'Apotheke am Marktplatz', custom: 'apotheke', cover: true, sign: 'APOTHEKE am Marktplatz', sub: '', hand: true, at: [-13.6, 122.7], len: 9, h: 3.4, fascia: '#fbf4e2', text: '#d3202a', textLit: '#ff4a52', frame: '#f0efe9', glassFrame: '#f0efe9', pil2: '#3f4042', glass: ['#fff3dc', '#e8d6b4', '#8a7a62'], glow: 0.85, signH: 0.8, bayW: 3.4, door: 0.12, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.36, tables: 0 },
   { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#16171a", "text": "#e8d8a8", "textLit": "#ffe9a8", "glass": ["#7a4fd0", "#43257e", "#1a0f33"], "tableCol": "#222", "chairCol": "#6a5a7a", "tables": 0, "bayW": 4.6, "frame": "#0f1012", "glassFrame": "#0f1012", "fontFamily": "Arial, sans-serif", "weight": "600"},
   {"name": "Indian Palace", "sign": "Indian Palace", "sub": "", "at": [576.9, 4.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0},
