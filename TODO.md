@@ -31,7 +31,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - [ ] 17. **KFC** nearby: true to the original. (Shop session)
 - [x] 18. (Kaman Autohaus next to the car wash: ~64 parked game cars in double rows with aisles on the yard and a row facing the street; real cars without a driver, so F steals them. Uses the game car models, so they will look better once item 29 improves the cars. ?nodealer skips) **Car dealer** nearby: real 3D cars on the lot instead of the flat photo. (Later usable)
 - [ ] 19. **Salva's Curry-Truck** is a huge building; it should be a food truck. (Shop session)
-- [ ] 20. **Transformer box in the park** near the Feuerwehr: a nicer box with the graffiti.
+- [x] 20. ("Schaltwerk Stadtpark", LGL spB7s: concrete walls, a grey steel door with louvres and the yellow high-voltage sign, roof lip, and bubble-letter graffiti pieces with drips plus tags on every wall) **Transformer box in the park** near the Feuerwehr: a nicer box with the graffiti.
 - [ ] 21. **Trampoline** near the Stadthalle (square between the car park and the hall, near a tree): a working trampoline.
 
 ## F. Places that matter to Oskar: extra detailed, accurate to reality and good-looking

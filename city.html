@@ -3750,11 +3750,57 @@ WASH.tick = function (dt) {
     if (any || D.was) D.pts.geometry.attributes.position.needsUpdate = true; D.was = any;
   }
 };
+// ---- "Schaltwerk Stadtpark" (OSM substation, LGL spB7s): the transformer box in the park by the Feuerwehr. Oskar: a
+// nicer box with the graffiti. Concrete walls, grey steel doors with louvres and the yellow high-voltage sign, a flat
+// roof with a lip, and every wall sprayed full of colourful bubble-letter pieces, tags and drips up to arm height.
+function transformerBox() {
+  let seed = 4711; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const WORDS = ['SIFI', 'WILD', 'ZOOM', 'HOPE', 'KRAX', 'BLUB', 'OK71', 'FUNK', 'ROXY', 'NOVA', 'MOKA', 'YEAH'];
+  const COLS = [['#ff3d7f', '#ffd23f'], ['#2fd3ff', '#ffffff'], ['#7dff4f', '#1b1b1b'], ['#ff8a1f', '#ffffff'], ['#b05cff', '#ffe96a'], ['#ffe33f', '#e0242c'], ['#ff4b3a', '#7fe9ff']];
+  const piece = (g, txt, u, y, h, [fill, line], tilt) => {
+    g.save(); g.translate(u, y); g.scale(1, -1); g.rotate(tilt);
+    g.font = `900 ${h}px "Arial Black", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = h * 0.34; g.strokeStyle = '#141414'; g.strokeText(txt, 0, 0);          // 3D shadow outline
+    g.lineWidth = h * 0.16; g.strokeStyle = line; g.strokeText(txt, h * 0.03, -h * 0.03);
+    const gr = g.createLinearGradient(0, -h / 2, 0, h / 2); gr.addColorStop(0, fill); gr.addColorStop(1, '#ffffff'); gr.addColorStop(0.55, fill);
+    g.fillStyle = gr; g.fillText(txt, h * 0.03, -h * 0.03);
+    g.fillStyle = 'rgba(255,255,255,0.55)'; for (let k = 0; k < 4; k++) g.fillRect((rnd() - 0.5) * h * 1.6, -h * 0.3, h * 0.08, h * 0.08);   // shine dots
+    g.restore();
+    g.fillStyle = fill; for (let k = 0; k < 5; k++) { const x = u + (rnd() - 0.5) * h * 2, l = 0.1 + rnd() * 0.35; g.fillRect(x, y - h * 0.45 - l, 0.035, l); }   // drips
+    g.font = `900 ${h}px "Arial Black", Impact, sans-serif`; return g.measureText(txt).width + h * 0.4;
+  };
+  const tag = (g, u, y) => { g.save(); g.translate(u, y); g.scale(1, -1); g.rotate(-0.15 + rnd() * 0.3); g.font = `italic bold ${0.28 + rnd() * 0.2}px "Brush Script MT", "Segoe Script", cursive`; g.fillStyle = rnd() < 0.5 ? '#151515' : '#2140c8'; g.fillText(WORDS[(rnd() * WORDS.length) | 0].toLowerCase(), 0, 0); g.restore(); };
+  const door = (g, u, w) => {
+    box2(g, u, 0, u + w, 2.25, '#7c8389'); box2(g, u + 0.04, 0.04, u + w - 0.04, 2.21, '#8d949a');
+    g.fillStyle = '#5e6469'; for (let y = 1.55; y < 2.1; y += 0.09) g.fillRect(u + 0.15, y, w - 0.3, 0.04);    // louvres
+    for (let y = 0.15; y < 0.7; y += 0.09) g.fillRect(u + 0.15, y, w - 0.3, 0.04);
+    box2(g, u + w - 0.22, 1.0, u + w - 0.1, 1.12, '#3a3d40');                                // handle
+    // high voltage sign: yellow triangle, black rim, lightning bolt
+    const cx = u + w / 2, cy = 1.25, s = 0.32;
+    g.fillStyle = '#111'; g.beginPath(); g.moveTo(cx, cy + s); g.lineTo(cx - s * 1.05, cy - s * 0.75); g.lineTo(cx + s * 1.05, cy - s * 0.75); g.closePath(); g.fill();
+    g.fillStyle = '#ffd400'; g.beginPath(); g.moveTo(cx, cy + s * 0.78); g.lineTo(cx - s * 0.82, cy - s * 0.62); g.lineTo(cx + s * 0.82, cy - s * 0.62); g.closePath(); g.fill();
+    g.fillStyle = '#111'; g.beginPath(); g.moveTo(cx + 0.05, cy + s * 0.55); g.lineTo(cx - 0.09, cy - 0.02); g.lineTo(cx + 0.02, cy - 0.02); g.lineTo(cx - 0.06, cy - s * 0.5); g.lineTo(cx + 0.1, cy + 0.06); g.lineTo(cx - 0.01, cy + 0.06); g.closePath(); g.fill();
+  };
+  restyle('DEBW_001000spB7s', { name: 'Schaltwerk Stadtpark (Trafo, Graffiti)', seed: 77, wall: { kind: 'concrete', col: '#b9b6ad' },
+    rows: [], bands: [{ y: -0.05, h: 0.18, col: '#8c8a84' }], doors: [],
+    paint: (g, W) => {
+      if (W.L < 1.2) return;
+      const doors = W.L > 5 ? [W.L - 1.75] : [];                                             // one steel door at the end, the rest is wall to spray on
+      // pieces first (behind the doors' frames), then the doors get sprayed over a little too
+      for (let u = 0.2 + rnd() * 0.4; u < W.L - 1; ) { const h = 0.55 + rnd() * 0.35, w = WORDS[(rnd() * WORDS.length) | 0]; g.font = `900 ${h}px "Arial Black", Impact, sans-serif`; const tw = g.measureText(w).width; const hitD = doors.find((d) => u < d + 1.35 && u + tw > d - 0.15); if (hitD !== undefined) { u = hitD + 1.4; continue; } if (u + tw > W.L - 0.1) break;
+        u += piece(g, w, u + tw / 2, 0.75 + rnd() * 1.1, h, COLS[(rnd() * COLS.length) | 0], -0.1 + rnd() * 0.2) - tw / 2 + tw / 2 + rnd() * 0.5; }
+      for (const u of doors) door(g, u, 1.2);
+      for (let k = 0; k < Math.ceil(W.L / 1.5); k++) tag(g, 0.3 + rnd() * (W.L - 0.6), 0.4 + rnd() * 1.9);
+    },
+    extras: (ctx) => { for (const W of ctx.walls) if (W.L > 0.8) ctx.acc.box(W, -0.12, W.L + 0.12, W.top - 0.04, W.top + 0.14, 0, 0.18, '#8f8e8a'); },
+    roof: { kind: 'gravel', tint: '#8a8984' } });
+}
 function buildRestyled() {
   powerPylons();
   supermarkets();
   fireStation();
   carWash();
+  transformerBox();
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
