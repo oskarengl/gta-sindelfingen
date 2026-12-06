@@ -770,9 +770,29 @@ const CUSTOM = {
     { const m = put(new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.6, 0.4), M('#d8d4dc')), len * 0.08, 1.9, 0.8); }
     return grp;
   },
+  // Calwer Carree, Calwer Str. 4 (Maps photo 09/2017, viewed only): white concrete shopping-centre front, a broad concrete stair with steel-and-glass railing rising to the
+  // upper entrance, black "CALWER CARREE" board, red-white Kaufland logo tile, white "ROSSMANN" board with red lettering, pharmacy red "A" blade sign, tall dark glazing.
+  calwer(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Kaufland Calwer Carree', custom: undefined, sign: ' ', fascia: '#e8e6e0', text: '#222', frame: '#3a3d42', glassFrame: '#3a3d42', glass: ['#b8c8d4', '#8a9ca8', '#3a4650'], glow: 0.6, signH: 0.05 });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (w, h, f) => new THREE.MeshLambertMaterial({ map: canvasTex(THREE, w, h, 100, f) });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), tex(2.6, 0.5, (g) => { R(g, 0, 0, 2.6, 0.5, '#26282b'); g.save(); g.scale(1, -1); g.fillStyle = '#f2f0ea'; g.font = '0.26px "Century Gothic", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CALWER CARRÉE', 1.3, -0.26); g.restore(); })), len * 0.3, 0.12, 4.6);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), tex(1.0, 1.0, (g) => { R(g, 0, 0, 1, 1, '#fff'); R(g, 0.1, 0.38, 0.9, 0.9, '#d8101c'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.4px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('K', 0.5, -0.64); g.fillStyle = '#d8101c'; g.font = 'bold 0.12px Arial'; g.fillText('Kaufland', 0.5, -0.22); g.restore(); })), len * 0.1, 0.12, 5.5);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.7), tex(2.6, 0.7, (g) => { R(g, 0, 0, 2.6, 0.7, '#f4f2ee'); g.save(); g.scale(1, -1); g.fillStyle = '#c8102e'; g.font = 'bold 0.4px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ROSSMANN', 1.3, -0.36); g.restore(); })), len * 0.78, 0.5, 4.3);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.2), tex(0.5, 1.2, (g) => { R(g, 0, 0, 0.5, 1.2, '#f4f2ee'); g.save(); g.scale(1, -1); g.fillStyle = '#d8101c'; g.font = 'bold 0.6px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('A', 0.25, -0.6); g.restore(); })), len * 0.97, 0.5, 3.0);
+    // concrete stair with railing
+    for (let i = 0; i < 8; i++) put(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.18, 0.4), M('#dedcd4')), len * 0.25 + 1.6, 0.4 + (7 - i) * 0.4, 0.09 + i * 0.18);
+    put(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.06, 0.06), M('#8a9096')), len * 0.25 + 1.6, 2.2, 1.1);
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Kaufland Calwer Carree', custom: 'calwer', at: [-441.6, 147.1], len: 12, h: 4.0, hand: true },
   // clothing / hairdresser (Maps + Nominatim)
   { name: 'Mode Klein', custom: 'modeklein', cover: true, sign: ' ', sub: '', hand: true, at: [-76.4, 55.4], len: 10, h: 3.4, fascia: '#cfcfcb', text: '#2a2a2a', frame: '#2b2f31', glassFrame: '#2b2f31', pil2: '#a8a9a6', glass: ['#efe4da', '#cdbfae', '#8a7a68'], glow: 0.6, signH: 0.8, bayW: 3.2, door: 0.15, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, rows: 1, tables: 0 },
   // Ami Friseursalon, Ziegelstrasse 4 (Street View 09/2023, viewed only): cream corner house, two big white-framed dark windows with window lettering, dark grey retractable awning over the right one, tiny sign.

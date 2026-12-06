@@ -109,3 +109,5 @@ Findings so far
 - Skipped (interior-only or thin): CELEBRE (coffee bar, dark slate interior with white "CELEBRE" cards, no exterior), Marktstueble (only a night photo of a black frosted window with silver "Marktstueble" lettering + Sky signs; pub, would need a better exterior shot).
 
 - Skipped (interior-only galleries): Boso's Imbiss (inside the Marktplatz mall, Street View is "Cafe Holanka-Bar" interior), Friends Cafe-Bar (Stern Center, interior). Pattern: most remaining restaurant/cafe entries have no exterior photos; next candidates need Street View-covered streets (outer districts) instead.
+
+- Kaufland / Calwer Carree (Calwer Str. 4; Maps/Street View 09/2017): custom `calwer` on the long south-facing wall (112 m, pickWall) of the Kaufland block (spBjo): glazed entrance, CALWER CARREE board, Kaufland logo tile, Rossmann board, pharmacy "A" blade, concrete stair. Lesson: planes need d >= 0.5 on this wall; wall normal sign must be verified by shooting both sides (first guess put the camera inside the building).
