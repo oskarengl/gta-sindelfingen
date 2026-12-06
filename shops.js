@@ -961,9 +961,37 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshLambertMaterial({ map: logo })), len * 0.06, 1.3, 3.1);        // logo beside the sign band
     return grp;
   },
+  // Hotel Faessle, Marktplatz (Maps photos 2025/2026, viewed only): white rendered house with slate-grey window surrounds, black stone plinth with dark slate cladding,
+  // dark double entrance door under a small canopy at the left, big grey metal script "Faessle" on the wall, two dark-framed lattice windows with pink/green flower boxes,
+  // black lantern lamps, a pale orange timber post at the left edge.
+  faessle(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 3.5, 0.2), M('#f1efe8')), len * 0.5, 1.0, 1.75);                                           // white rendered ground-floor skin
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.35, 0.22), M('#b9bfc6')), len * 0.5, 1.0, 3.4);                                         // slate-grey band under the first floor
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.8, 0.3), M('#2b2d31')), len * 0.5, 1.1, 0.4);                                           // black slate plinth
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.4, 0.3), M('#2a1a16')), 1.5, 1.2, 1.2);                                                  // dark double door
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.9), M('#1d1d1f')), 1.5, 1.5, 2.55);                                                // little canopy
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.9, 0.22), M('#c9884a')), 0.35, 1.3, 1.45);                                              // orange timber post
+    const sg = canvasTex(THREE, 3.0, 0.8, 100, (g) => { g.clearRect(0, 0, 3, 0.8); g.save(); g.scale(1, -1); g.fillStyle = '#5f6366'; g.font = 'italic bold 0.62px "Brush Script MT", "Segoe Script", cursive'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Fässle', 1.5, -0.4); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.8), new THREE.MeshLambertMaterial({ map: sg, transparent: true })), len * 0.42, 1.35, 3.1);
+    for (const u of [len * 0.5, len * 0.7]) {
+      put(new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.35, 0.14), M('#3a2620')), u, 1.25, 1.55);                                              // dark window frames
+      put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.05, 0.05), M('#8fa0ab')), u, 1.35, 1.55);                                             // glass
+      put(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.28), M('#34261f')), u, 1.4, 0.9);                                                // flower box
+      for (const dx of [-0.45, -0.15, 0.15, 0.45]) put(new THREE.Mesh(new THREE.SphereGeometry(0.17, 6, 5), M(dx > 0 ? '#c75a9a' : '#4f9a3c')), u + dx, 1.4, 1.1);   // flowers / trailing greens
+    }
+    for (const u of [len * 0.4, len * 0.9]) put(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.3, 0.2), M('#161616')), u, 1.4, 2.5);        // black wall lanterns
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Hotel Fässle', custom: 'faessle', hand: true, at: [3.0, 115.5], len: 9, h: 3.6 },
   { name: 'Volksbank Sindelfingen', custom: 'volksbank', hand: true, at: [-130.0, 230.5], len: 20, h: 3.6 },
   { name: 'Optiker Mezger', custom: 'mezger', hand: true, at: [-73.4, -6.7], len: 8, h: 3.6 },
   { name: 'Sanitätshaus Bächle', custom: 'baechle', hand: true, at: [-72.0, 82.0], len: 9, h: 3.6 },
