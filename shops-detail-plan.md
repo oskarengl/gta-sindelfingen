@@ -236,3 +236,5 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Gustaggio (Mercedesstrasse 3): glass front with dark mullions, dark sign box with gold GUSTAGGIO, black-parasol terrace (erdinger terrace reused). Built v230.
 
 - Salva's Curry-Truck (Mercedesstrasse 4): black trailer with white logo, lit serving hatch with awning and ledge, menu board, two standing tables. Maps photos. v232.
+
+- KFC (Neckarstrasse): grey slat base, white upper band with red KFC letters, dark windows, glass door with red awning, red corner tower with Colonel panel, drive-thru menu stand. Maps photo 04/2024. v234.

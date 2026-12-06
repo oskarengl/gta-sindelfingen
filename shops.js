@@ -1775,6 +1775,39 @@ const CUSTOM = {
     addCircle(c0[0], c0[1], 2.6);
     return grp;
   },
+  // KFC, Neckarstrasse (Maps photo 04/2024, viewed only): white/light-grey upper facade with big red "KFC" letters, lower wall of grey
+  // wood slats, dark-framed windows, glass door; red corner tower with the white Colonel panel; drive-thru menu stand with red awning.
+  kfc(env, spec) {
+    const { THREE, scene, terrH, addCircle } = env, grp = new THREE.Group(); scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len || 12, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    // facade: grey slat base, light upper, red letters
+    const N = 100, H = 4.0, tex = canvasTex(THREE, len, H, 60, (g) => {
+      R(g, 0, 0, len, H, '#eeeeea'); R(g, 0, 0, len, 1.25, '#7d8186'); for (let y = 0.1; y < 1.25; y += 0.12) R(g, 0, y, len, y + 0.012, '#5f6367');
+      R(g, 0, 1.25, len, 1.32, '#c8202a');
+      R(g, len * 0.1, 1.5, len * 0.45, 2.55, '#1f2428'); R(g, len * 0.12, 1.52, len * 0.43, 2.5, '#38454f');    // big window
+      R(g, len * 0.58, 1.5, len * 0.74, 2.55, '#1f2428'); R(g, len * 0.6, 1.52, len * 0.72, 2.5, '#38454f');
+      R(g, len * 0.78, 0.0, len * 0.92, 2.4, '#2a2c2f'); R(g, len * 0.79, 0.05, len * 0.91, 2.35, '#4a5a66');   // door
+      g.save(); g.scale(1, -1); g.fillStyle = '#c8202a'; g.font = 'italic 900 1.1px Arial Black, Arial'; g.textAlign = 'center'; g.fillText('KFC', len * 0.5, -3.1); g.restore();
+    });
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: tex })); put(pl, len / 2, 0.1, H / 2);
+    // red corner tower with Colonel panel
+    const tw = new THREE.Mesh(new THREE.BoxGeometry(1.6, 6.0, 1.2), M('#c8202a')); put(tw, -0.2, 0.7, 3.0);
+    const col = canvasTex(THREE, 1.2, 1.7, 100, (g) => { R(g, 0, 0, 1.2, 1.7, '#fbfbf8'); g.fillStyle = '#c8202a'; g.fillRect(0, 0, 0.12, 1.7); g.fillRect(1.08, 0, 0.12, 1.7);
+      g.fillStyle = '#1b1b1b'; g.beginPath(); g.arc(0.6, 1.05, 0.34, 0, 7); g.fill(); g.fillStyle = '#f2e0c8'; g.beginPath(); g.arc(0.6, 1.05, 0.26, 0, 7); g.fill();
+      g.fillStyle = '#e8e8e8'; g.beginPath(); g.arc(0.6, 1.3, 0.2, 0, 7); g.fill(); g.fillStyle = '#c8202a'; g.fillRect(0.4, 0.62, 0.4, 0.12);
+      g.save(); g.scale(1, -1); g.fillStyle = '#c8202a'; g.font = 'italic 900 0.3px Arial Black, Arial'; g.textAlign = 'center'; g.fillText('KFC', 0.6, -0.3); g.restore(); });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.7), new THREE.MeshLambertMaterial({ map: col })); put(cp, -0.2, 1.32, 4.6);
+    // drive-thru menu stand + red awning over the door
+    const ms = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.0, 0.2), M('#2a2c2f')); put(ms, len + 2.5, 3.5, 1.0);
+    const mb = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), new THREE.MeshBasicMaterial({ color: '#d84a3a' })); put(mb, len + 2.5, 3.62, 1.2);
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(len * 0.2, 0.06, 1.0), M('#c8202a')); put(aw, len * 0.85, 0.6, 2.6); aw.rotation.x = 0;
+    addCircle && addCircle(...at(len + 2.5, 3.5), 0.6);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -1862,6 +1895,7 @@ export const SHOPS = [
   { name: 'Action', custom: 'action', cover: true, sign: 'ACTION', sub: '', hand: true, at: [217.0, 47.0], len: 9, h: 3.6, fascia: '#f3f3f1', text: '#1d3fa6', textLit: '#3a62d4', frame: '#1b3a9a', glassFrame: '#1b3a9a', pil2: '#8a8074', stallriser: '#7c7268', glass: ['#e9ecee', '#c9ced2', '#7d8388'], glow: 0.9, signH: 1.0, bayW: 2.6, door: 0.5, weight: 'italic bold', fontFamily: 'Arial, sans-serif', fontSize: 0.7, tables: 0 },
   { name: 'Apotheke am Marktplatz', custom: 'apotheke', cover: true, sign: 'APOTHEKE am Marktplatz', sub: '', hand: true, at: [-13.6, 122.7], len: 9, h: 3.4, fascia: '#fbf4e2', text: '#d3202a', textLit: '#ff4a52', frame: '#f0efe9', glassFrame: '#f0efe9', pil2: '#3f4042', glass: ['#fff3dc', '#e8d6b4', '#8a7a62'], glow: 0.85, signH: 0.8, bayW: 3.4, door: 0.12, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.36, tables: 0 },
   { name: 'Kreissparkasse Böblingen', custom: 'sparkasse', cover: true, sign: 'Kreissparkasse Böblingen', sub: '', hand: true, at: [-0.9, 69.2], len: 10, h: 3.6, fascia: '#e9e9e7', text: '#d6101c', textLit: '#ff3a44', frame: '#2a2e33', glassFrame: '#2a2e33', pil2: '#d8d8d4', glass: ['#9fb4c8', '#6f8aa4', '#33475c'], glow: 0.6, signH: 0.9, bayW: 3.2, door: 0.72, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.42, tables: 0 },
+  { name: 'KFC', custom: 'kfc', hand: true, cover: true, at: [269.8, 632.2], len: 12 },
   { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#16171a", "text": "#e8d8a8", "textLit": "#ffe9a8", "glass": ["#7a4fd0", "#43257e", "#1a0f33"], "tableCol": "#222", "chairCol": "#6a5a7a", "tables": 0, "bayW": 4.6, "frame": "#0f1012", "glassFrame": "#0f1012", "fontFamily": "Arial, sans-serif", "weight": "600"},
   { name: 'Indian Palace', custom: 'indianpalace', at: [576.9, 4.5], len: 9, h: 3.4, hand: true },
@@ -1902,7 +1936,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=26';
+import AUTO from './shops_auto.js?v=27';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
