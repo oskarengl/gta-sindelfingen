@@ -4,11 +4,11 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 "Shop session" = the shop-facades session (branch `claude/shop-facades-33ceca`). It owns shops.js, so shop and prop items go there.
 
 ## A. Roads you get stuck on (do first: they break driving)
-- [ ] 1. **IKEA entrance junction** (near Gottlieb-Daimler-Schule 2): lighter "Google ground" patches lie over the road and the car gets stuck. Make the road run cleanly through.
-- [ ] 2. **Bridge from the Stadthalle car park towards Hotel Klostersee**: a piece of ground texture lies over the road and you can't drive through. It should be a plain road bridge over the stream (railing, stream passes underneath in a pipe or culvert), drivable.
-- [ ] 3. **IKEA bridge**: the road suddenly gets thin on the bridge.
-- [ ] 4. **IKEA crossing underpass**: the road from the GDS towards IKEA dips under the crossing in the middle (tunnel), and turning lanes on the left and right stay at street level. Build it like the real thing (check Street View).
-- [ ] 5. **Check everywhere** for ground artifacts over roads that block cars.
+- [~] 1. (`093e234`: probably the underpass junction, see 4. Oskar please check whether light patches remain) **IKEA entrance junction** (near Gottlieb-Daimler-Schule 2): lighter "Google ground" patches lie over the road and the car gets stuck. Make the road run cleanly through.
+- [x] 2. (`093e234`, Wilhelm-Hörmann-Straße: deck + railing, car drives over) **Bridge from the Stadthalle car park towards Hotel Klostersee**: a piece of ground texture lies over the road and you can't drive through. It should be a plain road bridge over the stream (railing, stream passes underneath in a pipe or culvert), drivable.
+- [~] 3. (the service bridge SW of IKEA really is 4 m wide in OSM; it now has a deck + railings) **IKEA bridge**: the road suddenly gets thin on the bridge.
+- [x] 4. (`093e234`: Rudolf-Diesel-Straße passes under in a tunnel with a lid; turning lanes on top; real portals/walls could be nicer) **IKEA crossing underpass**: the road from the GDS towards IKEA dips under the crossing in the middle (tunnel), and turning lanes on the left and right stay at street level. Build it like the real thing (check Street View).
+- [~] 5. (all 137 OSM bridges get decks, 79 with visible structure; 4 underpasses. Other spots: still to check) **Check everywhere** for ground artifacts over roads that block cars.
 
 ## B. Ground
 - [ ] 6. Grass and the aerial-photo ground show through each other in many places. Pick one per spot (usually our own ground).
@@ -53,4 +53,5 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - Physics for chairs, tables and parasols (parasols heavier, stone base): a general system for all props.
 
 ## Done
+- Bridges and underpasses (`093e234`): roads no longer dip into the bare-earth terrain.
 - Faster loading: far buildings and facades are built after the start (`1543034`).
