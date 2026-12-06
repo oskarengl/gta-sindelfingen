@@ -1808,6 +1808,33 @@ const CUSTOM = {
     addCircle && addCircle(...at(len + 2.5, 3.5), 0.6);
     return grp;
   },
+  // Vince & Rob Hairstyling, Untere Vorstadt (Street View 2017, viewed only): red-brick corner house, white ground floor on a black plinth,
+  // left window with poster portraits, black sign board with spaced white lettering over a shelf window, white-framed glass door,
+  // right window with mannequin heads; round bench with orange wooden seat and a plane tree on the square.
+  vince(env, spec) {
+    const { THREE, scene, terrH, addCircle } = env, grp = new THREE.Group(); scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len || 14, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const H = 3.3, tex = canvasTex(THREE, len, H, 60, (g) => {
+      R(g, 0, 0, len, H, '#efeeea'); R(g, 0, 0, len, 0.55, '#16171a');
+      const win = (a, b, fill) => { R(g, a, 0.7, b, 2.5, '#f4f4f0'); R(g, a + 0.08, 0.78, b - 0.08, 2.42, '#2a3036'); fill && fill(a + 0.08, b - 0.08); };
+      win(len * 0.02, len * 0.34, (a, b) => { const n = 4; for (let i = 0; i < n; i++) { const x0 = a + (b - a) * i / n; R(g, x0 + 0.1, 0.95, x0 + (b - a) / n - 0.1, 2.2, i % 2 ? '#d8c4b0' : '#b88a6a'); } });
+      win(len * 0.38, len * 0.52, (a, b) => { R(g, a + 0.1, 0.9, b - 0.1, 2.3, '#c8c8c4'); for (let y = 1.2; y < 2.3; y += 0.4) R(g, a + 0.1, y, b - 0.1, y + 0.04, '#6a6c70'); for (let i = 0; i < 5; i++) R(g, a + 0.2 + i * 0.3, 1.3, a + 0.4 + i * 0.3, 1.9, ['#c04a3a', '#2f6f9a', '#d8b43a', '#4a8a5a', '#8a4a9a'][i]); });
+      R(g, len * 0.54, 0.0, len * 0.64, 2.5, '#f4f4f0'); R(g, len * 0.55, 0.05, len * 0.63, 2.45, '#313a42');
+      win(len * 0.66, len * 0.98, (a, b) => { for (let i = 0; i < 4; i++) { const cx = a + 0.6 + i * (b - a - 1.2) / 3; g.fillStyle = '#e4d6c8'; g.beginPath(); g.arc(cx, 1.6, 0.17, 0, 7); g.fill(); R(g, cx - 0.12, 1.1, cx + 0.12, 1.4, '#e4d6c8'); } });
+      R(g, len * 0.355, 2.62, len * 0.665, 3.22, '#101113');
+      g.save(); g.scale(1, -1); g.fillStyle = '#f4f4f0'; g.textAlign = 'center'; g.font = 'bold 0.26px Arial'; g.fillText('V I N C E  & R O B', len * 0.51, -2.9); g.font = '0.12px Arial'; g.fillText('H A I R S T Y L I N G', len * 0.51, -2.72); g.restore();
+    });
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: tex })); put(pl, len / 2, 0.08, H / 2);
+    // round bench with orange wooden seat on the square
+    for (let k = 0; k < 7; k++) { const a = -0.9 + k * 0.5, R0 = 3.2, cu = len * 0.55, cd = 3.6, p = at(cu + Math.cos(a) * R0 * 1.3, cd + Math.sin(a) * R0), tu = -Math.sin(a) * 1.3, td = Math.cos(a), vx = tx * tu + nx * td, vz = tz * tu + nz * td, rot = Math.atan2(-vz, vx), y0 = terrH(p[0], p[1]);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.42), M('#d9822b')); b.position.set(p[0], y0 + 0.45, p[1]); b.rotation.y = rot; grp.add(b);
+      const f = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.4, 0.1), M('#2a2c2f')); f.position.set(p[0], y0 + 0.2, p[1]); f.rotation.y = rot; grp.add(f); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -1896,6 +1923,7 @@ export const SHOPS = [
   { name: 'Apotheke am Marktplatz', custom: 'apotheke', cover: true, sign: 'APOTHEKE am Marktplatz', sub: '', hand: true, at: [-13.6, 122.7], len: 9, h: 3.4, fascia: '#fbf4e2', text: '#d3202a', textLit: '#ff4a52', frame: '#f0efe9', glassFrame: '#f0efe9', pil2: '#3f4042', glass: ['#fff3dc', '#e8d6b4', '#8a7a62'], glow: 0.85, signH: 0.8, bayW: 3.4, door: 0.12, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.36, tables: 0 },
   { name: 'Kreissparkasse Böblingen', custom: 'sparkasse', cover: true, sign: 'Kreissparkasse Böblingen', sub: '', hand: true, at: [-0.9, 69.2], len: 10, h: 3.6, fascia: '#e9e9e7', text: '#d6101c', textLit: '#ff3a44', frame: '#2a2e33', glassFrame: '#2a2e33', pil2: '#d8d8d4', glass: ['#9fb4c8', '#6f8aa4', '#33475c'], glow: 0.6, signH: 0.9, bayW: 3.2, door: 0.72, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.42, tables: 0 },
   { name: 'KFC', custom: 'kfc', hand: true, cover: true, at: [269.8, 632.2], len: 12 },
+  { name: 'Vince & Rob Hairstyling', custom: 'vince', hand: true, cover: true, at: [-159.6, 111.0], len: 9 },
   { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#16171a", "text": "#e8d8a8", "textLit": "#ffe9a8", "glass": ["#7a4fd0", "#43257e", "#1a0f33"], "tableCol": "#222", "chairCol": "#6a5a7a", "tables": 0, "bayW": 4.6, "frame": "#0f1012", "glassFrame": "#0f1012", "fontFamily": "Arial, sans-serif", "weight": "600"},
   { name: 'Indian Palace', custom: 'indianpalace', at: [576.9, 4.5], len: 9, h: 3.4, hand: true },
@@ -1936,7 +1964,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=27';
+import AUTO from './shops_auto.js?v=28';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],

@@ -240,3 +240,5 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - KFC (Neckarstrasse): grey slat base, white upper band with red KFC letters, dark windows, glass door with red awning, red corner tower with Colonel panel, drive-thru menu stand. Maps photo 04/2024. v234.
 
 - Skipped (Maps gallery shows only interior/food photos): Sangam, Pop's Burger. Saffron (Planiestrasse 20) not yet viewed (browser pane hidden). Next: Saffron, Celebre, 3 Mohren, Adria, Koa Cafe Bar, Mr. Eis.
+
+- Vince & Rob Hairstyling (Untere Vorstadt, next to Celebre): white ground floor on black plinth, poster window, shelf window under black sign board, door, mannequin window, round orange bench. Street View 2017. Celebre itself is interior-only on Maps (kept auto). v237.
