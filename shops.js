@@ -235,8 +235,8 @@ export function addShop(env, spec) {
   const at = (u, d) => [corner[0] + tx * u + nx * d, corner[1] + tz * u + nz * d];
   const M = (c) => new THREE.MeshLambertMaterial({ color: c });
   if (spec.awning) {                                          // slanted striped awning over the glazing
-    const aw = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 1.5), spec.awningSolid ? new THREE.MeshLambertMaterial({ color: spec.awning }) : new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 4, 1, 40, (g) => { for (let i = 0; i < 8; i++) R(g, i * 0.5, 0, i * 0.5 + 0.5, 1, i % 2 ? '#f4f1e6' : spec.awning); }) }));
-    const p = at(len / 2, 0.75); aw.position.set(p[0], terrH(p[0], p[1]) + (spec.awningY ?? 3.0), p[1]); aw.rotation.y = Math.atan2(nx, nz); aw.rotation.z = 0; aw.castShadow = true; grp.add(aw);
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(len - 0.3, 0.05, spec.awningD || 1.5), spec.awningSolid ? new THREE.MeshLambertMaterial({ color: spec.awning }) : new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 4, 1, 40, (g) => { for (let i = 0; i < 8; i++) R(g, i * 0.5, 0, i * 0.5 + 0.5, 1, i % 2 ? '#f4f1e6' : spec.awning); }) }));
+    const p = at(len / 2, (spec.awningD || 1.5) / 2); aw.position.set(p[0], terrH(p[0], p[1]) + (spec.awningY ?? 3.0), p[1]); aw.rotation.y = Math.atan2(nx, nz); aw.rotation.z = 0; aw.castShadow = true; grp.add(aw);
   }
   const rows = spec.rows || 1, n = spec.tables || 0;
   for (let q = 0; q < n * rows; q++) {
@@ -444,7 +444,7 @@ export const SHOPS = [
   {"name": "Café Bar Mojo", "sign": "Café Bar Mojo", "sub": "", "at": [-220.6, -230.1], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#1f4a40", "text": "#f4ecd8", "glass": ["#d9a868", "#a47a48", "#3e2c1c"], "tableCol": "#4a3626", "chairCol": "#b8864e", "tables": 0, "rows": 1, "bayW": 4.2, "frame": "#15181a", "glassFrame": "#15181a"},
   // Mr. Eis, Mercedesstraße 1 (Maps photo 07/2019, viewed only): white sign box with purple "MR. EIS" and a purple band, dark canopy over a
   // glass front, dark stone piers, warm lit ice-cream counter.
-  { name: 'Mr. Eis', sign: 'MR. EIS', sub: '', at: [-127.0, 194.6], len: 6, h: 3.6, fascia: '#f6f3ee', text: '#6a1b9a', textLit: '#8a3ac0', frame: '#2b2d30', glassFrame: '#232427', glass: ['#ffd9a0', '#e0a860', '#7a5528'], glow: 0.9, signH: 0.9, bayW: 3.5, door: 0.5, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.5, rows: 1, tables: 0, awning: '#2a2c30', awningSolid: true, awningY: 3.05, hand: true },
+  { name: 'Mr. Eis', sign: 'MR. EIS', sub: '', at: [-127.0, 194.6], len: 6, h: 3.6, fascia: '#f6f3ee', text: '#6a1b9a', textLit: '#8a3ac0', frame: '#2b2d30', glassFrame: '#232427', glass: ['#ffd9a0', '#e0a860', '#7a5528'], glow: 0.9, signH: 0.9, bayW: 3.5, door: 0.5, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.5, rows: 1, tables: 0, awning: '#2a2c30', awningSolid: true, awningY: 3.05, awningD: 1.0, hand: true },
   // Gyros bei Teo, Ziegelstraße 35 (Street View 09/2023): corner shop with a brown stone-tile front, black sign band with white lettering,
   // windows full of blue food-poster panels, glass door at the right.
   { name: 'Gyros bei Teo', sign: 'Gyros bei Teo', sub: '', at: [-161.3, -158.7], len: 8, h: 3.5, fascia: '#141416', text: '#f4f4ee', textLit: '#ffffff', frame: '#5c3226', glassFrame: '#3a1f17', glass: ['#3a74c4', '#2456a0', '#0f2650'], glow: 0.85, signH: 0.8, bayW: 2.7, door: 0.8, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.42, rows: 1, tables: 0, hand: true },

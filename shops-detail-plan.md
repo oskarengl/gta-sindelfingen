@@ -29,3 +29,6 @@ Findings so far
 
 - Gyros bei Teo done from Street View (old duplicate hand spec removed). Palast Kebap (Mercedesstraße 9, same address/wall as Paulaner): only interior photos (wood-slat walls, brown counter); no Street View at the pin (lands inside a supermarket). Not built — a second storefront on Paulaner's wall would overlap it; needs the shop's own wall position first.
 - Peer note: main has 0c9d2cf (water.js integration restored; only streams/lilies kept from the second water system). When merging main into this branch, take main's water code as-is. Not merged yet (user rule: never merge into main; merging main INTO the branch is a separate step to do before any PR).
+
+- Mikel Coffee (Mercedesstraße 11/1): Maps exterior photo 04/2026 = navy sign band, round red logo + "mikel coffee", tall glass front under a concrete slab block, feather flag. Hand spec tried (3 positions) but the pin sits at the corner of a big polygonal block (Stern Center side); the auto picker finds only short wall stubs and the long south face did not show the panel from the street — reverted to the auto entry. Needs a proper wall pick (add a `wall` override to spec or pass an explicit wall index) before retrying.
+- Mr. Eis canopy glitch fixed: awning is now `len-0.3` wide and `awningD` (1.0) deep instead of a fixed 1.5 m box.
