@@ -256,3 +256,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Gert Held (Cityfriseur, Maps 48.7091214,9.0028867): gallery not viewed yet (browser pane would not render); next candidate.
 - Gert Held: built (held): grey fascia GERT HELD Cityfriseur + WELLA, hair-model posters, Z1 sign, Hairdreams blade, A-board. Maps Street View 2024.
 - Körber Optik (koerber, Ziegelstr. 6): granite cladding, stone-framed window, black KÖRBER box sign + Augenoptik board, cream shutter door, steps, grating. Maps Street View 2022.
+- Ami Friseursalon: already built, skip.
