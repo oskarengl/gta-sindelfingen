@@ -3385,9 +3385,107 @@ function powerPylons() {
     scene.add(wire);
   }, undefined, (e) => console.warn('pylon model failed', e));
 }
+// ---- Feuerwehr Sindelfingen (OSM site "Feuerwehr Sindelfingen": the long hall on the yard, the side wing and the
+// hose tower). Oskar: should look like a fire station - red, big garage doors on the ground floor; later the trucks
+// drive in and out (FIRE.gates holds each gate's world position and facing for that). The conifer in the yard is the
+// station's Christmas tree: it gets fairy lights.
+const FIRE = (window.__FIRE = { gates: [] });
+function fireStation() {
+  const RED = '#c4161c', WALLC = '#e7e5df';
+  const letter = (g, txt, u, y, h, col) => { g.save(); g.translate(u, y); g.scale(1, -1); g.font = `bold ${h}px Arial, Helvetica, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = col; g.fillText(txt, 0, 0); g.restore(); };
+  // the vehicle gates open onto the yard north-west of the long hall (LGL spBN2): walls facing it, not the tower part
+  const gateWall = (W) => W.L > 9 && W.top < 16 && W.n[0] * -0.8 + W.n[1] * -0.6 > 0.95 && Math.hypot(W.mid[0] - 412, W.mid[1] - 93) < 40;
+  const tower = (W) => W.top > 18;
+  const hall = (id, name, lettering) => restyle(id, { name, seed: 112, wall: { kind: 'plaster', col: WALLC, noise: '110,110,108' },
+    rows: [{ y: 1.0, h: 1.4, w: 1.3, bay: 2.6, frame: '#f1f1ee', sill: true, when: (W) => !gateWall(W) && !tower(W) },
+           { y: 5.6, h: 1.4, w: 1.4, bay: 2.6, frame: '#f1f1ee', sill: true, when: (W) => W.top > 7.4 },
+           { y: 8.7, h: 1.4, w: 1.4, bay: 2.6, frame: '#f1f1ee', sill: true, when: (W) => W.top > 10.5 }],
+    bands: [{ y: -0.1, h: 0.7, col: RED }],
+    doors: [],
+    paint: (g, W) => {
+      if (tower(W)) { box2(g, 0, W.top - 2.2, W.L, W.top - 1.7, RED); if (W.L > 3) letter(g, '112', W.L / 2, W.top - 1.55, 1.0, '#ffffff'); return; }
+      if (!gateWall(W)) return;
+      // vehicle hall: red sectional gates, grey piers, a glass strip in each gate, a red band with the lettering above
+      const n = Math.max(1, Math.floor((W.L - 1.2) / 5.0)), step = (W.L - 1.2) / n, gw = Math.min(4.2, step - 0.8);
+      box2(g, 0, 0, W.L, 4.9, '#b8b6b0');
+      for (let k = 0; k < n; k++) {
+        const u = 0.6 + step * (k + 0.5) - gw / 2;
+        box2(g, u, 0, u + gw, 4.3, RED);
+        g.fillStyle = 'rgba(0,0,0,0.22)'; for (let y = 0.55; y < 4.3; y += 0.55) g.fillRect(u, y, gw, 0.04);
+        box2(g, u + 0.25, 2.75, u + gw - 0.25, 3.2, '#9fb6c4');
+        g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(u, 0, 0.08, 4.3);
+        box2(g, u + gw / 2 - 0.35, 4.4, u + gw / 2 + 0.35, 4.75, '#f3f1ea');                       // gate number plate
+        letter(g, String(k + 1), u + gw / 2, 4.42, 0.32, RED);
+      }
+      box2(g, 0, 4.9, W.L, 5.75, RED);
+      if (W.L > 30) letter(g, 'FEUERWEHR SINDELFINGEN', W.L / 2, 4.98, 0.68, '#ffffff');
+    },
+    extras: (ctx) => {
+      for (const W of ctx.walls) if (gateWall(W)) {
+        const n = Math.max(1, Math.floor((W.L - 1.2) / 5.0)), step = (W.L - 1.2) / n;
+        ctx.acc.box(W, 0, W.L, 4.35, 4.5, 0, 1.2, '#d9d7d1');                                  // canopy lip over the gates
+        for (let k = 0; k < n; k++) { const u = 0.6 + step * (k + 0.5);
+          FIRE.gates.push({ x: W.o[0] + W.ux[0] * u, z: W.o[1] + W.ux[1] * u, nx: W.n[0], nz: W.n[1], w: Math.min(4.2, step - 0.8), name }); }
+      }
+    },
+    roof: { kind: 'gravel', tint: '#9a9894' } });
+  hall('DEBW_001000spyXn', 'Feuerwehr Sindelfingen', true);
+  hall('DEBW_001000spBLL', 'Feuerwehr Sindelfingen (Halle 2)', false);
+  hall('DEBW_001000spBN2', 'Feuerwehr Sindelfingen (Fahrzeughalle + Schlauchturm)', true);
+  // fairy lights on the conifer in the yard
+  const T = LGL && LGL.trees2; if (!T) return;
+  let bi = -1, bd = 6; for (let i = 0; i < T.length; i += 9) { const d = Math.hypot(T[i] - 398, T[i + 2] - 107); if (d < bd) { bd = d; bi = i; } }
+  if (bi < 0) return;
+  const x = T[bi], gy = T[bi + 1], z = T[bi + 2], h = T[bi + 3], rr = Math.min(T[bi + 4], h * 0.32), n = 140;
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial(), n), m4 = new THREE.Matrix4(), c = new THREE.Color();
+  for (let k = 0; k < n; k++) { const f = k / n, y = gy + 1.5 + f * (h - 2), rad = rr * (1 - f) * 0.95 + 0.2, a = k * 0.95;
+    m4.makeTranslation(x + Math.cos(a) * rad, y, z + Math.sin(a) * rad); bulbs.setMatrixAt(k, m4); bulbs.setColorAt(k, c.set(k % 3 ? 0xffd98a : 0xff5544)); }
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), new THREE.MeshBasicMaterial({ color: 0xffe27a })); star.position.set(x, gy + h + 0.3, z);
+  scene.add(bulbs, star); FIRE.lights = bulbs;
+}
+// fire trucks: every few minutes a gate opens, a truck rolls out onto the yard with its blue lights on, waits, and
+// backs in again. Built on the first tick after the hall's gates exist (the restyle may be deferred).
+function fireTruckMesh() {
+  const G = new THREE.Group(), M = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0 });
+  const bx = (w, h, l, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y, z); G.add(o); return o; };
+  const red = M(0xc4161c), white = M(0xf2f2f2), dark = M(0x1d2228), glass = M(0x2e3d4a), grey = M(0x9a9da1);
+  bx(2.45, 2.55, 5.6, 0, 1.95, -1.3, red);                      // body (equipment lockers)
+  for (const sx of [-1.23, 1.23]) { bx(0.03, 0.16, 5.6, sx, 1.25, -1.3, white); for (let k = 0; k < 3; k++) bx(0.03, 1.7, 0.04, sx, 2.1, -3.4 + k * 1.6, dark); }
+  bx(2.45, 2.35, 2.2, 0, 1.85, 2.6, red);                       // cab
+  bx(2.3, 0.95, 0.04, 0, 2.45, 3.71, glass);                   // windscreen
+  for (const sx of [-1.23, 1.23]) bx(0.03, 0.8, 1.4, sx, 2.45, 2.7, glass);
+  bx(2.45, 0.35, 0.06, 0, 1.0, 3.72, grey);                    // bumper
+  bx(2.4, 0.18, 6.0, 0, 3.32, -1.4, grey);                     // ladder on the roof
+  for (const z of [-3.2, -0.5, 2.6]) for (const sx of [-1.05, 1.05]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.35, 14), dark); w.rotation.z = Math.PI / 2; w.position.set(sx, 0.5, z); G.add(w); }
+  const blue = [bx(0.5, 0.18, 0.25, -0.6, 3.1, 3.3, M(0x1a3cff, 0x1a3cff)), bx(0.5, 0.18, 0.25, 0.6, 3.1, 3.3, M(0x1a3cff, 0x1a3cff))];
+  G.userData.blue = blue; return G;
+}
+FIRE.tick = function (t) {
+  if (!FIRE.trucks) {
+    const gs = FIRE.gates.filter((g) => /Fahrzeughalle/.test(g.name)); if (gs.length < 6) return;
+    FIRE.trucks = [gs[2], gs[5]].map((g, k) => {
+      const m = fireTruckMesh(), y = terrH(g.x + g.nx * 3, g.z + g.nz * 3);
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x15181b }));
+      door.rotation.y = Math.atan2(g.nx, g.nz); scene.add(m, door);
+      return { g, m, y, door, ph: k * 95 };
+    });
+  }
+  for (const T of FIRE.trucks) {
+    // cycle 190 s: 0-6 gate opens, 6-20 rolls out 12 m, 20-60 stands (blue lights), 60-78 backs in, 78-84 gate closes
+    const c = (t + T.ph) % 190, ease = (a) => a * a * (3 - 2 * a), cl = (a) => Math.max(0, Math.min(1, a));
+    const open = c < 6 ? c / 6 : c < 78 ? 1 : c < 84 ? 1 - (c - 78) / 6 : 0;
+    const sOut = c < 6 ? 0 : c < 20 ? ease(cl((c - 6) / 14)) : c < 60 ? 1 : c < 78 ? 1 - ease(cl((c - 60) / 18)) : 0;
+    const g = T.g, s2 = -4.2 + sOut * 12, h = 4.3 * open;
+    T.m.visible = open > 0; T.m.position.set(g.x + g.nx * s2, T.y, g.z + g.nz * s2); T.m.rotation.y = Math.atan2(g.nx, g.nz);
+    T.door.visible = h > 0.05; T.door.scale.set(g.w, h, 1); T.door.position.set(g.x + g.nx * 0.03, T.y + 4.3 - h / 2, g.z + g.nz * 0.03);
+    const on = sOut > 0 && Math.floor(t * 4) % 2 === 0;
+    T.m.userData.blue[0].visible = on; T.m.userData.blue[1].visible = sOut > 0 && !on;
+  }
+};
 function buildRestyled() {
   powerPylons();
   supermarkets();
+  fireStation();
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
@@ -5418,6 +5516,7 @@ function frame(t) {
     sun.position.copy(SUN_OFF).add(new THREE.Vector3(cx, 0, cz)); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); }
   foliageTick(t); deferTick();
   if (INFRA) { INFRA.tick(Math.min(0.05, dt), t / 1000); if (started) trainPush(); }
+  FIRE.tick(t / 1000);
   waterTick(Math.min(0.05, dt), t / 1000); streamTick(t);
   if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
