@@ -177,3 +177,6 @@ Small cream corner house: grey marble-slab cladding, black fascia with white "BA
 
 ## Ireland's Own Irish Pub (Maps photo 06/2022, viewed only)
 Teal-green pilaster frame with lattice roller grille, teal fascia with gold italic "Irish [shamrock] Pub", yellow scalloped awning, black lanterns, round Guinness hanging sign, cream neighbour shutter. Custom `irishpub`; auto entry removed. Gotcha: set `rotation.order = YXZ` before tilting a mesh that `put()` already turned by ry; a CylinderGeometry cap mirrors canvas text, use a CircleGeometry.
+
+## Post Hotel / Gasthof Post (Maps photo 10/2020, viewed only)
+Building restyle only (city.html): cream plaster corner house, grey plinth zone, copper band, three window rows with grey shutters (`shutter:` row option), slate pyramid roof (`roof:{kind:"slate"}`; a tint on tiles stays reddish). Auto Gasthof Post sign kept on the ground floor; its fascia text is slightly clipped by the canopy.
