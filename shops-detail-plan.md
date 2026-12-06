@@ -107,3 +107,5 @@ Findings so far
 - Indian Palace (Maps photo 07/2025, the one exterior in an otherwise interior gallery): custom `indianpalace` — cream house, yellow "Indian Palace" board over the glass door, yellow "Biergarten" board, 3 stone steps, low stone walls with hedges, yellow globe lamps, vending machine. The shop is on the wall facing SW (n = (-0.58, 0.81)); pin sits NE of it. Open: an unexplained purple bar appears above the shop from oblique angles (not from shops.js code I touched; maybe an in-game POI/label plane), not investigated.
 
 - Skipped (interior-only or thin): CELEBRE (coffee bar, dark slate interior with white "CELEBRE" cards, no exterior), Marktstueble (only a night photo of a black frosted window with silver "Marktstueble" lettering + Sky signs; pub, would need a better exterior shot).
+
+- Skipped (interior-only galleries): Boso's Imbiss (inside the Marktplatz mall, Street View is "Cafe Holanka-Bar" interior), Friends Cafe-Bar (Stern Center, interior). Pattern: most remaining restaurant/cafe entries have no exterior photos; next candidates need Street View-covered streets (outer districts) instead.
