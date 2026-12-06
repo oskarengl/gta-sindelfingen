@@ -220,3 +220,5 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Done: Sehne Untere Vorstadt 5 upgraded from generic spec to custom builder sehnefront (mesh cladding, balcony, open entrance, paved forecourt). Skipped: Devran Kebap (food/interior photos), Bubble it (no photos), Weltladen (not in old town).
 - Done: Caffista Wettbachstrasse 13 (OSM point -294.6,134.8; facade faces west to the street). Skipped: Einfach Brot (stand inside the Markthalle); Wirtshaus Zum Erdinger already has a custom builder.
 - Done: City Elsaesser Untere Vorstadt 13-15 (OSM point -188.6,111.1, facade faces east).
+
+- Ana Nails & Kosmetik (Lange Str. 5): built as custom builder `ananails` (Maps photo 10/2024). Time for Beauty: skipped, only interior photos.

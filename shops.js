@@ -1585,6 +1585,46 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), M('#2f5a34')), du - 2.4, 1.3, 0.7);                                       // potted plant
     return grp;
   },
+  // Ana Nails & Kosmetik, Lange Strasse 5 (Maps photo 10/2024, viewed only): whitewashed old house, arched white-framed glazed door with two open red wooden leaves
+  // (round porthole panes) under a curved glass canopy on steel brackets, two white-framed ground windows, upper windows with red shutters, grey cobbled courtyard,
+  // pavement sign with a face picture, trimmed hedge on the right, small dark plaque on the wall.
+  ananails(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const RD = '#8e1f2a', WH = '#f4f2ec', sc = len / 8;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M(WH)), len / 2, 0.06, 3.2);                                          // whitewashed plaster
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.35, 0.08), M('#bdb9ae')), len / 2, 0.08, 0.17);                                   // plinth
+    const win = (cx, w, h, y, shutters) => {
+      put(new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, h + 0.2, 0.08), M('#faf9f5')), cx, 0.1, y);
+      const t = canvasTex(THREE, w, h, 70, (g) => { const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#9fb6c4'); gr.addColorStop(1, '#5d6e78'); R(g, 0, 0, w, h, gr); R(g, w / 2 - 0.025, 0, w / 2 + 0.025, h, '#faf9f5'); R(g, 0, h * 0.62, w, h * 0.62 + 0.04, '#faf9f5'); R(g, 0, h * 0.3, w, h * 0.3 + 0.03, 'rgba(250,250,245,0.5)'); });
+      put(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })), cx, 0.15, y);
+      put(new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.06, 0.2), M('#cfcbc0')), cx, 0.2, y - h / 2 - 0.12);                          // sill
+      if (shutters) for (const k of [-1, 1]) { const sx = cx + k * (w / 2 + 0.3); put(new THREE.Mesh(new THREE.BoxGeometry(0.45, h + 0.1, 0.05), M(RD)), sx, 0.12, y);
+        for (let i = 1; i < 7; i++) put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.015, 0.06), M('#6c1520')), sx, 0.15, y - h / 2 + i * (h + 0.1) / 7); }
+    };
+    const wy = 1.55, cxD = len * 0.48;
+    win(len * 0.14, 0.95 * sc + 0.1, 1.4, wy, false);                                                                                    // ground windows
+    win(len * 0.83, 1.5 * sc, 1.45, wy, false);
+    const uy = 4.55; for (const c of [0.125, 0.375, 0.625, 0.875]) win(len * c, 0.85, 1.25, uy, true);                                        // upper windows with red shutters
+    const dt = canvasTex(THREE, 1.3, 2.5, 70, (g) => { g.fillStyle = '#faf9f5'; g.beginPath(); g.moveTo(0, 0); g.lineTo(1.3, 0); g.lineTo(1.3, 1.95); g.arc(0.65, 1.95, 0.65, 0, Math.PI, true); g.closePath(); g.fill(); const gr = g.createLinearGradient(0, 2.3, 0, 0); gr.addColorStop(0, '#d9c9a8'); gr.addColorStop(1, '#8a7b60'); R(g, 0.08, 0.05, 1.22, 2.0, gr); g.fillStyle = gr; g.beginPath(); g.arc(0.65, 1.95, 0.57, Math.PI, 0); g.fill();
+      R(g, 0.62, 0.05, 0.68, 2.55, '#faf9f5'); R(g, 0.08, 1.2, 1.22, 1.24, '#faf9f5'); R(g, 0.08, 0.55, 1.22, 0.59, '#faf9f5'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.5), new THREE.MeshBasicMaterial({ map: dt, transparent: true })), cxD, 0.18, 1.3);               // arched glazed door
+    for (const k of [-1, 1]) { const lf = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.3, 0.62), M(RD)); put(lf, cxD + k * 0.95, 0.35, 1.2); lf.rotation.y = 0;   // open red leaves
+      const po = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 14), M('#e8dfc8')); put(po, cxD + k * 0.95, 0.35, 1.9); po.rotation.z = Math.PI / 2; po.rotation.y = 0; }
+    const can = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 1.1), new THREE.MeshLambertMaterial({ color: '#cfdde0', transparent: true, opacity: 0.55 })); put(can, cxD, 0.65, 3.05); can.rotation.order = 'YXZ'; can.rotation.x = 0.12;   // glass canopy
+    for (const k of [-1, 1]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.1), M('#3b3f44')), cxD + k * 1.15, 0.6, 3.0); put(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.03), M('#3b3f44')), cxD + k * 0.9, 0.2, 2.8); }
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.28, 0.03), M('#26282b')), len * 0.64, 0.1, 1.9);                                    // plaque
+    const pw = len + 1.5, cob = canvasTex(THREE, pw, 5, 40, (g) => { R(g, 0, 0, pw, 5, '#7e7c78'); for (let r = 0; r < 20; r++) for (let c = 0; c < Math.ceil(pw / 0.25); c++) { const v = 108 + ((r * 7 + c * 13) % 5) * 7; R(g, c * 0.25 + (r % 2) * 0.12, r * 0.25, c * 0.25 + (r % 2) * 0.12 + 0.22, r * 0.25 + 0.22, 'rgb(' + v + ',' + (v - 2) + ',' + (v - 6) + ')'); } });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(pw, 5), new THREE.MeshLambertMaterial({ map: cob })); put(cp, len / 2, 2.5, 0.16); cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2;   // cobbled courtyard
+    for (const [x, d, r] of [[len + 0.4, 1.0, 0.75], [len + 0.6, 2.0, 0.7], [len + 0.5, 3.0, 0.6]]) put(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), M('#355f33')), x, d, r * 0.9);   // hedge
+    const sg = canvasTex(THREE, 0.6, 0.9, 80, (g) => { R(g, 0, 0, 0.6, 0.9, '#2a2a2c'); R(g, 0.04, 0.04, 0.56, 0.86, '#f1ece6'); R(g, 0.2, 0.3, 0.4, 0.62, '#c99a82'); R(g, 0.16, 0.5, 0.44, 0.78, '#3a2a22'); g.fillStyle = '#c94a64'; g.fillRect(0.24, 0.36, 0.12, 0.03); });
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
+    return grp;
+  },
   // Coiffeur Erdal, Poststrasse (Maps photos 01/2018, 01/2024, viewed only): modern concrete-grey front, tall dark glass front with round mint-grey pillars,
   // dark band with metal "COIFFEUR ERDAL" letters, white strips "Haarverlaengerung" and "Nagelmodellage" with red dots either side, grey planters with shrubs.
   erdal(env, spec) {
@@ -1816,6 +1856,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Ana Nails & Kosmetik', custom: 'ananails', hand: true, at: [-217.9, 21.3], len: 8, h: 3.8 },
   { name: 'City Elsässer', custom: 'cityelsasser', hand: true, at: [-188.6, 111.1], len: 11.6, h: 3.8 },
   { name: 'Caffista', custom: 'caffista', hand: true, at: [-294.6, 134.8], len: 9.5, h: 3.8 },
   { name: 'Pieksfein Piercing & Tattoo', custom: 'pieksfein', hand: true, at: [-289, 156], len: 5.6, h: 3.8 },
