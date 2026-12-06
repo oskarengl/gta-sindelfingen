@@ -20,3 +20,5 @@ Findings so far
 - Sangam (Gartenstraße 24): only interior photos on Maps, no Street View at the pin; shop sits on the building's east wall facing the courtyard. Upgraded with a saffron awning only (no exterior reference). Camera tip: use `__dev.shots` from ~14 m along the wall normal; check `sg_top` overhead first when the facing side is unknown.
 
 - Café Bar Mojo (Corbeil-Essonnes-Platz 2): Maps gallery is interior only (green walls, black-framed floor-to-ceiling glass, wood stools). Spec recoloured (dark green fascia, black frames, wide bay). In game the pin at (-220.6,-230.1) lands on a stretch of the west side of the street where the shop band is not clearly Mojo — pin/wall match UNVERIFIED; re-geocode before a round 2.
+
+- Köz round 2 (Street View 04/2022 at 48.7048057,8.999497 heading 270): light band with red lettering, long glass front. AMAIA: dark/violet from interior pano. House of Döner, Indian Palace (inside Hotel Keilbach corner house, Mahdentalstraße 1): only interior photos found, specs unchanged. Pattern: Street View at the Maps place coordinates works for main streets (Mercedesstraße), fails for courtyards.
