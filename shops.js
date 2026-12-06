@@ -912,9 +912,25 @@ const CUSTOM = {
       for (const [dx, col] of [[-0.45, '#c8d4e0'], [-0.15, '#9aa89a'], [0.15, '#d8c4b0'], [0.45, '#7a8aa8']]) { const q = at(2.5 + dx, 1.4), c = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.35), M(col)); c.position.set(q[0], terrH(q[0], q[1]) + 1.15, q[1]); c.rotation.y = ry; grp.add(c); } }
     return grp;
   },
+  // Sanitaetshaus Baechle, Planiestrasse 6 (Maps photos 04/2020 + 06/2022, viewed only): long glass front in dark steel frames, continuous cyan-blue fascia with
+  // white "baechle SANITAETSHAUS" logo and "Sindelfingen Boeblingen Herrenberg", blue sign boards over each window bay, blue projecting blade sign at the left.
+  baechle(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Baechle', custom: undefined, sign: 'bächle', sub: '', fascia: '#1c8ddb', text: '#ffffff', textLit: '#ffffff', frame: '#23282d', glassFrame: '#23282d', pil2: '#23282d', glass: ['#dfe9ee', '#a9b8c0', '#56646c'], glow: 0.8, signH: 0.95, bayW: 2.2, door: 0.7, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.36, tables: 0 });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const bd = canvasTex(THREE, 1.6, 0.42, 100, (g) => { R(g, 0, 0, 1.6, 0.42, '#1c8ddb'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.26px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('bächle', 0.8, -0.21); g.restore(); });
+    for (let i = 0; i < 3; i++) put(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.39), new THREE.MeshLambertMaterial({ map: bd })), 1.3 + i * 2.4, 1.15, 1.95);      // blue boards over the bays
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.7), M('#1c8ddb')), 0.1, 1.5, 3.1);                                                              // blade sign
+    for (const u of [0.0, len]) put(new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.5, 0.3), M('#2d3236')), u, 1.0, 1.25);                      // dark piers
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Sanitätshaus Bächle', custom: 'baechle', hand: true, at: [-72.0, 82.0], len: 9, h: 3.6 },
   { name: 'Schuhhaus Koch', custom: 'koch', hand: true, at: [-101.6, -161.6], len: 6, h: 3.2 },
   { name: 'Irene Georgii', custom: 'georgii', hand: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
   { name: 'Metzgerei Mornhinweg', custom: 'mornhinweg', hand: true, at: [-19.8, -19.6], len: 8, h: 3.6 },

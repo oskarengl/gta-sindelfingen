@@ -148,3 +148,6 @@ Custom `koch` (no addShop; free group): dark recessed doorway with oak lintel, b
 
 ## Skipped round 5: Blumenliebe Fink, Hohl Optik, Cafe Brunenberg, Baeckerei Keim, Stadtkiosk
 Fink: bouquets only. Hohl Optik: portrait only. Brunenberg: in Maichingen (outside building data). Keim: inside Stern Center mall. Stadtkiosk: Stern Center. Built this round from non-stores.md searches: Roehm, Firnrohr, Mornhinweg, Irene Georgii, Schuhhaus Koch.
+
+## Round 6 (centre widened: Planiestrasse etc.)
+- Sanitaetshaus Baechle (Planiestr. 6, Maps photos 04/2020, 06/2022): Maps pin (-67.4,79.0) is on the roof of the big sandstone block; the street-facing wall is the west one, moved to (-72.0,82.0). Custom `baechle`: cyan-blue fascia with white "baechle", blue boards over the bays, blade sign, dark piers. The real "SANITAETSHAUS" subline and region text are not drawn (too small). Firnrohr re-shot from the east: lettering no longer clips.
