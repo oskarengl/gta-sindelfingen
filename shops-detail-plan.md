@@ -133,3 +133,6 @@ Custom `roehm`: tile piers (boxes), grey roehm plate, round porthole, glass cano
 
 ## Uhren-Schmuck Firnrohr (Untere Vorstadt 2)
 Custom `firnrohr`: ochre-corner-house shop in the game as a white house; striped awning, green Firnrohr valance, gold lettering band, stone plinth, flower tub, mushroom lamp. Source: Maps photos 06/2022 and 06/2024 (view only). Faces east (wall x about -113, z 123..133). Script font shrunk after clipping; last tweak not re-shot.
+
+## Onur Juwelier (Mercedesstrasse, Stern Center) - skipped
+Clear Maps exterior (free-standing dark kiosk, brown canopy on white columns, Juwelier ONUR sign), but the pin falls on the big Stern Center roof (no building data at street level), so a free-standing kiosk would be placed blindly. Not built.
