@@ -1326,6 +1326,35 @@ const CUSTOM = {
     put(aw, wx(2), 0.7, 2.95); aw.rotation.x = 0.0;
     return grp;
   },
+  // Final Cut Barbershop (Maps photo 11/2021, viewed only): long black sign band with glowing white-blue "FINAL CUT BARBERSHOP" and the line
+  // "CUT | SHAVE | TRIM", wide glass front in thin dark frames (narrow left panel, big centre panel, right panel) with a warm lit interior,
+  // dark glossy tile piers, barber chairs and a back bar visible inside.
+  finalcut(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const panels = [{ w: 1.4 }, { w: len - 1.4 - 2.6 - 0.9, big: true }, { w: 2.6 }];
+    let u = 0.25;
+    panels.forEach((p, i) => {
+      const cx = u + p.w / 2;
+      const tex = canvasTex(THREE, p.w, 2.6, 70, (g) => { R(g, 0, 0, p.w, 2.6, '#101214'); const gr = g.createLinearGradient(0, 2.5, 0, 0); gr.addColorStop(0, '#f6c77a'); gr.addColorStop(0.45, '#d89448'); gr.addColorStop(1, '#4a3320'); R(g, 0.08, 0.08, p.w - 0.08, 2.52, gr);
+        R(g, 0.08, 0.08, p.w - 0.08, 0.9, 'rgba(30,22,16,0.55)');                                                      // back bar / counter
+        for (let k = 0; k < Math.max(2, Math.round(p.w / 0.7)); k++) { const x = 0.25 + k * (p.w - 0.5) / Math.max(1.5, Math.round(p.w / 0.7) - 0.5); R(g, x, 1.1, x + 0.12, 1.5, 'rgba(255,240,200,0.55)'); }   // bottles on shelves
+        if (p.w > 2) { for (const x of [p.w * 0.3, p.w * 0.7]) { g.fillStyle = '#1b1e20'; g.beginPath(); g.ellipse(x, 0.75, 0.22, 0.14, 0, 0, 7); g.fill(); g.fillRect(x - 0.22, 0.2, 0.44, 0.5); R(g, x - 0.04, 1.0, x + 0.04, 1.6, '#2a2c2e'); } }
+        g.fillStyle = 'rgba(255,255,255,0.1)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.9, 0.1); g.lineTo(0.3, 2.5); g.lineTo(0.1, 2.5); g.fill(); });
+      put(new THREE.Mesh(new THREE.PlaneGeometry(p.w, 2.6), new THREE.MeshBasicMaterial({ map: tex })), cx, 0.2, 1.6);
+      u += p.w;
+      if (i < panels.length - 1) put(new THREE.Mesh(new THREE.BoxGeometry(0.45, 3.2, 0.3), M('#1a1d1f')), u + 0.225, 0.15, 1.6), u += 0.45;
+    });
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.24), new THREE.MeshBasicMaterial({ color: '#0d0e10' })), len / 2, 0.12, 3.5);                     // black sign band
+    const lg = canvasTex(THREE, len - 0.4, 0.9, 90, (g) => { const W = len - 0.4; R(g, 0, 0, W, 0.9, '#0d0e10'); g.save(); g.scale(1, -1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#7fb2ff'; g.shadowBlur = 0.08;
+      g.fillStyle = '#eef4ff'; g.font = 'bold italic 0.4px "Arial Black", Arial, sans-serif'; g.fillText('FINAL CUT BARBERSHOP', W / 2, -0.36); g.font = 'bold 0.17px Arial'; g.fillText('CUT  |  SHAVE  |  TRIM', W / 2, -0.72); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len - 0.4, 0.9), new THREE.MeshBasicMaterial({ map: lg })), len / 2, 0.26, 3.5);
+    return grp;
+  },
   // Mieder Müller, Marktplatz/Planiestrasse (Maps photos 04/2016, 09/2017, viewed only): white plaster front with red-framed windows, a red-framed
   // glazed double door under a red-edged canopy slab, white pilasters between the bays, tall display windows with mannequins in lingerie and swimwear,
   // white sign board with dark serif lowercase "mieder müller".
@@ -1472,6 +1501,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Final Cut Barbershop', custom: 'finalcut', hand: true, at: [-111.0, 147.3], len: 7.5, h: 3.6 },
   { name: 'Mieder Müller', custom: 'mieder', hand: true, at: [-91.8, 38.5], len: 9.6, h: 3.6 },
   { name: 'Hohl Optik', custom: 'hohl', hand: true, at: [-92.2, -56.5], len: 12, h: 3.6 },
   { name: 'NKD', custom: 'nkd', hand: true, at: [-167.5, 123.0], len: 9, h: 3.6 },
