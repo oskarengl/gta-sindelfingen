@@ -210,3 +210,6 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 
 - Juwelier-Kutsche: custom kutsche at Maps pin (-184.3,-196.2) facing west; ochre plaster front, green arched display window with watches, white arched door, curved brown sign, A-board. Auto entry removed. Maps 04/2016.
 - Skipped: Joti/Gyros bei Teo (food photos only).
+
+## Z-fighting (user report 2026-12-06, brown wall with dithered diagonal pattern)
+Two fixes in city.html: fixCoplanarWalls() pushes overlapping coplanar LoD2 walls of different buildings 3 cm apart at load (LGL.zfix, __dev.zfix: ~11k pairs, ~10k walls nudged); wallMaterial shadowSide=BackSide removes shadow acne on lit wall faces. Shop planes (put offset D=0.9 + d) are never coplanar with walls.

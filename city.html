@@ -398,6 +398,7 @@ async function setupLGL() {
     g.setAttribute('auv', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('lm', new THREE.BufferAttribute(new Float32Array(n), 1));
     g.computeVertexNormals(); g.computeBoundingSphere();
+    LGL.zfix = fixCoplanarWalls(g, pidS, bid, list);
     LGL.wallGeo = g; LGL.wallPid = pidS; LGL.wallBid = bid;
     LGL.wallMeshes = []; LGL.roofMeshes = [];
     LGL.bcol = bcol; LGL.kinds = kinds;
@@ -1042,9 +1043,35 @@ function googleTick(dt) {
   if (full) googleResetAtlas();                                    // atlas full: start over around the player
 }
 const _emptyScene = new THREE.Scene();
+
+// Two LoD2 walls of different buildings that lie in the same plane and overlap (party walls, stepped facades) z-fight. Each such wall is pushed
+// 3 cm further out along its own outward normal than the wall it overlaps, so the depth test is decided the same way in every pixel.
+function fixCoplanarWalls(g, pid, bid, list) {
+  const { polys } = wallPolys(g, pid, bid), pos = g.attributes.position.array, buckets = new Map(), shift = new Float32Array(polys.length);
+  const info = polys.map((p) => {
+    let sg = (p.nx > 1e-6 || (Math.abs(p.nx) <= 1e-6 && p.nz > 0)) ? 1 : -1, nx = p.nx * sg, nz = p.nz * sg, rx = -nz, rz = nx;
+    let s0 = 1e9, s1 = -1e9, d = 0;
+    for (let k = p.start; k < p.start + p.count; k++) { const q = pos[k * 3] * rx + pos[k * 3 + 2] * rz; s0 = Math.min(s0, q); s1 = Math.max(s1, q); d += pos[k * 3] * nx + pos[k * 3 + 2] * nz; }
+    return { ang: Math.atan2(nz, nx), d: d / p.count, s0, s1, y0: p.y0, y1: p.y1 };
+  });
+  let pairs = 0;
+  const key = (a, dd) => Math.round(a / 0.03) + ':' + Math.round(dd / 0.2);
+  info.forEach((f, i) => { for (const da of [-1, 0, 1]) for (const dd of [-1, 0, 1]) { const arr = buckets.get(key(f.ang + da * 0.03, f.d + dd * 0.2)); if (!arr) continue; for (const j of arr) {
+    const h = info[j]; if (polys[j].b === polys[i].b) continue; if (Math.abs(h.ang - f.ang) > 0.03 || Math.abs(h.d - f.d) > 0.06) continue;
+    if (Math.min(f.s1, h.s1) - Math.max(f.s0, h.s0) < 0.3 || Math.min(f.y1, h.y1) - Math.max(f.y0, h.y0) < 0.3) continue;
+    pairs++; if (shift[i] <= shift[j]) shift[i] = shift[j] + 0.03; } }
+    const k = key(f.ang, f.d); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(i); });
+  let moved = 0;
+  polys.forEach((p, i) => { if (!shift[i]) return; const b = list[p.b]; let mx = 0, mz = 0;
+    for (let k = p.start; k < p.start + p.count; k++) { mx += pos[k * 3]; mz += pos[k * 3 + 2]; } mx /= p.count; mz /= p.count;
+    const out = ((mx - b.c[0]) * p.nx + (mz - b.c[1]) * p.nz) >= 0 ? 1 : -1;
+    for (let k = p.start; k < p.start + p.count; k++) { pos[k * 3] += p.nx * out * shift[i]; pos[k * 3 + 2] += p.nz * out * shift[i]; } moved++; });
+  g.attributes.position.needsUpdate = true;
+  return { pairs, moved };
+}
 // wall material: baked Google texture where there is one (holes filled from neighbours), else colour + windows
 function wallMaterial() {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: FAC.on ? plasterTexture() : windowTexture(), side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: FAC.on ? plasterTexture() : windowTexture(), side: THREE.DoubleSide, shadowSide: THREE.BackSide });   // back faces cast the shadow: no acne on the lit side
   m.onBeforeCompile = (sh) => {
     sh.uniforms.gAtlas = gAtlasU;
     lmHide(sh);
@@ -5015,6 +5042,7 @@ async function init(real, token) {
 // heights in p/t are relative to the terrain: [x, dy, z]. Screenshots go to __dev.sink (a tiny local receiver), name -> file.
 const DEV_CLASSES = ['none', 'lawn', 'meadow', 'green crop', 'stubble', 'bush', 'hedge', 'flowerbed', 'forest floor', 'garden', 'under tree', 'sports turf', 'maize', 'water lilies'];
 const __dev = (window.__dev = {
+  get zfix() { return LGL.zfix; },
   get lifts() { return FAC.lifted || 0; },   // generic facade walls whose ground floor was lifted to the ground in front (?nolift = old)
   sink: 'http://127.0.0.1:8699/',
   abs(p) { return [p[0], p[1] + terrH(p[0], p[2]), p[2]]; },
