@@ -124,3 +124,6 @@ Real location is the ground floor of a grey concrete block (Street View 09/2023)
 
 ## Skipped (no usable exterior): Cafe Lagano, KOA, Einfach Brot, Casa Vecchia
 Lagano: Maps gallery interior only, Street View pin snaps to a hair salon interior. KOA / Einfach Brot: Street View near the pin shows other shops (Body Street, Evren Kebap, a gift boutique), no exterior of the place itself. Casa Vecchia already has a photo-based spec (cream plaster, burgundy parasol). Remaining unbuilt candidates: Kramer, Salva, klein imbiss, AMAIA, Bier Bar Ethno.
+
+## Skipped (interior-only imagery): Kramers Stueble, AMAIA, Bier Bar Ethno
+Kramers Stueble is a hotel restaurant (Erikson) and AMAIA a lounge, both interior photos only, Street View at the pin is an indoor tour. Bier Bar Ethno (Lange Str. 24): Street View at the pin shows a tailor shop and Photostudio Frick, no Ethno exterior found. Salva (a curry truck) and klein imbiss not checked. stores.md candidates with exteriors are now essentially exhausted; next useful step is shops not in stores.md (banks, opticians, hairdressers, bakeries on Mercedesstrasse).
