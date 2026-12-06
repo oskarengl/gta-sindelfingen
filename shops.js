@@ -878,9 +878,24 @@ const CUSTOM = {
     { const p = at(len * 0.25, 3.0), b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.4), M('#e8e6e0')); b.position.set(p[0], terrH(p[0], p[1]) + 0.45, p[1]); b.rotation.y = ry; grp.add(b); }   // A-frame board
     return grp;
   },
+  // Irene Georgii, Marktplatz 15 (Maps photo 02/2021, viewed only): white plaster facade with two tall dark-steel-framed windows (transom grid) over low
+  // white plinths, long navy sign plate with italic white script "Irene Georgii", cobbled forecourt.
+  georgii(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Irene Georgii', custom: undefined, sign: ' ', fascia: '#f1efe8', frame: '#3d4a5a', glassFrame: '#3d4a5a', glass: ['#e8e4d8', '#b9b09a', '#6d6454'], glow: 0.7, bayW: 2.4, door: 0.5, signH: 0.05 });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sg = canvasTex(THREE, 3.4, 0.7, 100, (g) => { R(g, 0, 0, 3.4, 0.7, '#35404f'); g.save(); g.scale(1, -1); g.fillStyle = '#f2f0ea'; g.font = 'italic 0.42px "Brush Script MT", "Segoe Script", cursive'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Irene Georgii', 1.7, -0.36); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len * 0.62, 0.7 * len * 0.62 / 3.4), new THREE.MeshLambertMaterial({ map: sg })), len * 0.5, 1.0, 4.2);
+    for (const u of [len * 0.28, len * 0.72]) put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.3, 0.55, 0.3), M('#e9e6dd')), u, 0.55, 0.3);   // white window plinths
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Irene Georgii', custom: 'georgii', hand: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
   { name: 'Metzgerei Mornhinweg', custom: 'mornhinweg', hand: true, at: [-19.8, -19.6], len: 8, h: 3.6 },
   { name: 'Uhren-Schmuck Firnrohr', custom: 'firnrohr', hand: true, at: [-115.3, 125.4], len: 8, h: 3.8 },
   { name: 'Roehm Buch und Buero', custom: 'roehm', hand: true, at: [-59.5, 87.0], len: 11, h: 3.8 },

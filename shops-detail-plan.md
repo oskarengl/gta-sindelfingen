@@ -139,3 +139,6 @@ Clear Maps exterior (free-standing dark kiosk, brown canopy on white columns, Ju
 
 ## Metzgerei Mornhinweg (Ziegelstrasse 12)
 Custom `mornhinweg`: glass canopy on rods, dark-framed glass front, concrete steps with steel rails, red vertical METZGEREI / SNACK ATTACK / MORNHINWEG boards, A-frame. Source: Maps photos 09/2019 and 08/2026 (view only). Shop faces west (wall from -15.1,-14.3 to -19.8,-21.8). Fixes: vertical lettering overlapped, canopy covered first-floor windows.
+
+## Irene Georgii (Marktplatz 15)
+Custom `georgii`: dark-steel framed glass bays, navy sign plate with white script, white window plinths. Source: Maps photo 02/2021 (view only). Faces north-ish (wall -1.9,70.2 to -12.2,74.4); the LGL wall behind is a tall plain slab so the shop reads as a glass box on it. Real windows are tall with transoms and white plaster; not matched exactly.
