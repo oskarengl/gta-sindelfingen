@@ -99,3 +99,5 @@ Findings so far
 - Skipped (interior-only galleries, no exterior photo/Street View): Cafe Lagano (interior; the Street View hit is "Hairsalon by Doli" interior), Kramers Stueble (restaurant inside Hotel Erikson). Mr. Eis, Devran, GEERS, Casa Vecchia etc. were already hand-modelled from photos in earlier rounds.
 
 - Volksbank Hauptstelle (Mercedesstr. 3): skipped. The block (DEBW_001000spK0v) is already restyled in city.html (dark block, coloured fin panels), and the Google pin (-119.7, 243.8) falls into the courtyard side (pickWall picks the courtyard wall next to Gustaggio), the real corner entrance with logos is on the street corner not on that wall. Needs an absolute-frame build on the corner with the logo boards (white V on blue square + orange bar, "Volksbank" blue text on grey boards) if wanted.
+
+- Fielmann (pin -256.2, 323.9): skipped. It is a mall arcade shop (light-blue backlit "fielmann" boxes, cow banners; Maps 05/2023) inside the Breuningerland mall, the pin is under the mall roof, no street facade exists in-game. Same for Action. Would only work as an interior-arcade build.
