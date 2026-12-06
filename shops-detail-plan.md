@@ -121,3 +121,6 @@ Custom `tennis`: white vertical-board cladding as upper band + side strips (grou
 
 ## Cafe Bar Mojo (Corbeil-Essonnes-Platz 2) - skipped
 Real location is the ground floor of a grey concrete block (Street View 09/2023) with glass folding fronts and a pavement terrace; in the LGL data the pin sits on a short 8 m side wall of a 6-storey white block that does not match, with the true front along the plaza missing. A custom build put the facade on a lane wall. Reverted; stays bulk-generated.
+
+## Skipped (no usable exterior): Cafe Lagano, KOA, Einfach Brot, Casa Vecchia
+Lagano: Maps gallery interior only, Street View pin snaps to a hair salon interior. KOA / Einfach Brot: Street View near the pin shows other shops (Body Street, Evren Kebap, a gift boutique), no exterior of the place itself. Casa Vecchia already has a photo-based spec (cream plaster, burgundy parasol). Remaining unbuilt candidates: Kramer, Salva, klein imbiss, AMAIA, Bier Bar Ethno.
