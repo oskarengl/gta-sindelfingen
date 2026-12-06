@@ -225,3 +225,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 
 - Hohl Optik built (custom `hohl`: black-framed windows, NACHTS BESSER SEHEN banners, vertical HOHL OPTIK pier sign, red entrance, 3 ascending steps). Facade faces west into a narrow lane; view from x≈-99.
 - Segafredo skipped (Stern Center, interior only).
+- Caliente Cafe-Bar built (custom `caliente`: dark glass bar front under brown office block, sign board, white-parasol rattan terrace). Street View 09/2023.

@@ -1499,6 +1499,28 @@ const CUSTOM = {
     for (const u of [-0.1, len - 0.2]) { const p = at(u, 0.7), g3 = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.6, 12), M('#b8602f')), sh = new THREE.Mesh(new THREE.SphereGeometry(0.55, 9, 7), M('#3d6a35')); pot.position.y = 0.3; sh.position.y = 1.05; sh.scale.y = 1.25; g3.add(pot, sh); g3.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g3); addCircle(p[0], p[1], 0.45); }
     return grp;
   },
+
+  // Caliente Cafe-Bar, Bahnhofstrasse (Street View 09/2023 + Maps photos, viewed only): dark recessed glass bar front under a brown modern
+  // office block, small white "Caliente" sign board, long pavement terrace with white parasols, beige rattan armchairs and low tables.
+  caliente(env, spec) {
+    const { THREE, terrH } = env, grp = CUSTOM.erdinger(env, { ...spec, terr: { paraCols: ['#f3f1ea', '#f3f1ea', '#e6e2d6'], plainPara: true, chair: '#b69a76', back: '#a98c68', top: '#6b4f33', cloth: '#7a5c3c', rows: 2, pots: 4, noSign: true } });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz], L = wl.L, ry = Math.atan2(nx, nz);
+    const len = Math.min(10, L - 0.4), u0 = Math.max(0.2, Math.min(L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d];
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sx = len / 10, H = 3.2, ft = canvasTex(THREE, len, H, 55, (g) => {
+      g.scale(sx, 1); R(g, 0, 0, 10, H, '#6d5a49'); R(g, 0, 2.7, 10, 3.2, '#4a3d33');
+      R(g, 0.4, 0.15, 9.6, 2.55, '#1b1c1e'); for (let k = 0; k < 6; k++) R(g, 0.4 + k * 1.6, 0.15, 0.46 + k * 1.6, 2.55, '#2e2f31');
+      R(g, 0.46, 0.9, 9.6, 2.5, '#2b3a40'); R(g, 0.46, 0.15, 9.6, 0.9, '#171819');
+      for (const lx of [1.5, 4.0, 6.5, 8.6]) { R(g, lx, 2.3, lx + 0.4, 2.4, '#f2d9a0'); }
+      R(g, 5.6, 0.15, 7.0, 2.2, '#222426'); R(g, 6.26, 0.15, 6.34, 2.2, '#0e0e0f');
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    const sg = canvasTex(THREE, 2.2, 0.55, 100, (g) => { R(g, 0, 0, 2.2, 0.55, '#f2f0ea'); g.save(); g.scale(1, -1); g.fillStyle = '#1a1a1a'; g.font = 'italic 0.32px Georgia'; g.textAlign = 'center'; g.fillText('Caliente', 1.1, -0.27); g.font = '0.1px Arial'; g.fillText('CAFE-BAR', 1.1, -0.12); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshLambertMaterial({ map: sg })), len * 0.3, 0.14, 2.35);
+    return grp;
+  },
   // Hohl Optik, Planiestrasse (Maps photos 2022, viewed only): white plastered house, tall black-framed shop windows over a light stone plinth,
   // black vertical banners "NACHTS BESSER SEHEN" with the red logo, a black disc blade sign with red rings, vertical white/red "HOHL OPTIK"
   // lettering on the entrance pier, red-framed entrance recess with red carpet, three stone steps with a steel handrail.
@@ -1541,6 +1563,7 @@ const CUSTOM = {
 };
 
 export const SHOPS = [
+  { name: 'Caliente Cafe-Bar', custom: 'caliente', hand: true, cover: true, at: [-73.3, 310.9], len: 10, h: 3.4 },
   // Hohl Optik (Maps pin 48.7094662 / 9.0017229)
   { name: 'Hohl Optik', custom: 'hohl', hand: true, cover: true, at: [-94.0, -51.8], len: 9, h: 4.4 },
   // Champa (Maps pin 48.7082089 / 9.0003752)
@@ -1657,7 +1680,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=17';
+import AUTO from './shops_auto.js?v=18';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
