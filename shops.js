@@ -332,7 +332,7 @@ const CUSTOM = {
     for (let row = 0; row < rowsN; row++) for (let i = 0; i < n; i++, q++) {
       const u = L * (i + 0.5 + (row % 2 ? 0.35 : 0)) / (n + 0.3), p = at(u, 2.0 + row * 2.6 + ((i * 7 + row * 3) % 5) * 0.12), t = new THREE.Group();
       const top = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 18), M(T.top || '#b97d44')); top.position.y = 0.74;
-      const cloth = new THREE.Mesh(checker ? new THREE.BoxGeometry(0.85, 0.012, 0.85) : new THREE.CylinderGeometry(0.3, 0.3, 0.012, 14), checker ? new THREE.MeshLambertMaterial({ map: checker }) : M('#2a4f9a')); cloth.position.y = 0.765;
+      const cloth = new THREE.Mesh(checker ? new THREE.BoxGeometry(0.85, 0.012, 0.85) : new THREE.CylinderGeometry(0.3, 0.3, 0.012, 14), checker ? new THREE.MeshLambertMaterial({ map: checker }) : M(T.cloth || '#2a4f9a')); cloth.position.y = 0.765;
       const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.74, 8), M('#2e3033')); lg.position.y = 0.37; t.add(top, cloth, lg);
       for (const a of [0.4, 2.3, 4.2]) { const c = new THREE.Group(), seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.4), M(T.chair || '#c28a54')), bk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.03), M(T.back || '#c8935c'));
         seat.position.y = 0.45; bk.position.set(0, 0.7, 0.2); bk.rotation.x = -0.12; c.add(seat, bk); c.position.set(Math.sin(a) * 0.78, 0, Math.cos(a) * 0.78); c.rotation.y = a + Math.PI; t.add(c); }
@@ -376,7 +376,7 @@ const CUSTOM = {
   // Bei Schwejk, Zimmerstraße 49 (Maps photo 06/2017, viewed only): warm yellow walls, terrace in the evening with big cream parasols lit
   // violet, dark wicker chairs, light-green glass-top tables, geraniums in large pots, climbing plants.
   schwejk(env, spec) {
-    return CUSTOM.erdinger(env, { ...spec, terr: { paraCols: ['#efe3c0', '#efe3c0', '#d9cfae'], plainPara: true, chair: '#2c2520', back: '#2c2520', top: '#c4dccb', rows: 2, pots: 5, noSign: true } });
+    return CUSTOM.erdinger(env, { ...spec, terr: { paraCols: ['#efe3c0', '#efe3c0', '#d9cfae'], plainPara: true, chair: '#2c2520', back: '#2c2520', top: '#c4dccb', cloth: '#b9d8c4', rows: 2, pots: 5, noSign: true } });
   },
   // Eiscafé Venedig (since 1955), Ziegelstraße 16 (Maps photo, viewed only): cream corner house, blue script "Eiscafe Venedig" on a cream board,
   // yellow scalloped awning, glass shop front with white roller blinds and an ice-cream strip, giant ice-cream cone sculpture by the door,
@@ -458,7 +458,7 @@ export const SHOPS = [
   {"name": "Sangam - Indisches Restaurant", "sign": "Sangam - Indisches Restaurant", "sub": "", "at": [-254.0, 207.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0, "awning": "#d98a1c", "awningSolid": true, "awningY": 3.0, "door": 0.3},
   { name: 'Gustaggio', custom: 'gustaggio', cover: true, at: [-119.7, 243.8], len: 14 },
   { name: 'Funzel', custom: 'funzel', at: [-220.3, 61.2], len: 20 },
-  { name: 'Bei Schwejk', custom: 'schwejk', at: [-516.9, -252.7], len: 12 },
+  { name: 'Bei Schwejk', custom: 'schwejk', at: [-517.9, -252.5], len: 12 },
   { name: 'Paulaner Sindelfingen', custom: 'paulaner', at: [-173.2, 334.5], len: 12 },
   { name: 'Come Sempre', custom: 'comesempre', at: [-234.6, 53.3], len: 9 },
   {"name": "The House of Döner", "sign": "The House of Döner", "sub": "", "at": [-119.0, 194.1], "len": 6, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
