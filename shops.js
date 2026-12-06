@@ -1425,6 +1425,31 @@ const CUSTOM = {
     }
     return grp;
   },
+  // Pieksfein Piercing & Tattoo, Wettbachstrasse 15 (Maps photo 01/2026, viewed only): cream plaster corner house on a beige stone plinth, white slanted sign band with
+  // navy "TATTOO & PIERCING", one big window in a wide white frame with white "Pieksfein" vinyl letters and a small orange "open" sign, grey stone sill,
+  // white information board left of the window, brown downpipe at the corner.
+  pieksfein(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const ww = Math.min(3.2, len - 1.9), wh = 1.7, wu = len - ww / 2 - 0.35;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 3.8, 0.06), M('#ece0bd')), len / 2, 0.06, 1.9);                                  // cream plaster
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.95, 0.12), M('#cdbf9f')), len / 2, 0.1, 0.47);                                 // beige stone plinth
+    const wt = canvasTex(THREE, ww, wh, 80, (g) => { R(g, 0, 0, ww, wh, '#f4f3ee'); const gr = g.createLinearGradient(0, wh - 0.1, 0, 0.1); gr.addColorStop(0, '#9fb3c4'); gr.addColorStop(0.6, '#6c7f8e'); gr.addColorStop(1, '#4a4742'); R(g, 0.12, 0.12, ww - 0.12, wh - 0.12, gr);
+      g.save(); g.scale(1, -1); g.fillStyle = '#f6f6f2'; g.font = 'bold ' + Math.min(0.42, ww / 5.2) + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Pieksfein', ww * 0.46, -(wh - 0.62)); g.fillStyle = '#ff8a2a'; g.font = 'bold 0.12px Arial'; g.fillText('open', ww * 0.9, -(wh - 0.3)); g.restore();
+      g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(0.2, 0.2); g.lineTo(0.9, 0.2); g.lineTo(0.4, wh - 0.2); g.lineTo(0.2, wh - 0.2); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), new THREE.MeshLambertMaterial({ map: wt })), wu, 0.2, 1.85);
+    put(new THREE.Mesh(new THREE.BoxGeometry(ww + 0.3, 0.1, 0.3), M('#8f8c86')), wu, 0.3, 0.95);                                    // grey stone sill
+    const sw = len - 0.5, sp = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.8, 0.12), M('#f1f1ee')); put(sp, len / 2, 0.16, 3.25); sp.rotation.order = 'YXZ'; sp.rotation.x = -0.04;   // white sign band
+    const lg = canvasTex(THREE, sw, 0.8, 90, (g) => { R(g, 0, 0, sw, 0.8, '#f1f1ee'); g.save(); g.scale(1, -1); g.fillStyle = '#1f2a44'; g.font = 'bold ' + Math.min(0.42, sw / 11) + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TATTOO & PIERCING', sw / 2, -0.4); g.restore(); });
+    const lp = new THREE.Mesh(new THREE.PlaneGeometry(sw, 0.8), new THREE.MeshBasicMaterial({ map: lg })); put(lp, len / 2, 0.23, 3.25); lp.rotation.order = 'YXZ'; lp.rotation.x = -0.04;
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.1, 0.03), M('#f4f4f2')), 0.55, 0.12, 1.75);                                    // white info board
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.6, 8), M('#6a4a36')), len - 0.12, 0.2, 1.8);                        // brown downpipe
+    return grp;
+  },
   // Coiffeur Erdal, Poststrasse (Maps photos 01/2018, 01/2024, viewed only): modern concrete-grey front, tall dark glass front with round mint-grey pillars,
   // dark band with metal "COIFFEUR ERDAL" letters, white strips "Haarverlaengerung" and "Nagelmodellage" with red dots either side, grey planters with shrubs.
   erdal(env, spec) {
@@ -1656,6 +1681,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Pieksfein Piercing & Tattoo', custom: 'pieksfein', hand: true, at: [-289, 156], len: 5.6, h: 3.8 },
   { name: "Paul's", custom: 'pauls', hand: true, at: [-135, 108], len: 7, h: 3.8 },
   { name: 'Friseur Giuseppe', custom: 'giuseppe', hand: true, at: [-227.7, 136.6], len: 6.2, h: 3.8 },
   { name: "Enrique's Schnittraum", custom: 'enrique', hand: true, at: [-210.6, 91.4], len: 6.5, h: 3.6 },
