@@ -747,6 +747,29 @@ const CUSTOM = {
     for (const [du, c] of [[-1.5, '#d84a8c'], [-0.9, '#c8282e'], [1.0, '#e0507a'], [1.6, '#d8302c']]) { const p = at(pu + du, 1.2), b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), M(c)); b.position.set(p[0], terrH(p[0], p[1]) + 0.95, p[1]); grp.add(b); }
     return grp;
   },
+  // Indian Palace, Maichingen-side house (Maps photo 07/2025, viewed only): cream plaster house with a dark mansard-style roof, glass entrance door up three stone steps,
+  // yellow-lit sign board "Indian Palace" (gold script on yellow) above the door, small yellow "Biergarten" board at the left, two round yellow globe lamps on posts,
+  // trimmed green hedge with a low stone wall along the front, a cigarette vending machine, an Gruenguerten parasol.
+  indianpalace(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = addShop(env, { ...spec, name: 'Indian Palace', custom: undefined, sign: ' ', fascia: '#efe6cf', text: '#e8b020', frame: '#f2efe6', glassFrame: '#f2efe6', glass: ['#ffd89a', '#d9a560', '#6a4a28'], glow: 0.9, door: 0.5, signH: 0.05, trim: '#efe6cf', pil2: '#efe6cf' });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const board = (w, h, txt, bg, fg, font) => new THREE.MeshLambertMaterial({ map: canvasTex(THREE, w, h, 100, (g) => { R(g, 0, 0, w, h, bg); g.save(); g.scale(1, -1); g.fillStyle = fg; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, -h / 2); g.restore(); }), emissive: 0x6a5410, emissiveIntensity: 0.5 });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.5), board(1.5, 0.5, 'Indian Palace', '#f2c230', '#fff1b0', 'italic bold 0.2px Georgia, serif')), len * 0.55, 0.14, 3.1);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.3), board(1.0, 0.3, 'Biergarten', '#f2c230', '#6a4a10', 'bold 0.16px Arial')), len * 0.2, 0.14, 2.6);
+    // hedge with low stone wall along the front, gap at the steps
+    for (const [u, w] of [[len * 0.18, len * 0.34], [len * 0.84, len * 0.3]]) { put(new THREE.Mesh(new THREE.BoxGeometry(w, 0.45, 0.5), M('#a8a498')), u, 1.6, 0.22); put(new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, 0.7), M('#2f5a2a')), u, 1.6, 0.72); }
+    // three stone steps
+    for (let i = 0; i < 3; i++) put(new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.16, 0.5), M('#9d9a90')), len * 0.55, 0.5 + (2 - i) * 0.45, 0.08 + i * 0.16);
+    // yellow globe lamps on posts
+    for (const u of [len * 0.38, len * 0.74]) { put(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), M('#3a3c3f')), u, 1.4, 0.8); const gl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshLambertMaterial({ color: '#ffd24a', emissive: 0xc08a10 })); put(gl, u, 1.4, 1.75); }
+    // vending machine
+    { const m = put(new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.6, 0.4), M('#d8d4dc')), len * 0.08, 1.9, 0.8); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -794,7 +817,7 @@ export const SHOPS = [
   { name: 'Kreissparkasse Böblingen', custom: 'sparkasse', cover: true, sign: 'Kreissparkasse Böblingen', sub: '', hand: true, at: [-0.9, 69.2], len: 10, h: 3.6, fascia: '#e9e9e7', text: '#d6101c', textLit: '#ff3a44', frame: '#2a2e33', glassFrame: '#2a2e33', pil2: '#d8d8d4', glass: ['#9fb4c8', '#6f8aa4', '#33475c'], glow: 0.6, signH: 0.9, bayW: 3.2, door: 0.72, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.42, tables: 0 },
   { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#16171a", "text": "#e8d8a8", "textLit": "#ffe9a8", "glass": ["#7a4fd0", "#43257e", "#1a0f33"], "tableCol": "#222", "chairCol": "#6a5a7a", "tables": 0, "bayW": 4.6, "frame": "#0f1012", "glassFrame": "#0f1012", "fontFamily": "Arial, sans-serif", "weight": "600"},
-  {"name": "Indian Palace", "sign": "Indian Palace", "sub": "", "at": [576.9, 4.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0},
+  { name: 'Indian Palace', custom: 'indianpalace', at: [576.9, 4.5], len: 9, h: 3.4, hand: true },
   {"name": "klein imbiss", "sign": "klein imbiss", "sub": "", "at": [-205.1, 583.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
   {"name": "CELEBRE", "sign": "CELEBRE", "sub": "", "at": [-148.1, 110.2], "len": 9, "h": 3.4, "frame": "#141516", "glassFrame": "#141516", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Arial, sans-serif", "fascia": "#1c1d1f", "text": "#f4ecd8", "glass": ["#e8c88e", "#c49a62", "#7a5a38"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
   {"name": "Salva's Curry-Truck", "sign": "Salva's Curry-Truck", "sub": "", "at": [-147.5, 195.3], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
