@@ -1917,6 +1917,37 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.05), M('#eeeeea')), len * 0.4, 1.4, 0.45).rotateX(-0.15);   // A-board
     return grp;
   },
+  // Uhren Schmuck Optik Körber, Ziegelstrasse 6 (Maps Street View 06/2022, viewed only): dark grey granite-clad ground floor, one big
+  // window in a stone surround with a plant/car reflection, narrow recessed door with a cream roller shutter, black box sign "KÖRBER / UHREN · SCHMUCK · OPTIK"
+  // hung high and angled, light board "Augenoptik · Kontaktlinsen" below it, basement-light grating, two stone steps.
+  koerber(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    // granite cladding (dark grey blocks) over the ground floor
+    const gr = canvasTex(THREE, 3, 2, 60, (g) => { R(g, 0, 0, 3, 2, '#55575b'); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) R(g, i * 0.75 + (j % 2) * 0.3 + 0.02, j * 0.5 + 0.02, i * 0.75 + (j % 2) * 0.3 + 0.73, j * 0.5 + 0.48, ((i * 7 + j * 3) % 3 === 0) ? '#4b4d51' : '#5d5f63'); });
+    gr.wrapS = gr.wrapT = THREE.RepeatWrapping; gr.repeat.set(len / 3, 1.2);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 2.8), new THREE.MeshLambertMaterial({ map: gr })), len * 0.5, 0.1, 1.4);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.5 + 0.3, 1.9, 0.08), M('#3c3e42')), len * 0.62, 0.13, 1.6);        // stone-framed window surround
+    const wg = canvasTex(THREE, 1, 1, 100, (g) => { const gd = g.createLinearGradient(0, 0, 0, 1); gd.addColorStop(0, '#9fb6c4'); gd.addColorStop(1, '#4f5f64'); g.fillStyle = gd; g.fillRect(0, 0, 1, 1); g.fillStyle = '#4e8a48'; g.beginPath(); g.arc(0.7, 0.4, 0.16, 0, 7); g.fill(); g.fillStyle = '#d8a63a'; g.beginPath(); g.arc(0.3, 0.45, 0.1, 0, 7); g.fill(); R(g, 0.45, 0, 0.5, 1, 'rgba(30,30,30,0.7)'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len * 0.5, 1.6), new THREE.MeshLambertMaterial({ map: wg })), len * 0.62, 0.19, 1.6);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.5 + 0.2, 0.1, 0.3), M('#6d6f73')), len * 0.62, 0.25, 0.75);    // sill
+    // black box sign KÖRBER, angled
+    const ks = canvasTex(THREE, 2.2, 0.9, 80, (g) => { R(g, 0, 0, 2.2, 0.9, '#d9d6cf'); R(g, 0.04, 0.04, 2.16, 0.86, '#1f2022'); g.save(); g.scale(1, -1); g.fillStyle = '#f2f0ea'; g.textAlign = 'center'; g.font = 'bold 0.42px Georgia'; g.fillText('KÖRBER', 1.1, -0.45); g.font = 'bold 0.1px Arial'; g.fillText('UHREN · SCHMUCK · OPTIK', 1.1, -0.2); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.9), new THREE.MeshLambertMaterial({ map: ks })), len * 0.58, 0.2, 3.45).rotateY(0.18);
+    const ab = canvasTex(THREE, 2.2, 0.5, 80, (g) => { R(g, 0, 0, 2.2, 0.5, '#e6e2d6'); g.save(); g.scale(1, -1); g.fillStyle = '#2a2a2c'; g.textAlign = 'center'; g.font = 'bold 0.16px Arial'; g.fillText('Augenoptik · Kontaktlinsen', 1.1, -0.28); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), new THREE.MeshLambertMaterial({ map: ab })), len * 0.58, 0.2, 2.8).rotateY(0.18);
+    // recessed door with cream shutter, steps, grating
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.1, 0.12), M('#cfc6ae')), len * 0.1, 0.14, 1.05);
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.15, 0.5), M('#8d8f93')), len * 0.1, 0.4, 0.07);
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 0.3), M('#8d8f93')), len * 0.1, 0.25, 0.15).position.y += 0.07;
+    const gt = canvasTex(THREE, 1, 0.4, 50, (g) => { R(g, 0, 0, 1, 0.4, '#222'); for (let i = 0; i < 12; i++) R(g, i / 12 + 0.01, 0.02, (i + 1) / 12 - 0.01, 0.38, '#6d6f73'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1, 0.4), new THREE.MeshLambertMaterial({ map: gt })), len * 0.88, 0.1, 0.25);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -1957,6 +1988,7 @@ export const SHOPS = [
   { name: 'Sanitätshaus Bächle', custom: 'baechle', hand: true, at: [-72.0, 82.0], len: 9, h: 3.6 },
   { name: 'Schuhhaus Koch', custom: 'koch', hand: true, at: [-101.6, -161.6], len: 6, h: 3.2 },
   { name: 'Irene Georgii', custom: 'georgii', hand: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
+  { name: 'Körber', custom: 'koerber', hand: true, at: [1.5, 12.5], len: 7, h: 3.6 },
   { name: 'Gert Held', custom: 'held', hand: true, at: [-9.4, -9.0], len: 9, h: 3.6 },
   { name: 'Metzgerei Mornhinweg', custom: 'mornhinweg', hand: true, at: [-19.8, -19.6], len: 8, h: 3.6 },
   { name: 'Uhren-Schmuck Firnrohr', custom: 'firnrohr', hand: true, at: [-115.3, 125.4], len: 8, h: 3.8 },
@@ -2049,7 +2081,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=31';
+import AUTO from './shops_auto.js?v=32';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
