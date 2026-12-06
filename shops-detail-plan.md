@@ -197,3 +197,6 @@ Custom `amphora` at the Maps pin (-263.6, 464.9); the old auto entry (-251.4, 44
 Street View 04/2022 shows an arcade (cream pillars, green copper canopy, "Bistro" board, fruit stand) but the Maps pin (-177.4, 367.1) lies inside the huge Stern Center building volume in the game, and the place is permanently closed. A custom built there ended up inside the mall; reverted. Would need a Stern Center street-side restyle first.
 
 - NKD (Lange Str.): custom nkd, white fascia + red NKD plate, colourful display window, lit glass entrance, pavement rails; auto entry removed. Maps photo 07/2023.
+
+## Volksbank Hauptstelle, Mercedesstr. 3 (skipped)
+Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (same problem as Bistro Freestyle); a custom attached to the Stern Center wall. Reverted.
