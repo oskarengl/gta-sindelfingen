@@ -444,7 +444,7 @@ async function setupLGL() {
   LT('bushes');
   {                                                                 // grass and flowers near the camera: heights at 2 m for the GPU
     const hw = Math.ceil(meta.W / 2), hh = Math.ceil(meta.H / 2), hd = new Float32Array(hw * hh);
-    for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) { const x = X0 + i * 2 + 1, z = Z0 + j * 2 + 1, wl = waterLevel(x, z); hd[j * hw + i] = wl === null ? terrH(x, z) : lakeLevel(x, z) === null ? -9999 : Math.max(terrH(x, z), wl); }   // nothing grows under the water surface; in streams none at all (blades sink out of sight)
+    for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) { const x = X0 + i * 2 + 1, z = Z0 + j * 2 + 1, wl = waterLevel(x, z); hd[j * hw + i] = Math.abs(x - TRAMP.x) < 3 && Math.abs(z - TRAMP.z) < 3 ? -9999 : wl === null ? terrH(x, z) : lakeLevel(x, z) === null ? -9999 : Math.max(terrH(x, z), wl); }   // nothing grows under the water surface; in streams none at all (blades sink out of sight)
     const hTex = new THREE.DataTexture(hd, hw, hh, THREE.RedFormat, THREE.FloatType);
     hTex.magFilter = hTex.minFilter = renderer.extensions.has('OES_texture_float_linear') ? THREE.LinearFilter : THREE.NearestFilter; hTex.needsUpdate = true;
     LGL.grass = buildGrass(scene, { vegTex, colTex: vegColTex, hTex, rect: vegRect });
@@ -3795,12 +3795,55 @@ function transformerBox() {
     extras: (ctx) => { for (const W of ctx.walls) if (W.L > 0.8) ctx.acc.box(W, -0.12, W.L + 0.12, W.top - 0.04, W.top + 0.14, 0, 0.18, '#8f8e8a'); },
     roof: { kind: 'gravel', tint: '#8a8984' } });
 }
+// ---- in-ground trampoline on the lawn between the Stadthalle car park and the hall, by the tree (Oskar: "a square,
+// that's a trampoline - make it a working one"). Flush with the lawn: black mat, blue padding. Walk onto it and you
+// bounce; hold Space when you land to go higher (up to ~5 m). No grass grows on it (see the grass height map).
+const TRAMP = (window.__TRAMP = { x: 393.5, z: -185.5, half: 1.6, ang: 0.35, jy: 0, jv: 0, squash: 0, built: false });
+function buildTrampoline() {
+  const T = TRAMP; T.ux = Math.cos(T.ang); T.uz = Math.sin(T.ang); T.gy = terrH(T.x, T.z);
+  const G = new THREE.Group(); G.position.set(T.x, T.gy, T.z); G.rotation.y = -T.ang;
+  const pad = new THREE.MeshLambertMaterial({ color: 0x1e6fd9 }), frame = new THREE.MeshLambertMaterial({ color: 0x3b3f44 });
+  const h = T.half, P = 0.38;
+  for (const [x, z, w, d] of [[0, -h - P / 2, 2 * h + 2 * P, P], [0, h + P / 2, 2 * h + 2 * P, P], [-h - P / 2, 0, P, 2 * h], [h + P / 2, 0, P, 2 * h]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), pad); m.position.set(x, 0.02, z); m.receiveShadow = true; G.add(m); }
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(2 * h + 2 * P + 0.12, 0.1, 2 * h + 2 * P + 0.12), frame); rim.position.y = -0.03; G.add(rim);
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#141516'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 1;
+  for (let i = 0; i < 256; i += 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
+  g.strokeStyle = '#e8e8e8'; g.lineWidth = 6; g.strokeRect(96, 96, 64, 64);                   // the centre square
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  T.mat = new THREE.Mesh(new THREE.PlaneGeometry(2 * h, 2 * h, 8, 8), new THREE.MeshLambertMaterial({ map: tex }));
+  T.mat.rotation.x = -Math.PI / 2; T.mat.position.y = 0.06; T.mat.receiveShadow = true; G.add(T.mat);
+  T.mat0 = T.mat.geometry.attributes.position.array.slice();
+  scene.add(G); T.built = true;
+}
+// called from the on-foot update: returns the height above the ground the player is at
+function trampolineJump(dt) {
+  const T = TRAMP; if (!T.built) return 0;
+  const dx = player.x - T.x, dz = player.z - T.z, a = dx * T.ux + dz * T.uz, b = -dx * T.uz + dz * T.ux;
+  const on = Math.abs(a) < T.half - 0.1 && Math.abs(b) < T.half - 0.1;
+  if (T.jy > 0 || T.jv > 0) {
+    T.jv -= 13 * dt; T.jy += T.jv * dt;
+    if (T.jy <= 0) {
+      T.jy = 0;
+      if (on) { T.jv = Math.min(12, Math.max(5.5, -T.jv * (keys.Space ? 1.18 : 0.9))); T.squash = Math.min(1, 0.4 + Math.abs(T.jv) / 12); beep(140 + T.jv * 18, 0.07, 'sine', 0.05); if (T.jv > 10) showMsg('Huiii!', 900, '#9fd8ff'); }
+      else T.jv = 0;
+    }
+  } else if (on) { T.jv = 5.5; T.squash = 0.4; }
+  // the mat dips under you on landing
+  T.squash = Math.max(0, T.squash - dt * 4);
+  const p = T.mat.geometry.attributes.position, A = T.mat0, la = Math.max(-T.half, Math.min(T.half, a)), lb = Math.max(-T.half, Math.min(T.half, b));
+  for (let i = 0; i < p.count; i++) { const x = A[i * 3], y = A[i * 3 + 1], d = Math.hypot(x - la, -y - lb), f = Math.max(0, 1 - d / (T.half * 1.4)); p.setZ(i, A[i * 3 + 2] - T.squash * 0.35 * f * (on ? 1 : 0)); }
+  p.needsUpdate = true;
+  return T.jy;
+}
 function buildRestyled() {
   powerPylons();
   supermarkets();
   fireStation();
   carWash();
   transformerBox();
+  buildTrampoline();
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
@@ -5721,9 +5764,10 @@ function update(dt) {
     pedGround(player, true);
     const wl = waterLevel(player.x, player.z); player.depth = wl === null ? 0 : Math.max(0, wl - player.gy);
     const by = player.depth > 1.25 ? wl - 1.25 + Math.sin(performance.now() / 500) * 0.04 : player.gy;   // deep: swim, head above water
-    player.y = by;
+    const pj = trampolineJump(dt);
+    player.y = by + pj;
     player.mesh.position.set(player.x, 0, player.z); player.mesh.rotation.y = player.h;
-    animateWalker(player.mesh, player.phase, sp !== 0, false, 0, dt, sp > 5, by);
+    animateWalker(player.mesh, player.phase, sp !== 0 && !pj, false, pj, dt, sp > 5, by);
     waterFx(player, Math.abs(sp), wl, dt, true);
   }
   frameNo++;
