@@ -1326,6 +1326,36 @@ const CUSTOM = {
     put(aw, wx(2), 0.7, 2.95); aw.rotation.x = 0.0;
     return grp;
   },
+  // Enrique's SchnittRaum Friseur, Untere Vorstadt (Maps photo 06/2022, viewed only): cream-yellow plaster house on a light-grey stone plinth, dark slanted sign
+  // panel with spot lamps and cream "ENRIQUE'S SCHNITTRAUM FRISEUR" lettering, big wood-framed window with a mint strip and plants, recessed door with steps and
+  // a metal handrail on the left, potted shrubs, pink hanging flower baskets along the cobbled street.
+  enrique(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const doorW = 1.4, winW = len - doorW - 0.8;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 3.7, 0.06), M('#e9dca8')), len / 2, 0.06, 1.85);                                 // cream-yellow plaster over the grey LoD2 wall
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.7, 0.14), M('#a9a9a3')), len / 2, 0.1, 0.35);                                  // grey stone plinth
+    const wt = canvasTex(THREE, winW, 1.9, 70, (g) => { R(g, 0, 0, winW, 1.9, '#5a3d22'); R(g, 0.07, 0.07, winW - 0.07, 1.83, '#2d3a3a'); R(g, 0.07, 0.07, winW - 0.07, 0.5, '#a7d9c5'); R(g, 0.07, 1.4, winW - 0.07, 1.83, '#d5d9d3');   // dark glass, mint strip, blind
+      for (const x of [winW * 0.25, winW * 0.6]) { g.fillStyle = '#3f6e3a'; g.beginPath(); g.ellipse(x, 1.0, 0.28, 0.45, 0, 0, 7); g.fill(); R(g, x - 0.03, 0.5, x + 0.03, 0.9, '#2a3d28'); }
+      g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.8, 0.1); g.lineTo(0.3, 1.8); g.lineTo(0.1, 1.8); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(winW, 1.9), new THREE.MeshLambertMaterial({ map: wt })), 0.2 + doorW + 0.3 + winW / 2, 0.2, 1.65);
+    put(new THREE.Mesh(new THREE.BoxGeometry(doorW, 2.3, 0.1), M('#242c2d')), 0.2 + doorW / 2, 0.12, 1.2);                          // recessed dark door
+    for (let k = 0; k < 2; k++) put(new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.16, 0.4), M('#b8b6ae')), 0.2 + doorW / 2, 0.35 + k * 0.4, 0.08 + (1 - k) * 0.15);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.9, 0.04), M('#2a2c2e')), 0.2 + doorW + 0.1, 0.9, 0.5);                       // handrail
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.2), M('#2a2c2e')), 0.2 + doorW + 0.1, 0.5, 0.95);
+    const sw = len - 0.2, sp = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.85, 0.2), M('#37393d')); put(sp, 0.1 + sw / 2, 0.14, 3.15); sp.rotation.x = -0.08;     // dark sign panel
+    const lg = canvasTex(THREE, sw, 0.85, 90, (g) => { R(g, 0, 0, sw, 0.85, '#37393d'); g.save(); g.scale(1, -1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#efe7c0'; g.font = 'bold 0.14px Arial'; g.fillText("ENRIQUE'S", sw * 0.62, -0.62); g.font = 'bold 0.34px Arial'; g.fillText('SCHNITTRAUM', sw * 0.62, -0.4); g.font = 'bold 0.12px Arial'; g.fillText('FRISEUR', sw * 0.62, -0.18); g.restore(); });
+    const lp = new THREE.Mesh(new THREE.PlaneGeometry(sw, 0.85), new THREE.MeshBasicMaterial({ map: lg })); put(lp, 0.1 + sw / 2, 0.25, 3.15); lp.rotation.x = -0.08;
+    for (const u of [len - 0.5, 0.2 + doorW + 0.1]) {                                                                           // potted shrubs
+      put(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.55, 10), M('#3a3c3e')), u, 0.9, 0.28);
+      const sh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), M('#37573a')); put(sh, u, 0.9, 0.95); sh.scale.set(0.9, 1.3, 0.9);
+    }
+    return grp;
+  },
   // Coiffeur Erdal, Poststrasse (Maps photos 01/2018, 01/2024, viewed only): modern concrete-grey front, tall dark glass front with round mint-grey pillars,
   // dark band with metal "COIFFEUR ERDAL" letters, white strips "Haarverlaengerung" and "Nagelmodellage" with red dots either side, grey planters with shrubs.
   erdal(env, spec) {
@@ -1557,6 +1587,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: "Enrique's Schnittraum", custom: 'enrique', hand: true, at: [-210.6, 91.4], len: 6.5, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, at: [-157.5, 158.5], len: 9, h: 3.6 },
   { name: 'Valentino Haircompany', custom: 'valentino', hand: true, at: [-151.0, 115.5], len: 7.5, h: 3.6 },
   { name: 'Final Cut Barbershop', custom: 'finalcut', hand: true, at: [-111.0, 147.3], len: 7.5, h: 3.6 },
