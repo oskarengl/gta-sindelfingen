@@ -80,3 +80,5 @@ Findings so far
 - Staufer Apotheke (Bahnhofstr. corner): pin was right (north wall). Custom `staufer`: flat-roof pavilion with white fascia + green block lettering + green shield crest, 4 green pilasters, railing, red cube A. Real shop has a Wuerttemberg lion; drawn as a green S shield. Rotbuehl-Apotheke still an auto spec.
 
 - Rotbuehl-Apotheke (Kalkofenstr.): pin moved from inside the row house to the street-facing wall (-32.6,-810.5). Custom `rotbuehl`: dark band, lit white sign panel with red A + blue lettering, green glass canopy, green cross, sandwich board. Last text nudge (A vs lettering overlap) not re-shot. All four pharmacies now custom.
+
+- Ami Friseursalon (Ziegelstr. 4): only interior photos in the gallery, exterior from Street View 09/2023 (cream corner house, dark awning, small sign). Hand spec + custom `ami` adds a cream plaster plane over the dark ground floor of its wall. The big dark windows on the adjacent walls belong to the model / neighbouring shops and were left alone.
