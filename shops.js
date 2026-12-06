@@ -1229,9 +1229,36 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 0.03), M('#ece7de')), len - 0.55, 0.3, 2.4);                                                          // house number plate
     return grp;
   },
+  // Cafe-Bar Amphora, Mercedesstrasse (Maps photo 07/2026, viewed only): glazed front in black frames under a dark sign box with big yellow-orange
+  // "AMPHORA" capitals (small "CAFE-BAR" above), double glass door in the middle at the top of two stone steps, small red-blue Sky box at the right,
+  // warm interior light, a tall grey concrete block above.
+  amphora(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const W = len - 0.4, gl = canvasTex(THREE, W, 2.5, 70, (g) => { const gr = g.createLinearGradient(0, 0, 0, 2.5); gr.addColorStop(0, '#c98a3a'); gr.addColorStop(1, '#6a4a2c'); g.fillStyle = gr; g.fillRect(0, 0, W, 2.5);
+      g.fillStyle = 'rgba(30,24,20,0.55)'; for (let i = 0; i < 6; i++) g.fillRect(0.3 + i * (W / 6), 1.0, 0.5, 0.9); g.fillStyle = 'rgba(255,255,255,0.1)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(1.3, 0); g.lineTo(0.2, 2.5); g.lineTo(0, 2.5); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(W, 2.5), new THREE.MeshBasicMaterial({ map: gl })), len / 2, 0.22, 1.5);                                          // lit glazing
+    for (let i = 0; i <= 6; i++) put(new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.6, 0.12), M('#17191b')), 0.2 + i * (W / 6), 0.25, 1.5);                         // black mullions
+    for (const y of [0.25, 1.1, 2.75]) put(new THREE.Mesh(new THREE.BoxGeometry(W, 0.07, 0.12), M('#17191b')), len / 2, 0.25, y);
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 0.14), M('#101214')), len / 2, 0.26, 1.2);                                                                // double-door frame
+    for (const dx of [-0.35, 0.35]) put(new THREE.Mesh(new THREE.PlaneGeometry(0.66, 2.1), new THREE.MeshBasicMaterial({ color: '#d9a35a' })), len / 2 + dx, 0.34, 1.2);
+    for (const dx of [-0.08, 0.08]) put(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.05), M('#c7ccd0')), len / 2 + dx, 0.38, 1.1);                                // door handles
+    for (let i = 0; i < 2; i++) put(new THREE.Mesh(new THREE.BoxGeometry(W * 0.33, 0.14, 0.5 - i * 0.2), M('#5b5953')), len / 2, 0.6 + i * 0.3, 0.07 + i * 0.14); // steps
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.95, 0.4), M('#1a1816')), len / 2, 0.2, 3.35);                                                                // dark sign box
+    const sg = canvasTex(THREE, len, 0.95, 80, (g) => { g.save(); g.scale(1, -1); g.textAlign = 'center'; g.fillStyle = '#e8c36a'; g.font = '0.16px Georgia'; g.fillText('CAF\u00c9 \u00b7 BAR', len * 0.4, -0.78); g.fillStyle = '#f2b51f'; g.font = 'bold 0.56px Georgia'; g.fillText('AMPHORA', len * 0.4, -0.3); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.95), new THREE.MeshBasicMaterial({ map: sg, transparent: true })), len / 2, 0.42, 3.35);
+    const sky = canvasTex(THREE, 0.6, 0.6, 80, (g) => { R(g, 0, 0, 0.6, 0.6, '#c8202b'); R(g, 0, 0, 0.6, 0.22, '#1f4fb0'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.14px Arial'; g.textAlign = 'center'; g.fillText('sky', 0.3, -0.12); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ map: sky })), len - 0.5, 0.42, 3.35);
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Cafe-Bar Amphora', custom: 'amphora', hand: true, at: [-263.6, 464.9], len: 9, h: 3.6 },
   { name: 'TARGOBANK', custom: 'targobank', hand: true, at: [81.4, 127.5], len: 7, h: 3.6 },
   { name: 'Santander Bank', custom: 'santander', hand: true, at: [81.4, 119.9], len: 6.5, h: 3.6 },
   { name: 'Cafe & More am Marktplatz', custom: 'cafemore', hand: true, at: [-62.5, 128.6], len: 8, h: 3.6 },
@@ -1335,7 +1362,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=7';
+import AUTO from './shops_auto.js?v=8';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],

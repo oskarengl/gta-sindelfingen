@@ -189,3 +189,6 @@ Custom `santander` at the real position (81.4, 119.9); the old auto entry at (41
 
 ## TARGOBANK, Boeblinger Str. 3 (Maps photos 07/2017, 08/2020, viewed only)
 Custom `targobank`: taupe sign panel with TARGO/X/BANK lettering, black-framed glass with blue posters and blue foot strip, glass door, beige stone pilasters. Placed at (81.4, 127.5) on the next wall south of Santander; Santander shortened to len 6.5. Auto entry removed. Chrome froze again when paging photos, so only the first photo was used.
+
+## Cafe-Bar Amphora (Maps photo 07/2026, viewed only)
+Custom `amphora` at the Maps pin (-263.6, 464.9); the old auto entry (-251.4, 445.8) was ~22 m off and removed. Black-framed lit glazing with a double door and two steps, dark sign box with yellow AMPHORA lettering, red/blue sky box. Skipped this round (interior or closed only): TEDi, Intersport Klotz (interior panos only), Taverna der Grieche (closed), Pizzeria La Fontana (interior only, listed as closed). Street View pano URL with source=outdoor still returns business interiors in the pedestrian zone.
