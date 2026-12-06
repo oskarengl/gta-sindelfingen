@@ -1835,6 +1835,38 @@ const CUSTOM = {
       const f = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.4, 0.1), M('#2a2c2f')); f.position.set(p[0], y0 + 0.2, p[1]); f.rotation.y = rot; grp.add(f); }
     return grp;
   },
+  // Röhm Buch und Büro, Marktplatz (Maps photos 2020/2021/2025, viewed only): ground floor of beige and grey-green vertical tile stripes,
+  // big steel-framed display window on the left, wide glass entrance with grey metal "röhm" letters on a light board and a round porthole
+  // window above, teal feather flag, postcard spinner and A-boards on the cobbled pavement.
+  roehm(env, spec) {
+    const { THREE, scene, terrH, addCircle } = env, grp = new THREE.Group(); scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len || 12, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const H = 3.6, tex = canvasTex(THREE, len, H, 60, (g) => {
+      R(g, 0, 0, len, H, '#d4cfbd');
+      for (let x = 0; x < len; x += 0.45) R(g, x, 0, x + 0.45, 3.3, (Math.floor(x / 0.45) % 2) ? '#c6c2ae' : '#aebaa9');
+      R(g, 0, 3.3, len, H, '#e6dfc4');                                                    // cream cornice
+      const a = 0.4, b = len * 0.46;                                                       // left display window
+      R(g, a, 0.5, b, 3.05, '#8a8f94'); R(g, a + 0.1, 0.6, b - 0.1, 2.95, '#32414d'); R(g, (a + b) / 2 - 0.04, 0.6, (a + b) / 2 + 0.04, 2.95, '#8a8f94');
+      R(g, a + 0.2, 0.7, (a + b) / 2 - 0.12, 2.8, '#e8c88a'); R(g, (a + b) / 2 + 0.12, 0.7, b - 0.2, 2.8, '#d8b878');
+      R(g, a + 0.5, 1.2, a + 1.3, 1.9, '#7ec04a'); R(g, b - 1.4, 1.1, b - 0.6, 1.8, '#d85a4a');   // posters
+      const c = len * 0.54, d = len * 0.9;                                                // entrance
+      R(g, c, 0.0, d, 2.9, '#8a8f94'); R(g, c + 0.1, 0.0, d - 0.1, 2.8, '#e0b872'); R(g, (c + d) / 2 - 0.04, 0.0, (c + d) / 2 + 0.04, 2.8, '#8a8f94');
+      R(g, c - 0.1, 2.95, d + 0.1, 3.5, '#dcd9cf');                                         // sign board
+      g.save(); g.scale(1, -1); g.fillStyle = '#7c8186'; g.textAlign = 'center'; g.font = 'bold 0.4px Arial'; g.fillText('röhm', (c + d) / 2, -3.08); g.restore();
+      g.fillStyle = '#e9e6d8'; 
+    });
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: tex })); put(pl, len / 2, 0.08, H / 2);
+    // teal feather flag, postcard spinner, A-boards
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.8), new THREE.MeshLambertMaterial({ color: '#1f9aa0', side: THREE.DoubleSide })); put(fl, len * 0.93, 0.9, 2.3);
+    const fp = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.4, 6), M('#444')); put(fp, len * 0.93, 0.9, 1.2);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.6, 0.6), M('#b8a88a')); put(sp, len * 0.8, 0.9, 0.8); addCircle && addCircle(...at(len * 0.8, 0.9), 0.4);
+    for (const u of [len * 0.5, len * 0.97]) { const ab = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.06), M('#e7e3d6')); put(ab, u, 1.1, 0.45); ab.rotation.x = -0.1; }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -1924,6 +1956,7 @@ export const SHOPS = [
   { name: 'Kreissparkasse Böblingen', custom: 'sparkasse', cover: true, sign: 'Kreissparkasse Böblingen', sub: '', hand: true, at: [-0.9, 69.2], len: 10, h: 3.6, fascia: '#e9e9e7', text: '#d6101c', textLit: '#ff3a44', frame: '#2a2e33', glassFrame: '#2a2e33', pil2: '#d8d8d4', glass: ['#9fb4c8', '#6f8aa4', '#33475c'], glow: 0.6, signH: 0.9, bayW: 3.2, door: 0.72, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.42, tables: 0 },
   { name: 'KFC', custom: 'kfc', hand: true, cover: true, at: [269.8, 632.2], len: 12 },
   { name: 'Vince & Rob Hairstyling', custom: 'vince', hand: true, cover: true, at: [-159.6, 111.0], len: 9 },
+  { name: 'Röhm Buch und Büro', custom: 'roehm', hand: true, cover: true, at: [-61.9, 93.3], len: 12 },
   { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#16171a", "text": "#e8d8a8", "textLit": "#ffe9a8", "glass": ["#7a4fd0", "#43257e", "#1a0f33"], "tableCol": "#222", "chairCol": "#6a5a7a", "tables": 0, "bayW": 4.6, "frame": "#0f1012", "glassFrame": "#0f1012", "fontFamily": "Arial, sans-serif", "weight": "600"},
   { name: 'Indian Palace', custom: 'indianpalace', at: [576.9, 4.5], len: 9, h: 3.4, hand: true },
@@ -1964,7 +1997,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=28';
+import AUTO from './shops_auto.js?v=29';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],

@@ -244,3 +244,5 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Vince & Rob Hairstyling (Untere Vorstadt, next to Celebre): white ground floor on black plinth, poster window, shelf window under black sign board, door, mannequin window, round orange bench. Street View 2017. Celebre itself is interior-only on Maps (kept auto). v237.
 
 - Skipped (interior/arcade only): 3 Mohren, KOA Cafe Bar, Mr. Eis (Stern-Center arcade). Not yet checked: Restaurant Adria.
+
+- Roehm Buch und Buero (Marktplatz): grey-green/beige tile stripes, steel display window, glass entrance under grey roehm board, teal flag, postcard spinner, A-boards. Maps photos 2020-2025. v239. Remaining auto candidates in old town: Kreissparkasse (-0.9,68.2), Gert Held (-9.4,-9), Mornhinweg Metzgerei (-16.3,-16.4), Koerber Optik (1.5,12.5), Ami Friseur (14.3,28.2), Intersport Klotz (-275.9,85.1), Staufer-/Stern-Apotheke.
