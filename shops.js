@@ -1867,6 +1867,30 @@ const CUSTOM = {
     for (const u of [len * 0.5, len * 0.97]) { const ab = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.06), M('#e7e3d6')); put(ab, u, 1.1, 0.45); ab.rotation.x = -0.1; }
     return grp;
   },
+  // Hotel Post, Bahnhofstrasse corner (Maps photo 10/2020 + Street View 2023, viewed only): cream corner house with grey-green shutters,
+  // ground floor of three small windows with white sills and a brown wooden "POST" board with cream lettering, vertical white "HOTEL"
+  // blade sign at the corner, copper-coloured cornice band above the ground floor, arched side windows.
+  hotelpost(env, spec) {
+    const { THREE, scene, terrH, addCircle } = env, grp = new THREE.Group(); scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len || 12, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const H = 3.7, tex = canvasTex(THREE, len, H, 60, (g) => {
+      R(g, 0, 0, len, H, '#f1eddf'); R(g, 0, 0, len, 0.35, '#c9c4b2');
+      R(g, 0, 3.45, len, 3.7, '#b8734a');                                                        // copper cornice band
+      const n = Math.max(3, Math.round(len / 2.6));
+      for (let i = 0; i < n; i++) { const cx = (i + 0.5) * len / n; R(g, cx - 0.55, 0.7, cx + 0.55, 1.95, '#f8f6ee'); R(g, cx - 0.48, 0.77, cx + 0.48, 1.9, '#27323a'); R(g, cx - 0.02, 0.77, cx + 0.02, 1.9, '#f8f6ee'); R(g, cx - 0.65, 0.63, cx + 0.65, 0.73, '#fbfaf5'); }
+      R(g, len * 0.1, 2.1, len * 0.5, 2.75, '#5a3a22');
+      g.save(); g.scale(1, -1); g.fillStyle = '#efe6cc'; g.textAlign = 'center'; g.font = 'bold 0.4px Georgia'; g.fillText('HOTEL POST', len * 0.3, -2.3); g.restore();
+    });
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: tex })); put(pl, len / 2, 0.08, H / 2);
+    // vertical HOTEL blade sign
+    const bs = canvasTex(THREE, 0.4, 1.6, 100, (g) => { R(g, 0, 0, 0.4, 1.6, '#f4f4f0'); g.save(); g.translate(0.2, 0.8); g.rotate(-Math.PI / 2); g.scale(1, -1); g.fillStyle = '#2a2e33'; g.textAlign = 'center'; g.font = 'bold 0.2px Arial'; g.fillText('H O T E L', 0, 0.07); g.restore(); });
+    const bm = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 1.6), new THREE.MeshLambertMaterial({ map: bs, side: THREE.DoubleSide })); put(bm, len - 0.3, 0.7, 3.0); bm.rotation.y = ry + Math.PI / 2;
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -1957,6 +1981,7 @@ export const SHOPS = [
   { name: 'KFC', custom: 'kfc', hand: true, cover: true, at: [269.8, 632.2], len: 12 },
   { name: 'Vince & Rob Hairstyling', custom: 'vince', hand: true, cover: true, at: [-159.6, 111.0], len: 9 },
   { name: 'Röhm Buch und Büro', custom: 'roehm', hand: true, cover: true, at: [-61.9, 93.3], len: 12 },
+  { name: 'Hotel Post', custom: 'hotelpost', hand: true, cover: true, at: [-79.5, 212.1], len: 12 },
   { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#16171a", "text": "#e8d8a8", "textLit": "#ffe9a8", "glass": ["#7a4fd0", "#43257e", "#1a0f33"], "tableCol": "#222", "chairCol": "#6a5a7a", "tables": 0, "bayW": 4.6, "frame": "#0f1012", "glassFrame": "#0f1012", "fontFamily": "Arial, sans-serif", "weight": "600"},
   { name: 'Indian Palace', custom: 'indianpalace', at: [576.9, 4.5], len: 9, h: 3.4, hand: true },
@@ -1997,7 +2022,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=29';
+import AUTO from './shops_auto.js?v=30';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],

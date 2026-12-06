@@ -248,3 +248,5 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Roehm Buch und Buero (Marktplatz): grey-green/beige tile stripes, steel display window, glass entrance under grey roehm board, teal flag, postcard spinner, A-boards. Maps photos 2020-2025. v239. Remaining auto candidates in old town: Kreissparkasse (-0.9,68.2), Gert Held (-9.4,-9), Mornhinweg Metzgerei (-16.3,-16.4), Koerber Optik (1.5,12.5), Ami Friseur (14.3,28.2), Intersport Klotz (-275.9,85.1), Staufer-/Stern-Apotheke.
 
 - Kreissparkasse Marktplatz was already built earlier (custom 'sparkasse'); duplicate attempt reverted. Irene Georgii also exists. Before researching a shop, grep shops.js for the name AND address.
+
+- Hotel Post (Bahnhofstrasse corner, auto 'Gasthof Post'): cream ground floor with small white-sill windows, brown HOTEL POST board, copper band, vertical HOTEL blade sign. Maps photo 2020 + Street View 2023. Note: LoD2 buildings already have shuttered windows and a dark floor ledge slab around 3.5 m - design signs below it. v242.
