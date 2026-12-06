@@ -95,3 +95,5 @@ Findings so far
 - Kasa Bar & Restaurant (Maichingen, ex-Bierstadel; Maps photo 04/2022): custom `kasa` — white plaster, orange corner pier, dark canopy with green neon script sign, round brewery logo, satellite dish. Only one exterior photo existed. Pin sits on the south wall (overhead shot confirmed).
 
 - GSV Maichingen (Vereins-Gaststaette, Sportanlage Allmend; Maps photos 2017/2020): custom `gsv` — white oval "Restaurant" sign on two green posts over a beer-plaque row (Dinkel/Sanwald/Erdinger/Koenig Ludwig), wood door in green glass entrance, dark-green steps with rail, planter. pickWall chose the north (road) wall correctly. Canvas lesson: in canvasTex higher y = higher on screen (text needs scale(1,-1)).
+
+- Skipped (interior-only galleries, no exterior photo/Street View): Cafe Lagano (interior; the Street View hit is "Hairsalon by Doli" interior), Kramers Stueble (restaurant inside Hotel Erikson). Mr. Eis, Devran, GEERS, Casa Vecchia etc. were already hand-modelled from photos in earlier rounds.
