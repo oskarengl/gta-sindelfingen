@@ -1326,6 +1326,35 @@ const CUSTOM = {
     put(aw, wx(2), 0.7, 2.95); aw.rotation.x = 0.0;
     return grp;
   },
+  // Valentino Haircompany, Untere Vorstadt 4 (Maps photo 12/2023, viewed only): white plaster front on a black stone plinth, light-grey sign panel with black
+  // "VALENTINO HAIRCOMPANY" and a round VH monogram, big white-mullioned windows (left one with a portrait poster, frosted stripes on the lower panes),
+  // glass door at the right with a black step.
+  valentino(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const WH = '#f1f0ec', BLK = '#17181a', doorW = 1.3, winW = (len - doorW - 0.9) / 2;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.75, 0.2), M(BLK)), len / 2, 0.12, 0.38);                                       // black stone plinth
+    const winTex = (poster) => canvasTex(THREE, winW, 2.2, 70, (g) => { R(g, 0, 0, winW, 2.2, WH); const gr = g.createLinearGradient(0, 2.1, 0, 0); gr.addColorStop(0, '#b8c4c6'); gr.addColorStop(1, '#66777b'); R(g, 0.08, 0.08, winW - 0.08, 2.12, gr);
+      R(g, 0.08, 1.6, winW - 0.08, 1.66, WH); for (let k = 1; k < 3; k++) R(g, k * winW / 3 - 0.03, 0.08, k * winW / 3 + 0.03, 2.12, WH);   // mullions + transom
+      R(g, 0.08, 0.5, winW - 0.08, 1.05, 'rgba(240,244,244,0.55)');                                                      // frosted band
+      if (poster) { R(g, winW * 0.07, 0.3, winW * 0.07 + 0.78, 1.45, '#d9d9d6'); g.fillStyle = '#3a3a3a'; g.beginPath(); g.ellipse(winW * 0.07 + 0.39, 1.0, 0.22, 0.3, 0, 0, 7); g.fill(); R(g, winW * 0.07 + 0.2, 0.3, winW * 0.07 + 0.58, 0.7, '#555'); }
+      g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.8, 0.1); g.lineTo(0.3, 2.1); g.lineTo(0.1, 2.1); g.fill(); });
+    [0, 1].forEach((i) => put(new THREE.Mesh(new THREE.PlaneGeometry(winW, 2.2), new THREE.MeshLambertMaterial({ map: winTex(i === 0) })), 0.3 + winW / 2 + i * (winW + 0.15), 0.2, 1.95));
+    const du = len - doorW / 2 - 0.15;
+    put(new THREE.Mesh(new THREE.PlaneGeometry(doorW, 2.45), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, doorW, 2.45, 60, (g) => { R(g, 0, 0, doorW, 2.45, WH); const gr = g.createLinearGradient(0, 2.4, 0, 0); gr.addColorStop(0, '#9fb0b3'); gr.addColorStop(1, '#4e5f63'); R(g, 0.08, 0.08, doorW - 0.08, 2.3, gr); R(g, 0.08, 0.9, doorW - 0.08, 1.2, 'rgba(240,244,244,0.5)'); R(g, doorW - 0.25, 1.0, doorW - 0.2, 1.4, '#c9ccd0'); }) })), du, 0.2, 1.4);
+    put(new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.4, 0.18, 0.7), M(BLK)), du, 0.5, 0.09);                                       // step
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, 0.12), M(WH)), len / 2, 0.1, 3.3);                                          // plaster band above windows
+    const sw = Math.min(len - 0.6, 5.4);
+    put(new THREE.Mesh(new THREE.BoxGeometry(sw, 0.85, 0.16), new THREE.MeshLambertMaterial({ color: '#c8c9cb' })), len - sw / 2 - 0.2, 0.2, 3.65);   // sign panel
+    const lg = canvasTex(THREE, sw - 0.1, 0.8, 90, (g) => { const W = sw - 0.1; R(g, 0, 0, W, 0.8, '#d4d5d7'); g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.fillStyle = '#1b1c1e'; g.strokeStyle = '#1b1c1e'; g.lineWidth = 0.03; g.beginPath(); g.arc(0.5, -0.4, 0.28, 0, 7); g.stroke(); g.font = 'bold 0.2px Georgia, serif'; g.textAlign = 'center'; g.fillText('VH', 0.5, -0.4);
+      g.textAlign = 'left'; g.font = 'bold 0.22px "Arial Black", Arial, sans-serif'; g.fillText('VALENTINO HAIRCOMPANY', 0.95, -0.4); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(sw - 0.1, 0.8), new THREE.MeshBasicMaterial({ map: lg })), len - sw / 2 - 0.2, 0.3, 3.65);
+    return grp;
+  },
   // Final Cut Barbershop (Maps photo 11/2021, viewed only): long black sign band with glowing white-blue "FINAL CUT BARBERSHOP" and the line
   // "CUT | SHAVE | TRIM", wide glass front in thin dark frames (narrow left panel, big centre panel, right panel) with a warm lit interior,
   // dark glossy tile piers, barber chairs and a back bar visible inside.
@@ -1501,6 +1530,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Valentino Haircompany', custom: 'valentino', hand: true, at: [-151.0, 115.5], len: 7.5, h: 3.6 },
   { name: 'Final Cut Barbershop', custom: 'finalcut', hand: true, at: [-111.0, 147.3], len: 7.5, h: 3.6 },
   { name: 'Mieder Müller', custom: 'mieder', hand: true, at: [-91.8, 38.5], len: 9.6, h: 3.6 },
   { name: 'Hohl Optik', custom: 'hohl', hand: true, at: [-92.2, -56.5], len: 12, h: 3.6 },
