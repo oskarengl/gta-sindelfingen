@@ -38,3 +38,5 @@ Findings so far
 - Placement trick that fixed Alpi's Bowl and Mikel Coffee: shoot a 36 m overhead (`__dev.shots([[n,[x,36,z],[x,0,z]]])`), find the building wall that faces the real street, convert pixel offset to metres (≈ 0.027 m/px at 30 m, 0.04 m/px at 45 m; image up = -z) and move the spec's `at` there. Mikel also needed h 3.2 so the sign sits under the first-floor slab.
 
 - Alpi's Bowl, Mikel Coffee, Devran Kebap done (see commits). Friends Cafe-Bar (Calwer Str. 16): sits inside Hotel Sindelfingen City (pano at its pin is the hotel's seminar room), interior photos only (wood-slat bar, amber pendant lamps) — no exterior reference, left on the auto spec.
+
+- KOA Café & Bar (Ziegelstraße 17): interior only (black bar, gold neon "KOA", dark grey chairs). Street View at the pin (Planiestraße corner) shows the neighbouring blue "Kebap" shop, not KOA's front. Left on the auto spec. Next candidates: Casa Vecchia zum Hirsch, Kramer's Stüble, Bistro Planie, Boso's Imbiss, Ciao Giulia, Pizzeria Italvino, Bier Bar Ethno, Einfach Brot.
