@@ -569,7 +569,7 @@ function buildLGLRoads() {
   const kerb = new Acc(), road = new Acc(), marks = new Acc(), paved = new Acc();
   const asphalt = lin('#5c5e62'), asphaltBig = lin('#535559'), side = lin('#9a958c'), line = lin('#ecebe4');
   // footways, pedestrian streets, steps and squares: paving stones; park paths and tracks: gravel
-  const PAVE = { footway: lin('#b3aa9c'), pedestrian: lin('#bdb3a3'), steps: lin('#a9a397'), cycleway: lin('#9d8f88'), path: lin('#a8997f'), track: lin('#9c8c72') };
+  const PAVE = { footway: lin('#a9a7a1'), pedestrian: lin('#9c9a95'), steps: lin('#a09e98'), cycleway: lin('#9d8f88'), path: lin('#a8997f'), track: lin('#9c8c72') };
   for (const a of CITY.areas) if (a.k === 'plaza' && a.pts.length >= 3) {
     const tris = THREE.ShapeUtils.triangulateShape(a.pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
     for (const [i, j, k] of tris) fineTri(paved, a.pts[i], a.pts[j], a.pts[k], 0.06, PAVE.pedestrian);
@@ -3992,7 +3992,7 @@ function buildCity() {
 
   // areas
   const AREA = { grass: ['#7fae5c', 0.02], wood: ['#55803d', 0.025], scrub: ['#6f9248', 0.022], pitch: ['#5f9e4c', 0.03], cemetery: ['#78a060', 0.02],
-                 garden: ['#86a95e', 0.02], water: ['#4b84b8', 0.035], plaza: ['#cbc2b2', 0.05] };
+                 garden: ['#86a95e', 0.02], water: ['#4b84b8', 0.035], plaza: ['#9c9a95', 0.05] };
   for (const a of CITY.areas) {
     if (a.pts.length < 3) continue;
     const [hex, y] = AREA[a.k] || AREA.grass;
