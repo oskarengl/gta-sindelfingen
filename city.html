@@ -3837,6 +3837,43 @@ function trampolineJump(dt) {
   p.needsUpdate = true;
   return T.jy;
 }
+// ---- Vordere Halde 18 (LGL spDis), one of Oskar's places. Reference (viewed, not saved): Street View 07/2023. White
+// three-storey block with a brown tiled hipped roof, white windows with roller-shutter boxes, a grey plinth, the stair
+// tower as a full-height glass-block wall laid in a dark diamond mosaic with the entrance at its foot, and an ochre
+// end section. Blue house-number sign "18" and a letterbox by the door.
+function vordereHalde18() {
+  // the street face (west): wall A (north part, white with windows) has the stair tower at its south end; wall B (south
+  // part, set forward) is the ochre section. Street View, left to right: white | glass-block stair | ochre.
+  const SW = 1.7, isA = (W) => Math.abs(W.o[0] + 206.8) < 0.6 && Math.abs(W.o[1] + 775.7) < 0.6 && W.ux[1] > 0.9;
+  const isB = (W) => Math.abs(W.o[0] + 210.1) < 0.6 && Math.abs(W.o[1] + 768.9) < 0.6 && W.ux[1] > 0.9;
+  const stairC = (W) => W.L - SW / 2 - 0.25, inStair = (W, cx, w = 0) => isA(W) && Math.abs(cx - stairC(W)) < SW / 2 + w / 2 + 0.25;
+  const rows = [0.95, 3.75, 6.55].map((y) => ({ y, h: 1.3, w: 1.25, bay: 2.9, frame: '#f7f7f4', sillCol: '#e9e9e4', reveal: '#cfcfca', when: (W) => W.top > y + 1.6, skip: (W, cx) => inStair(W, cx, 1.25) }));
+  restyle('DEBW_001000spDis', { name: 'Vordere Halde 18', seed: 18, wall: { kind: 'plaster', col: '#f2f1ec', noise: '120,118,110' },
+    zones: [{ y0: -2, y1: 0.62, mat: { kind: 'concrete', col: '#8e9093' } }],
+    rows, doors: [],
+    paint: (g, W) => {
+      // roller-shutter boxes over every window, some shutters half down
+      let k = 0; for (const [cx, y, w, h] of W.wins || []) { box2(g, cx - w / 2 - 0.04, y + h + 0.02, cx + w / 2 + 0.04, y + h + 0.22, '#e4e2dc');
+        if ((k++ * 7 + Math.round(cx * 3)) % 5 === 0) { box2(g, cx - w / 2 + 0.07, y + h * 0.55, cx + w / 2 - 0.07, y + h - 0.02, '#b9bcbf'); g.fillStyle = 'rgba(0,0,0,0.18)'; for (let yy = y + h * 0.55; yy < y + h; yy += 0.06) g.fillRect(cx - w / 2 + 0.07, yy, w - 0.14, 0.012); } }
+      if (isB(W)) { g.save(); g.globalCompositeOperation = 'multiply'; box2(g, 0, 0.62, W.L, W.top, '#ecd396'); g.restore(); }
+      if (!isA(W)) return;
+      // glass-block stair wall: white blocks, dark ones in a diamond lattice
+      const c = stairC(W), x0 = c - SW / 2, x1 = c + SW / 2, ya = 2.75, yb = W.top - 0.45, bs = 0.19;
+      box2(g, x0 - 0.12, 0.62, x1 + 0.12, W.top, '#ecebe6');
+      box2(g, x0, ya, x1, yb, '#9aa1a6');
+      for (let j = 0, y = ya + 0.01; y + bs < yb; j++, y += bs) for (let i = 0, x = x0 + 0.01; x + bs < x1 + 0.005; i++, x += bs) {
+        const dk = ((i + j) % 6 === 0) || (((i - j) % 6 + 6) % 6 === 0) || (j % 6 === 3 && i % 6 === 3);
+        g.fillStyle = dk ? '#2b3036' : ((i * 5 + j * 3) % 7 ? '#e8eef0' : '#d6e0e5'); g.fillRect(x, y, bs - 0.025, bs - 0.025);
+        if (!dk) { g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(x + 0.02, y + bs - 0.07, 0.05, 0.04); } }
+      // entrance at the foot: grey door with side light, small canopy, house number, letterbox
+      box2(g, c - 0.65, 0.62, c + 0.65, 2.55, '#5c6166'); box2(g, c - 0.58, 0.62, c + 0.2, 2.45, '#7c8288'); box2(g, c + 0.27, 0.75, c + 0.58, 2.45, '#9fb2bf');
+      box2(g, c - 0.5, 1.0, c + 0.12, 2.2, '#a9bac5'); box2(g, c + 0.05, 1.45, c + 0.1, 1.65, '#d0d0cc');
+      box2(g, c - 0.85, 2.55, c + 0.85, 2.7, '#d2d2cd');
+      box2(g, c - 1.12, 1.85, c - 0.82, 2.08, '#1d4f9c'); g.save(); g.translate(c - 0.97, 1.89); g.scale(1, -1); g.font = 'bold 0.17px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = '#fff'; g.fillText('18', 0, 0); g.restore();
+      box2(g, c - 1.25, 1.0, c - 0.8, 1.6, '#c4c7ca'); for (let r = 0; r < 3; r++) box2(g, c - 1.21, 1.08 + r * 0.17, c - 0.84, 1.12 + r * 0.17, '#555a5f');   // letterbox bank
+    },
+    roof: { kind: 'brown' } });
+}
 function buildRestyled() {
   powerPylons();
   supermarkets();
@@ -3844,6 +3881,7 @@ function buildRestyled() {
   carWash();
   transformerBox();
   buildTrampoline();
+  vordereHalde18();
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.

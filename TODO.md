@@ -35,7 +35,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - [x] 21. (not in OSM; placed on the light square in the aerial photo at (393.5, -185.5), 7 m from the tree between the car park and the hall: in-ground, black mat, blue padding, the mat dips on landing; walk on and you bounce ~1.6 m, hold Space on landing to go up to ~5 m. window.__TRAMP) **Trampoline** near the Stadthalle (square between the car park and the hall, near a tree): a working trampoline.
 
 ## F. Places that matter to Oskar: extra detailed, accurate to reality and good-looking
-- [ ] 22. **Vordere Halde 18**
+- [x] 22. **Vordere Halde 18** (done: `vordereHalde18()`, white block, glass-block stair mosaic, ochre end, brown roof, shutters, "18" sign)
 - [ ] 23. **Brucknerstraße 20**
 - [ ] 24. **Gottlieb-Daimler-Schule 2**
 - [ ] 25. **Realschule am Goldberg**
