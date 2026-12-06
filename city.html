@@ -4152,6 +4152,72 @@ function realschuleGoldberg() {
   }
   RSG.canopy = { yT, cols: done.length };
 }
+// ---- Grundschule Königsknoll (LGL spAqO + low wing spCeF), one of Oskar's places. Reference (viewed, not saved): Google
+// Maps photos 2019-2023. White modernist cubes with flat roofs: a ribbon of dark-framed windows with grey blinds on the
+// upper floor, the ground floor set back and glazed behind white pillars, and a windowless white block rising above.
+// On the asphalt yard: a big pale stone sculpture with an arch through it on a low plinth, and a red rope-net climbing
+// pyramid.
+const KKS = (window.__KKS = { walls: [] });
+function koenigsknollSchool() {
+  for (const id of ['DEBW_001000spAqO', 'DEBW_001000spCeF']) {
+    const bi = findBuilding(id); if (bi < 0) continue; const g0 = LGL.list[bi].g;
+    const base = (W) => W.base ??= Math.max(0, ...[0.08, 0.5, 0.92].map((f) => terrH(W.o[0] + W.ux[0] * W.L * f + W.n[0] * 1.5, W.o[1] + W.ux[1] * W.L * f + W.n[1] * 1.5) - g0));
+    restyle(bi, { name: 'Grundschule Königsknoll', seed: 26, wall: { kind: 'plaster', col: '#f3f3f0', noise: '225,225,220' },
+      rows: [], doors: [],
+      paint: (g, W) => {
+        const b0 = base(W), H = W.top - b0; KKS.walls.push({ id, o: W.o, n: W.n, L: W.L, top: W.top, b0 });
+        if (b0 > 0.3) box2(g, 0, -2, W.L, b0, '#c9c9c4');
+        if (W.L < 5 || H < 2.6) return;
+        const m = W.L > 14 ? 1.0 : 0.6;
+        // ground floor: dark glazing in white frames, a shadow band where the upper floor overhangs, white pillars
+        if (H > 3.3) {
+          box2(g, m, b0 + 0.05, W.L - m, b0 + 2.75, '#d9dad6');
+          const n = Math.max(1, Math.round((W.L - 2 * m) / 1.5));
+          for (let k = 0; k < n; k++) { const a = m + (W.L - 2 * m) * k / n + 0.06, b = m + (W.L - 2 * m) * (k + 1) / n - 0.06; box2(g, a, b0 + 0.12, b, b0 + 2.68, '#27313a');
+            const gr = g.createLinearGradient(0, b0, 0, b0 + 2.7); gr.addColorStop(0, 'rgba(130,150,165,0.06)'); gr.addColorStop(1, 'rgba(170,190,205,0.45)'); g.fillStyle = gr; g.fillRect(a, b0 + 0.12, b - a, 2.56); }
+          g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, b0 + 2.75, W.L, 0.5);
+          if (W.L > 9) for (let u = 2.2; u < W.L - 1; u += 4.5) box2(g, u - 0.17, b0, u + 0.17, b0 + 3.2, '#f6f6f3');
+          if (W.L > 12) { const dc = W.L * 0.5; box2(g, dc - 1.1, b0 + 0.05, dc + 1.1, b0 + 2.45, '#e6e7e4'); box2(g, dc - 1.0, b0 + 0.1, dc - 0.04, b0 + 2.38, '#3b4752'); box2(g, dc + 0.04, b0 + 0.1, dc + 1.0, b0 + 2.38, '#3b4752'); }
+        }
+        // upper floor: a ribbon of dark-framed windows with grey blinds above, grey spandrel below
+        if (H > 6.2 && W.L > 6) {
+          const y = b0 + 3.95, h = 1.55;
+          box2(g, m, y - 0.35, W.L - m, y, '#b9bbbc');
+          box2(g, m, y, W.L - m, y + h, '#4a5055');
+          const n = Math.max(1, Math.round((W.L - 2 * m) / 1.3));
+          for (let k = 0; k < n; k++) { const a = m + (W.L - 2 * m) * k / n + 0.06, b = m + (W.L - 2 * m) * (k + 1) / n - 0.06; box2(g, a, y + 0.06, b, y + h - 0.06, '#26313a');
+            const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(130,150,165,0.06)'); gr.addColorStop(1, 'rgba(170,190,205,0.45)'); g.fillStyle = gr; g.fillRect(a, y + 0.06, b - a, h - 0.12);
+            if ((k * 7 + Math.round(W.L)) % 3 === 0) { box2(g, a, y + h * 0.35, b, y + h - 0.06, '#9ea3a6'); g.fillStyle = 'rgba(255,255,255,0.2)'; for (let yy = y + h * 0.35; yy < y + h; yy += 0.07) g.fillRect(a, yy, b - a, 0.02); } }
+          box2(g, m - 0.05, y + h, W.L - m + 0.05, y + h + 0.15, '#d4d5d2');
+        }
+        box2(g, 0, W.top - 0.25, W.L, W.top, '#e2e2de'); box2(g, 0, W.top - 0.28, W.L, W.top - 0.25, 'rgba(0,0,0,0.15)');   // roof edge
+      },
+      roof: { kind: 'gravel', tint: '#a3a39e' } });
+  }
+  // the stone sculpture with an arch through it, on a low concrete plinth
+  const stone = new THREE.MeshLambertMaterial({ color: '#d2cbbd' });
+  { const x = 1171, z = -57, y = terrH(x, z), G = new THREE.Group(); G.position.set(x, y, z); G.rotation.y = 0.5; G.scale.setScalar(1.3);
+    const pl = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.45, 3.6), new THREE.MeshLambertMaterial({ color: '#9c9b95' })); pl.position.y = 0.2; G.add(pl);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.62, 12, 24, Math.PI), stone); arch.position.y = 0.45; arch.scale.set(1, 1.35, 1.25); G.add(arch);
+    const geo = new THREE.IcosahedronGeometry(1, 4), P = geo.attributes.position;
+    for (let i = 0; i < P.count; i++) { const q = Math.sin(P.getX(i) * 3.1 + P.getY(i) * 5.3 + P.getZ(i) * 7.7) * 43758.5, f = 0.9 + 0.12 * (q - Math.floor(q)); P.setXYZ(i, P.getX(i) * f, P.getY(i) * f, P.getZ(i) * f); }
+    geo.computeVertexNormals();
+    for (const sx of [-1, 1]) { const foot = new THREE.Mesh(geo, stone); foot.scale.set(0.75, 0.9, 1.0); foot.position.set(sx * 1.1, 0.95, 0); G.add(foot); }
+    for (const o of G.children) { o.castShadow = true; o.receiveShadow = true; }
+    scene.add(G); addCircle(x, z, 2.2);
+  }
+  // red rope-net climbing pyramid: steel frame, net on the four faces
+  { const x = 1151, z = -71, y = terrH(x, z), S = 2.6, Hh = 4.2, G = new THREE.Group(); G.position.set(x, y, z); G.rotation.y = 0.3;
+    const red = new THREE.MeshLambertMaterial({ color: '#c3262a' }), corners = [[-S, -S], [S, -S], [S, S], [-S, S]];
+    const pole = (a, b, r, mat) => { const d = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), mat); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; G.add(m); };
+    const top = new THREE.Vector3(0, Hh, 0);
+    for (let k = 0; k < 4; k++) { const [ax, az] = corners[k], [bx, bz] = corners[(k + 1) % 4], A = new THREE.Vector3(ax, 0.05, az), B = new THREE.Vector3(bx, 0.05, bz);
+      pole(A, top, 0.06, red); pole(A, B, 0.05, red);
+      for (let t = 1; t < 7; t++) { const f = t / 7; pole(new THREE.Vector3().lerpVectors(A, top, f), new THREE.Vector3().lerpVectors(B, top, f), 0.018, red);
+        pole(new THREE.Vector3().lerpVectors(A, B, f), top, 0.018, red); } }
+    scene.add(G); addCircle(x, z, 2.4);
+  }
+}
 function buildRestyled() {
   powerPylons();
   supermarkets();
@@ -4163,6 +4229,7 @@ function buildRestyled() {
   brucknerstr20();
   gds2School();
   realschuleGoldberg();
+  koenigsknollSchool();
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.

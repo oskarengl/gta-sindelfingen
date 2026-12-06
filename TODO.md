@@ -39,7 +39,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - [x] 23. **Brucknerstraße 20** (done: `brucknerstr20()`, white flats, grey stair bay with entrance, roller shutters, dark brown roof, street hedge)
 - [x] 24. **Gottlieb-Daimler-Schule 2** (done: `gds2School()`, white block with ribbon windows and external blinds, entrance porch with X-doors and sign, roof railing, boulders on the forecourt)
 - [x] 25. **Realschule am Goldberg** (done: `realschuleGoldberg()`, washed concrete, red top ribbon, white middle ribbon, glazed ground floor behind red columns, LGL canopy block replaced by slab on red columns, fire stair)
-- [ ] 26. **Königsknoll-Grundschule**
+- [x] 26. **Königsknoll-Grundschule** (done: `koenigsknollSchool()`, white cubes, upper ribbon with blinds, glazed ground floor behind pillars, stone arch sculpture, red rope pyramid)
 - [ ] 27. **Freibad** (outdoor pool)
 - (his list may continue: add more addresses here)
 - [x] 28. **Roofs in general** (done 2026-12-06, first pass: roofs whose aerial photo is covered by trees or deep shadow (~390 of 7600) get our own roof - shader tiles on pitched faces, gravel on flat ones - in the roof's real colour snapped to a roof palette. `?photoroofs` = old look, `__ROOFS` = list. Not caught yet: a few pale grey-green roofs, e.g. by Ziegelstraße): the aerial-photo roof texture and our own walls sometimes don't go together. Where it looks bad, build our own roof instead.
