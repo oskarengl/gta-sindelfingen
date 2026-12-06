@@ -145,3 +145,6 @@ Custom `georgii`: dark-steel framed glass bays, navy sign plate with white scrip
 
 ## Schuhhaus Koch (Stiftstrasse 2, Chorherrenhaus)
 Custom `koch` (no addShop; free group): dark recessed doorway with oak lintel, brass sign bar, small oak-framed window, clothes rail with garments, wooden bench. Source: Street View 07/2023 plus Maps photo 10/2026 (view only). Facade faces west onto the lane (x about -101.6, z about -161.6). Bench back was flipped, fixed.
+
+## Skipped round 5: Blumenliebe Fink, Hohl Optik, Cafe Brunenberg, Baeckerei Keim, Stadtkiosk
+Fink: bouquets only. Hohl Optik: portrait only. Brunenberg: in Maichingen (outside building data). Keim: inside Stern Center mall. Stadtkiosk: Stern Center. Built this round from non-stores.md searches: Roehm, Firnrohr, Mornhinweg, Irene Georgii, Schuhhaus Koch.
