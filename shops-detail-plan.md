@@ -34,3 +34,5 @@ Findings so far
 - Mr. Eis canopy glitch fixed: awning is now `len-0.3` wide and `awningD` (1.0) deep instead of a fixed 1.5 m box.
 
 - Sehne (Untere Vorstadt) done from Maps photo (charcoal perforated-metal front, gold lettering). Alpi's Bowl (Wettbachstraße 12): Maps exterior photo (night: black sign band with orange "ALPI'S BOWL" + tagline, dark canopy, big glass front, dark shutters) is good, but at pin (-329.5,145.9) none of 4 camera sides + overhead showed the panel — block is a tangle of hip roofs with the original LoD2 coloured sign bands; hand spec reverted. Retry with a `wall` override. Devran Kebap shares Sangam's pin/wall (Gartenstraße 22/24) — stagger positions like Mr. Eis/House of Döner. Friends Cafe-Bar not started.
+
+- Placement trick that fixed Alpi's Bowl and Mikel Coffee: shoot a 36 m overhead (`__dev.shots([[n,[x,36,z],[x,0,z]]])`), find the building wall that faces the real street, convert pixel offset to metres (≈ 0.027 m/px at 30 m, 0.04 m/px at 45 m; image up = -z) and move the spec's `at` there. Mikel also needed h 3.2 so the sign sits under the first-floor slab.
