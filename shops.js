@@ -1283,6 +1283,49 @@ const CUSTOM = {
     const ap = at(len - 0.8, 1.9), ab = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.95, 0.05), M('#d9d4c6')); ab.position.set(ap[0], terrH(ap[0], ap[1]) + 0.5, ap[1]); ab.rotation.y = ry; grp.add(ab);
     return grp;
   },
+  // Hohl Optik, Planiestrasse 19 (Maps photos 10/2016, 12/2020, 06/2022, viewed only): white plaster house, three tall black steel-framed
+  // display windows, a red-lined recessed entrance up a few steps with a steel handrail, white sign panel with black "HOHL OPTIK" (red O),
+  // black vertical banners ("NACHTS BESSER SEHEN") with a red ring logo, round red ring blade sign, striped awnings over the right-hand window.
+  hohl(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const RED = '#d8231f', BLK = '#15171a', WH = '#f3f2ee';
+    const winW = (len - 3.2 - 0.9) / 3;
+    // three black-framed windows with a steel muntin grid and dark glass reflecting the street
+    const winTex = canvasTex(THREE, winW, 2.5, 70, (g) => { R(g, 0, 0, winW, 2.5, BLK); const gr = g.createLinearGradient(0, 2.5, 0, 0); gr.addColorStop(0, '#9fb0b8'); gr.addColorStop(0.5, '#5d6b73'); gr.addColorStop(1, '#2a3238'); R(g, 0.07, 0.07, winW - 0.07, 2.43, gr);
+      R(g, 0.07, 1.62, winW - 0.07, 1.66, BLK); R(g, winW / 2 - 0.02, 0.07, winW / 2 + 0.02, 2.43, BLK); R(g, 0.2, 0.3, winW - 0.2, 0.9, 'rgba(240,230,210,0.35)'); g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.9, 0.1); g.lineTo(0.3, 2.4); g.lineTo(0.1, 2.4); g.fill(); });
+    const doorU = 0.3 + 2 * (winW + 0.15) + 1.5, wx = (i) => i < 2 ? 0.3 + i * (winW + 0.15) + winW / 2 : doorU + 1.5 + 0.15 + winW / 2;
+    for (const i of [0, 1, 2]) {
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(winW, 2.5), new THREE.MeshLambertMaterial({ map: winTex })); put(w, wx(i), 0.2, 1.75);
+      put(new THREE.Mesh(new THREE.BoxGeometry(winW + 0.1, 0.3, 0.22), M('#e9e7e1')), wx(i), 0.14, 0.4);                            // plaster plinth
+    }
+    // red-lined recessed entrance with dark glass door
+    put(new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.9, 0.1), M(RED)), doorU, 0.13, 1.6);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.5), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 2.3, 2.5, 60, (g) => { R(g, 0, 0, 2.3, 2.5, BLK); R(g, 0.1, 0.1, 1.1, 2.4, '#3b4a52'); R(g, 1.2, 0.1, 2.2, 2.4, '#3b4a52'); R(g, 0.1, 1.9, 2.2, 2.4, '#d9cfa8'); g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.7, 0.1); g.lineTo(0.2, 2.4); g.lineTo(0.1, 2.4); g.fill(); }) })), doorU, 0.2, 1.5);
+    for (let k = 0; k < 3; k++) put(new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.15, 0.4), M(k === 2 ? '#d8231f' : '#cbc8c0')), doorU, 0.3 + (2 - k) * 0.4, 0.075 + k * 0.12);
+    // steel handrail along the steps
+    for (const du of [-1.45, 1.45]) put(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6), M('#c8ccd0')), doorU + du, 1.3, 0.55);
+    put(new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.04, 0.04), M('#c8ccd0')), doorU, 1.3, 1.0);
+    // white sign panel across the front, black wordmark with a red O above the entrance
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.95, 0.22), new THREE.MeshBasicMaterial({ color: WH })), len / 2, 0.12, 3.35);
+    const lg = canvasTex(THREE, 5.2, 0.9, 90, (g) => { R(g, 0, 0, 5.2, 0.9, WH); g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.font = '900 0.6px Arial Black, Arial, sans-serif'; const parts = ['H', 'O', 'H', 'L', ' ', 'O', 'P', 'T', 'I', 'K']; let x = 0.3; parts.forEach((p, ix) => { g.fillStyle = (ix === 1 || ix === 5) ? RED : BLK; g.fillText(p, x, -0.47); x += g.measureText(p).width + 0.04; }); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.9), new THREE.MeshBasicMaterial({ map: lg })), doorU + 0.5, 0.25, 3.35);
+    // black vertical banners with ring logo between the windows
+    for (const u of [0.3 + winW + 0.075, 0.3 + 2 * (winW + 0.15) - 0.075]) {
+      put(new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2.3), new THREE.MeshBasicMaterial({ map: canvasTex(THREE, 0.7, 2.3, 70, (g) => { R(g, 0, 0, 0.7, 2.3, BLK); g.strokeStyle = RED; g.lineWidth = 0.03; for (let r = 1; r <= 4; r++) { g.beginPath(); g.arc(0.35, 0.55, r * 0.07, 0, 7); g.stroke(); } g.save(); g.scale(1, -1); g.fillStyle = '#e8e6e0'; g.font = 'bold 0.095px Arial'; g.textAlign = 'center'; g.fillText('NACHTS BESSER', 0.35, -1.64); g.fillText('SEHEN', 0.35, -1.5); g.restore(); }) })), u, 0.3, 1.9);
+    }
+    // round red ring blade sign above the door, projecting from the wall
+    const bs = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.08, 24), new THREE.MeshBasicMaterial({ map: canvasTex(THREE, 1, 1, 64, (g) => { R(g, 0, 0, 1, 1, RED); g.strokeStyle = '#f6ecea'; g.lineWidth = 0.05; for (let r = 1; r <= 4; r++) { g.beginPath(); g.arc(0.5, 0.5, r * 0.11, 0, 7); g.stroke(); } }) }));
+    bs.rotation.x = Math.PI / 2; const bp = at(doorU - 2.3, 1.2); bs.position.set(bp[0], terrH(bp[0], bp[1]) + 3.2, bp[1]); bs.rotation.set(Math.PI / 2, 0, 0); const bg = new THREE.Group(); bg.add(bs); bg.position.copy(bs.position); bs.position.set(0, 0, 0); bg.rotation.y = ry; grp.add(bg);
+    // striped awning over the right-hand window
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.05, 0.9), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 4, 1, 40, (g) => { for (let i = 0; i < 8; i++) R(g, i * 0.5, 0, i * 0.5 + 0.5, 1, i % 2 ? '#f1efe8' : '#a8a49a'); }) }));
+    put(aw, wx(2), 0.7, 2.95); aw.rotation.x = 0.0;
+    return grp;
+  },
   // Mueller drugstore, Marktplatz (Maps photo 06/2022, viewed only): wide white-framed display windows with large posters, white fascia with orange
   // "Mueller" wordmark, projecting white-orange "M" logo panel left of the glass entrance with a handrail, grey sloping canopy band above.
   mueller(env, spec) {
@@ -1390,6 +1433,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Hohl Optik', custom: 'hohl', hand: true, at: [-92.2, -56.5], len: 12, h: 3.6 },
   { name: 'NKD', custom: 'nkd', hand: true, at: [-167.5, 123.0], len: 9, h: 3.6 },
   { name: 'Cafe-Bar Amphora', custom: 'amphora', hand: true, at: [-263.6, 464.9], len: 9, h: 3.6 },
   { name: 'TARGOBANK', custom: 'targobank', hand: true, at: [81.4, 127.5], len: 7, h: 3.6 },
