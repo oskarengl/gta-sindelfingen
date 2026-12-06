@@ -218,3 +218,5 @@ Two fixes in city.html: fixCoplanarWalls() pushes overlapping coplanar LoD2 wall
 
 ## Street-furniture physics (props.js)
 Shop groups are scanned once after build (registerShopProps): free-standing small things touching the ground and not hugging a wall become props (chair 3.5 kg flies, table 12, parasol 30 tips+slides, pot 12, bench 22, rail 7); poles, doors, heavy planters (r>=0.38) stay solid. Force a kind with obj.userData.prop, skip with userData.noprop. Cars (2 body circles) and the walking player hit them via a 6 m hash grid; awake props are simulated, asleep ones cost nothing. Test: P=window.__props; move __game.player.car by hand and __game.step().
+
+- Dimi's Diner: built (blue-grey plaster, stone-framed glass door, white sign box, Open neon, menu board). Pin 9 m north of the OSM auto entry. Skipped: Cafe Legano (interior photos only).

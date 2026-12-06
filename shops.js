@@ -1422,9 +1422,53 @@ const CUSTOM = {
     for (const u of [0.3, 4.4]) { const p = at(u, 0.8 + D), pot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), M('#8f9396')), sh = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), M('#8d2f33')); pot.position.set(p[0], terrH(p[0], p[1]) + 0.25, p[1]); sh.position.set(p[0], terrH(p[0], p[1]) + 0.9, p[1]); grp.add(pot, sh); }
     return grp;
   },
+  // Dimi's Diner, Planiestrasse (Maps photos 2015/2017, viewed only): narrow burger bar in a blue-grey plastered house; light-grey stone
+  // surround around a glass double door (one leaf open), white sign box with blue italic "Dimi's Diner", blue stripes and a burger icon,
+  // red neon "Open" in the glass, menu board left of the door, small stone-sill windows, rain pipe, grey rubbish bin.
+  dimis(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(5.4, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const H = 5.2, dx0 = 2.8, ft = canvasTex(THREE, len, H, 60, (g) => {
+      R(g, 0, 0, len, H, '#aab1c0');
+      for (let k = 0; k < 14; k++) R(g, 0, k * 0.37, len, k * 0.37 + 0.01, '#9fa6b5');
+      R(g, 0, 0, len, 0.35, '#7c818c');                                                                          // plinth
+      const win = (x, y, w, h) => { R(g, x - 0.1, y - 0.1, x + w + 0.1, y + h + 0.1, '#8d93a0'); R(g, x, y, x + w, y + h, '#d9dde0'); R(g, x + 0.06, y + 0.06, x + w - 0.06, y + h - 0.06, '#59636d'); R(g, x + w / 2 - 0.02, y + 0.06, x + w / 2 + 0.02, y + h - 0.06, '#e8eaec'); R(g, x - 0.14, y - 0.2, x + w + 0.14, y - 0.1, '#7c818c'); };
+      win(0.35, 1.25, 0.8, 1.0); win(1.5, 1.25, 0.8, 1.0);
+      for (const x of [0.35, 1.5, dx0 + 0.1, dx0 + 0.95]) win(x, 3.7, 0.8, 1.3);
+      // door: light-grey stone surround, dark opening with warm bar lights, glass leaves
+      R(g, dx0 - 0.17, 0, dx0 + 1.67, 2.62, '#c9ccd2'); R(g, dx0 - 0.1, 0, dx0 + 1.6, 2.55, '#1d1816');
+      R(g, dx0 + 0.04, 0.12, dx0 + 1.56, 2.5, '#2a211d'); for (const lx of [0.3, 0.8, 1.3]) R(g, dx0 + lx, 2.2, dx0 + lx + 0.2, 2.3, '#f3c477');
+      R(g, dx0 + 0.15, 0.3, dx0 + 1.45, 1.1, '#3a2c25'); R(g, dx0 + 0.15, 1.1, dx0 + 1.45, 1.16, '#6b4a30');         // counter
+      R(g, dx0 + 0.82, 0.05, dx0 + 0.86, 2.5, '#2b2b2d'); R(g, dx0 + 0.1, 2.45, dx0 + 1.5, 2.5, '#2b2b2d');
+      R(g, dx0 + 1.0, 1.55, dx0 + 1.45, 1.8, '#c8202a'); g.save(); g.scale(1, -1); g.fillStyle = '#ffd8d8'; g.font = 'bold 0.14px Arial'; g.textAlign = 'center'; g.fillText('Open', dx0 + 1.22, -1.63); g.restore();   // neon
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    // sign box over the door
+    const sg = canvasTex(THREE, 1.9, 0.5, 120, (g) => {
+      R(g, 0, 0, 1.9, 0.5, '#f4f6fa'); R(g, 0.05, 0.4, 1.85, 0.43, '#1d3f9a'); R(g, 0.05, 0.35, 1.85, 0.37, '#1d3f9a'); R(g, 0.05, 0.07, 1.85, 0.1, '#1d3f9a');
+      g.save(); g.scale(1, -1); g.fillStyle = '#1d3f9a'; g.font = 'italic bold 0.24px Georgia'; g.textAlign = 'center'; g.fillText("Dimi's  Diner", 0.98, -0.16); g.restore();
+      g.fillStyle = '#e8e8ea'; g.beginPath(); g.arc(0.95, 0.455, 0.045, 0, 7); g.fill(); g.strokeStyle = '#1d3f9a'; g.lineWidth = 0.012; g.stroke(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.5), new THREE.MeshBasicMaterial({ map: sg })), dx0 + 0.75, 0.3, 2.95);
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.55, 0.12), M('#dfe2e8')), dx0 + 0.75, 0.15, 2.95);
+    // open door leaf swung out on the left, glass with a steel frame
+    { const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.4, 0.04), new THREE.MeshLambertMaterial({ color: '#8fa0a8', transparent: true, opacity: 0.55 })); const p = at(dx0 - 0.05, 0.4); leaf.position.set(p[0], terrH(p[0], p[1]) + 1.25, p[1]); leaf.rotation.y = ry + 1.15; grp.add(leaf); }
+    // menu board left of the door
+    { const mb = canvasTex(THREE, 0.5, 0.95, 80, (g) => { R(g, 0, 0, 0.5, 0.95, '#2b2b2d'); R(g, 0.03, 0.03, 0.47, 0.92, '#f1ebdc'); for (let i = 0; i < 6; i++) R(g, 0.06, 0.08 + i * 0.14, 0.44, 0.19 + i * 0.14, ['#d9b07a', '#c8553a', '#e8c35a', '#6c8f4a', '#d98a3a', '#b8442e'][i]); });
+      put(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.95), new THREE.MeshLambertMaterial({ map: mb })), dx0 - 0.5, 0.13, 1.7); }
+    // rain pipe at the right end, grey rubbish bin at the left of the door
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.8, 8), M('#e4dfd8')), len - 0.15, 0.14, 2.4);
+    { const p = at(dx0 - 1.25, 0.35), b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.95, 0.4), M('#a7abb0')); b.position.set(p[0], terrH(p[0], p[1]) + 0.48, p[1]); b.rotation.y = ry; grp.add(b); addCircle(p[0], p[1], 0.25); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  // Dimi's Diner (Maps pin 48.708381 / 9.001712; the OSM auto entry was 9 m south)
+  { name: "Dimi's Diner", custom: 'dimis', hand: true, cover: true, at: [-94.8, 68.8], len: 5.4, h: 5.2 },
   { name: 'Ristorante Zum Rad', custom: 'zumrad', hand: true, at: [-283.2, 94.8], len: 8, h: 4.2 },
   { name: 'Juwelier-Kutsche', custom: 'kutsche', hand: true, at: [-184.3, -196.2], len: 8.5, h: 3.4 },
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
@@ -1535,7 +1579,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=14';
+import AUTO from './shops_auto.js?v=15';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
