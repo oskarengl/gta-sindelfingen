@@ -40,3 +40,6 @@ Findings so far
 - Alpi's Bowl, Mikel Coffee, Devran Kebap done (see commits). Friends Cafe-Bar (Calwer Str. 16): sits inside Hotel Sindelfingen City (pano at its pin is the hotel's seminar room), interior photos only (wood-slat bar, amber pendant lamps) — no exterior reference, left on the auto spec.
 
 - KOA Café & Bar (Ziegelstraße 17): interior only (black bar, gold neon "KOA", dark grey chairs). Street View at the pin (Planiestraße corner) shows the neighbouring blue "Kebap" shop, not KOA's front. Left on the auto spec. Next candidates: Casa Vecchia zum Hirsch, Kramer's Stüble, Bistro Planie, Boso's Imbiss, Ciao Giulia, Pizzeria Italvino, Bier Bar Ethno, Einfach Brot.
+
+- Kramer's Stüble (Hanns-Martin-Schleyer-Str. 8): restaurant inside the Erikson hotel, Maps photos are interior only -> skipped (no exterior to build).
+- Bistro Planie: terrace on west wall of building spBHG facing Untere Burggasse; green Jever parasols, black wicker chairs, dark tables (Maps 05/2026). Orange Schöfferhofer parasols not modelled (single umbrella colour). Second auto entry at (-92.5,51.5) is a duplicate left as is.
