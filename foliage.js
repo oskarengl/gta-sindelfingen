@@ -470,6 +470,9 @@ export function buildGrass(scene, opts) {
           { float gn = pc.g - max(pc.r, pc.b) * 0.97;                   // photo not green here (path, shade, grey pixel): keep its brightness, take the grass hue
             pc = mix(base * clamp(dot(pc, vec3(0.3, 0.55, 0.15)) / lb, 0.75, 1.5), pc, smoothstep(-0.005, 0.03, gn)); }
           if (cls > 7.5 && cls < 8.5 || cls > 9.5 && cls < 10.5) pc = base * vec3(0.85, 0.9, 0.8);
+          if (cls > 0.5 && cls < 2.5 || cls > 8.5 && cls < 9.5 || cls > 10.5 && cls < 11.5) {   // lawns: our own even green, the photo only shades it a little
+            vec3 oc = base * (0.86 + 0.28 * fnoise(vec3(wp * 0.12, 4.0))) * clamp(lpc / lb, 0.85, 1.15);
+            pc = mix(pc, oc, 0.85); }
           if (cls > 6.5 && cls < 7.5) pc = mix(pc, vec3(0.06, 0.14, 0.035), 0.5);
           ${lily ? 'pc = vec3(0.055, 0.12, 0.035) * (0.85 + 0.3 * h2);' : ''}
           vGC = pc * tc; vT = bt.y; vFl = min(bt.x, 1.0) * step(0.5, on); vCen = step(1.5, bt.x);
@@ -509,6 +512,11 @@ export function groundDetail(mat, vegTex, rect) {
           } else if (c > 0.5 && c != 4.0 && c != 12.0 && c != 13.0) {                // grass: lift photo shadows towards lawn colour
             float l = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
             if (l < 0.08) diffuseColor.rgb = mix(diffuseColor.rgb, lawnC, 0.65 * (1.0 - l / 0.08));
+            if (c < 2.5 || c == 9.0 || c == 11.0) {                       // lawns near you: our own green under the blades, not the photo's mix of pale and dark patches
+              float n = fnoise(vec3(vGW.xz * 0.12, 4.0)), g = 1.0 - smoothstep(40.0, 160.0, d);
+              vec3 own = vec3(0.072, 0.136, 0.032) * (0.86 + 0.28 * n) * clamp(l / 0.12, 0.85, 1.15);
+              diffuseColor.rgb = mix(diffuseColor.rgb, own, 0.8 * g);
+            }
           }
           { float l = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
             if (l < 0.045) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l) , 0.5) * (0.045 / max(l, 0.006)) * mix(vec3(1.0), vec3(1.0, 0.97, 0.9), 0.5); }

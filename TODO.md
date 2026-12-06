@@ -11,7 +11,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - [x] 5. (all 137 OSM bridges get decks, 79 with visible structure; 4 underpasses; the ground under every road + footpath is now levelled to the road's smoothed profile, so the photo ground no longer pokes through; `?noflatten` = old) **Check everywhere** for ground artifacts over roads that block cars.
 
 ## B. Ground
-- [ ] 6. Grass and the aerial-photo ground show through each other in many places. Pick one per spot (usually our own ground).
+- [x] 6. (lawns, meadows, gardens, sports turf: grass blades and the ground under them use our own even green near you, the photo only shades it slightly) Grass and the aerial-photo ground show through each other in many places. Pick one per spot (usually our own ground).
 - [ ] 7. Too many trees in places. Trees only where they really are (for example in front of the Stern-Center).
 
 ## C. Water
