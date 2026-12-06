@@ -1029,9 +1029,27 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, 0.3), M('#e9e9e4')), len * 0.5, 2.6, 0.28);                                 // low white wall
     return grp;
   },
+  // Stuttgart Marriott Hotel Sindelfingen (Maps photos 11/2025): dark brown glazed ground floor, red Marriott sign above the entrance,
+  // flat grey canopy, revolving-door glass entrance, red flag banner.
+  marriott(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const u0 = Math.max(0.2, Math.min(wl.L - 6.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - 3));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    put(new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.18, 2.4), M('#4a4440')), 3.0, 1.4, 3.1);                                       // canopy
+    for (const u of [0.2, 5.8]) put(new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.1, 0.12), M('#2b2522')), u, 2.5, 1.55);           // canopy posts
+    put(new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.6, 0.9), new THREE.MeshLambertMaterial({ color: '#9fb8c4', transparent: true, opacity: 0.5 })), 3.0, 0.7, 1.3); // glass entrance
+    const sg = canvasTex(THREE, 4.0, 0.8, 110, (g) => { R(g, 0, 0, 4, 0.8, '#2a201c'); g.save(); g.scale(1, -1); g.fillStyle = '#d4202c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold italic 0.5px Georgia'; g.fillText('Marriott', 2.0, -0.4); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(4.0, 0.8), new THREE.MeshLambertMaterial({ map: sg })), 3.0, 0.25, 3.5);            // sign
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.5, 0.15), M('#c1272d')), 6.9, 0.3, 5.5);                                         // red banner/fin
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Stuttgart Marriott Hotel Sindelfingen', custom: 'marriott', hand: true, at: [1365.0, 234.0], len: 6, h: 3.6 },
   { name: 'Appartis Hotel am Stadtpark', custom: 'appartis', hand: true, at: [515.0, 52.0], len: 8, h: 3.2 },
   { name: 'Hotel Knote', custom: 'knote', hand: true, at: [212.0, 71.0], len: 14, h: 3.6 },
   { name: 'Hotel Fässle', custom: 'faessle', hand: true, at: [3.0, 115.5], len: 9, h: 3.6 },

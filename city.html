@@ -196,7 +196,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=12';
-import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=161';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=164';
 import { WATER, setupWater, waterLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -3477,6 +3477,14 @@ function buildRestyled() {
     bands: [{ y: 13.1, h: 1.0, col: '#d63a2e', when: (W) => W.top > 10 }],
     rows: [{ kind: 'ribbon', y: 0.3, h: 2.5, minL: 4, margin: 0.6, mull: 1.8, frame: '#2a2c2e' },
       ...[4.0, 6.9, 9.8, 12.7].map((y) => ({ y, h: 1.5, w: 1.3, bay: 2.7, margin: 1.0, frame: '#f4f4f0', surround: '#d63a2e', sw: 0.16, when: (W) => W.top > y + 2.4 }))],
+    doors: [], roof: { kind: 'gravel' } });
+  // ---- Stuttgart Marriott Hotel Sindelfingen (Maps photos 11/2025): cream-white seven-storey block, dark brown glazed ground floor with the sign band,
+  // tall narrow brown-framed windows in regular rows, flat roof
+  restyle([1368.5, 246.4], { name: 'Marriott', seed: 2004, lift: 3.9, wall: { kind: 'plaster', col: '#f6f1e4', noise: '110,105,95' },
+    zones: [{ y0: -2, y1: 3.6, mat: { kind: 'plaster', col: '#3b2e27', noise: '30,25,22' } }],
+    bands: [{ y: 3.6, h: 0.5, col: '#7a2a28' }],
+    rows: [{ kind: 'ribbon', y: 0.3, h: 3.0, minL: 4, margin: 0.8, mull: 2.2, frame: '#241b17' },
+      ...[4.6, 7.5, 10.4, 13.3, 16.2, 19.1].map((y) => ({ y, h: 1.5, w: 0.95, bay: 2.1, margin: 0.8, frame: '#6b5546', when: (W) => W.top > y + 2.2 }))],
     doors: [], roof: { kind: 'gravel' } });
   // ---- Akzent Hotel Torgauer Hof, Hirsauer Straße 10: white four-storey hotel, recessed ground floor, red tile roof
   restyle([-332.9, -271.3], { name: 'Torgauer Hof', seed: 1990, wall: { kind: 'plaster', col: '#f3f3f0', noise: '110,110,110' },
