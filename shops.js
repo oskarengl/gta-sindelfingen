@@ -700,6 +700,34 @@ const CUSTOM = {
     const dish = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, 0.9), M('#c9ccd0')); dish.scale.z = 0.5; dish.rotation.x = Math.PI / 2; put(dish, len * 0.22, 0.3, 5.0);   // satellite dish
     return grp;
   },
+  // Vereins-Gaststaette GSV Maichingen, Sportanlage Allmend (Maps photos 2017/2020, viewed only): low whitewashed clubhouse, warm wood door in a glass entrance,
+  // big white oval "Restaurant" sign (green-gold cutlery + GSV crest) above a row of beer plaques (Dinkel, Sanwald, Erdinger, Koenig Ludwig), dark-green concrete
+  // steps with a steel handrail, green planter wall.
+  gsv(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Vereins-Gaststaette GSV Maichingen', custom: undefined, sign: ' ', fascia: '#ece9df', text: '#2a3a2a', frame: '#2d4a32', glassFrame: '#2d4a32', glass: ['#e8c88a', '#b8935a', '#5c4630'] });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    // oval sign board with crest, cutlery and the beer plaque row
+    const sg = canvasTex(THREE, 3.0, 1.5, 100, (g) => {
+      g.save(); g.beginPath(); g.ellipse(1.5, 1.0, 1.45, 0.5, 0, 0, 7); g.fillStyle = '#f6f4ec'; g.fill(); g.lineWidth = 0.04; g.strokeStyle = '#2d4a32'; g.stroke(); g.restore();
+      R(g, 0.15, 0.7, 0.4, 1.3, '#2d7a3e'); R(g, 0.62, 0.65, 0.68, 1.4, '#e0b030');
+      g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.fillStyle = '#2a2a28'; g.font = 'italic 0.3px Georgia, serif'; g.fillText('Restaurant', 0.8, -1.07); g.font = '0.09px Arial'; g.fillText('SPORTANLAGE ALLMEND', 0.8, -0.78); g.restore();
+      R(g, 0.1, 0.05, 2.9, 0.45, '#f6f4ec');
+      [['#c9c4b8', 0.2], ['#1f5fae', 0.85], ['#e6e0d0', 1.5], ['#c8202a', 2.15]].forEach(([c, x]) => R(g, x, 0.1, x + 0.55, 0.4, c));
+    });
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.5), new THREE.MeshLambertMaterial({ map: sg, transparent: true, alphaTest: 0.1 }));
+    put(sm, len * 0.28, 1.0, 2.6);
+    for (const dx of [-1.2, 1.2]) put(new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.0, 0.08), M('#2d4a32')), len * 0.28 + dx, 0.95, 1.0);
+    // dark green concrete steps + handrail
+    put(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, 1.2), M('#3a5a3e')), len * 0.62, 0.8, 0.15);
+    put(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.04), M('#9aa0a4')), len * 0.62, 1.35, 0.95);
+    // planter wall in front of the sign
+    put(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.6, 0.4), M('#2e6a38')), len * 0.28, 1.6, 0.3);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -715,7 +743,7 @@ export const SHOPS = [
   // outer districts (Maps + Nominatim geocode; only places inside the loaded LGL area)
   { name: 'Kasa Bar & Restaurant', custom: 'kasa', at: [-33.1, -1367.0], len: 9, h: 3.4 },
   { name: 'Ingrids Glückswelt', custom: 'ingrids', z0: -1445.1, th: 0.083, hand: true, at: [-2385.0, -1445.1], len: 9 },
-  { name: 'GSV Maichingen', sign: 'Gaststätte GSV Maichingen', sub: '', at: [-2143.0, -1042.1], len: 9, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.5, rows: 1, weight: 'bold', fontFamily: 'Georgia, serif', fascia: '#2a4a2a', text: '#f4ecd8', glass: ['#d8b274', '#a98450', '#5c4630'], tableCol: '#8a6a44', chairCol: '#4a3a2c', tables: 0 },
+  { name: 'GSV Maichingen', custom: 'gsv', at: [-2143.0, -1042.1], len: 9, h: 3.4, hand: true },
   // bulk-generated from stores.md by type palette (exteriors not yet individually checked against Street View)
   {"name": "Sangam - Indisches Restaurant", "sign": "Sangam - Indisches Restaurant", "sub": "", "at": [-254.0, 207.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0, "awning": "#d98a1c", "awningSolid": true, "awningY": 3.0, "door": 0.3},
   { name: 'Gustaggio', custom: 'gustaggio', cover: true, at: [-119.7, 243.8], len: 14 },
