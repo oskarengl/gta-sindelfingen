@@ -1496,6 +1496,45 @@ const CUSTOM = {
       for (const a of [0.8, 2.4, 4.0, 5.6]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.4), M('#8a7864')), x + Math.cos(a) * 0.55, d + Math.sin(a) * 0.55, 0.45); put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.04), M('#8a7864')), x + Math.cos(a) * 0.7, d + Math.sin(a) * 0.7, 0.68); } }
     return grp;
   },
+  // Caffista, Wettbachstrasse 13 (Maps photos 04/2023, 10/2024, viewed only): white plaster corner house; ground floor of white square piers with a narrow shelf window,
+  // white-framed glass door, a wide display window full of coffee machines, a small hanging "Caffista" sign on a pier and a dark recessed entrance at the right;
+  // slanted white sign band "Caffista Kaffeevollautomaten" (navy letters, orange dots) above the left bays, big white board with orange frame
+  // "Ihre Fachwerkstatt fuer Kaffeevollautomaten" on the upper wall, brown-framed upper windows.
+  caffista(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const WH = '#f3f1ea', OR = '#e8761c', NV = '#1d2a4a', sc = len / 9.5;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M(WH)), len / 2, 0.06, 3.2);                                          // white plaster, ground and upper floor
+    // ground-floor bays (scaled to len): [kind, width]
+    const bays = [['pier', 0.35], ['win', 1.0], ['pier', 0.4], ['door', 1.1], ['pier', 0.4], ['wide', 2.9], ['pier', 0.55], ['dark', 1.6]].map(([k, w]) => [k, w * sc]);
+    let u = 0.15;
+    bays.forEach(([k, w]) => {
+      const cx = u + w / 2;
+      if (k === 'pier') put(new THREE.Mesh(new THREE.BoxGeometry(w, 3.0, 0.3), M(WH)), cx, 0.2, 1.5);
+      else if (k === 'dark') { put(new THREE.Mesh(new THREE.BoxGeometry(w, 2.6, 0.08), M('#16181b')), cx, 0.5, 1.3); put(new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.12, 0.6), M('#6c6c6a')), cx, 0.4, 0.06); }
+      else {
+        const h = k === 'door' ? 2.4 : 2.2, t = canvasTex(THREE, w, h, 60, (g) => { R(g, 0, 0, w, h, k === 'door' ? '#e9e8e4' : '#2a2d30'); const gr = g.createLinearGradient(0, h - 0.1, 0, 0.1); gr.addColorStop(0, '#d8d4cb'); gr.addColorStop(1, '#59554e'); R(g, 0.06, 0.06, w - 0.06, h - 0.06, gr);
+          if (k !== 'door') { for (let i = 0; i < Math.max(2, Math.round(w / 0.55)); i++) { const x = 0.15 + i * (w - 0.3) / Math.max(2, Math.round(w / 0.55)); R(g, x, 0.5, x + 0.3, 0.95, '#2b2d2f'); R(g, x + 0.03, 1.05, x + 0.27, 1.45, '#15171a'); R(g, x + 0.06, 1.6, x + 0.22, 1.85, '#b8b9ba'); } R(g, 0.06, 0.06, w - 0.06, 0.45, '#8d7456'); }
+          else { R(g, w * 0.3, 0.9, w * 0.7, 1.5, '#f6f6f2'); R(g, w * 0.3 + 0.03, 0.93, w * 0.7 - 0.03, 1.47, '#d9d9d3'); }
+          g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.7, 0.1); g.lineTo(0.2, h - 0.1); g.lineTo(0.1, h - 0.1); g.fill(); });
+        put(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })), cx, 0.18, k === 'door' ? 1.4 : 1.35);
+      }
+      u += w;
+    });
+    const bw = 6.0 * sc, bsp = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.62, 0.18), M('#e9edef')); put(bsp, 0.15 + bw / 2, 0.22, 3.15); bsp.rotation.order = 'YXZ'; bsp.rotation.x = -0.12;   // slanted white sign band
+    const bl = canvasTex(THREE, bw, 0.62, 100, (g) => { R(g, 0, 0, bw, 0.62, '#eef0f1'); g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = NV; g.font = 'bold 0.34px Arial, sans-serif'; g.fillText('Caffista', bw * 0.18, -0.31); g.fillStyle = OR; g.beginPath(); g.arc(bw * 0.18 + 0.34, -0.17, 0.035, 0, 7); g.fill(); g.beginPath(); g.arc(bw * 0.18 + 0.51, -0.33, 0.04, 0, 7); g.fill(); g.fillStyle = NV; g.font = 'bold 0.1px Arial'; g.fillText('Kaffeevollautomaten', bw * 0.62, -0.31); g.restore(); });
+    const blp = new THREE.Mesh(new THREE.PlaneGeometry(bw, 0.62), new THREE.MeshBasicMaterial({ map: bl })); put(blp, 0.15 + bw / 2, 0.32, 3.14); blp.rotation.order = 'YXZ'; blp.rotation.x = -0.12;
+    const hs = canvasTex(THREE, 0.7, 0.35, 100, (g) => { R(g, 0, 0, 0.7, 0.35, '#f4f4f0'); R(g, 0, 0, 0.7, 0.02, '#888'); g.save(); g.scale(1, -1); g.fillStyle = NV; g.font = 'bold 0.15px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Caffista', 0.35, -0.18); g.restore(); });
+    const hsm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.35), new THREE.MeshBasicMaterial({ map: hs, side: THREE.DoubleSide })); put(hsm, 0.15 + (0.35 + 1.0 + 0.4 + 1.1 + 0.4 + 2.9 + 0.275) * sc, 0.55, 2.7);   // hanging sign
+    const fw = 2.3, fh = 1.55, fb = canvasTex(THREE, fw, fh, 80, (g) => { R(g, 0, 0, fw, fh, '#b86a3a'); R(g, 0.05, 0.05, fw - 0.05, fh - 0.05, '#f6f2ea'); g.save(); g.scale(1, -1); g.fillStyle = '#d96a1e'; g.font = 'bold 0.5px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Caffista', fw / 2, -0.5); g.fillStyle = '#33383f'; g.font = '0.14px Arial'; g.fillText('Ihre Fachwerkstatt', fw / 2, -0.98); g.fillText('für Kaffeevollautomaten', fw / 2, -1.2); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshBasicMaterial({ map: fb })), len - fw / 2 - 0.5, 0.12, 4.7);                 // big upper-wall board
+    const ow = 1.1; for (const c of [len * 0.12, len * 0.34]) { put(new THREE.Mesh(new THREE.BoxGeometry(ow, 1.2, 0.08), M('#5b3a2a')), c, 0.12, 4.9); put(new THREE.Mesh(new THREE.BoxGeometry(ow - 0.2, 1.0, 0.1), M('#7f9db5')), c, 0.14, 4.9); }   // brown-framed upper windows
+    return grp;
+  },
   // Coiffeur Erdal, Poststrasse (Maps photos 01/2018, 01/2024, viewed only): modern concrete-grey front, tall dark glass front with round mint-grey pillars,
   // dark band with metal "COIFFEUR ERDAL" letters, white strips "Haarverlaengerung" and "Nagelmodellage" with red dots either side, grey planters with shrubs.
   erdal(env, spec) {
@@ -1727,6 +1766,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Caffista', custom: 'caffista', hand: true, at: [-294.6, 134.8], len: 9.5, h: 3.8 },
   { name: 'Pieksfein Piercing & Tattoo', custom: 'pieksfein', hand: true, at: [-289, 156], len: 5.6, h: 3.8 },
   { name: "Paul's", custom: 'pauls', hand: true, at: [-135, 108], len: 7, h: 3.8 },
   { name: 'Friseur Giuseppe', custom: 'giuseppe', hand: true, at: [-227.7, 136.6], len: 6.2, h: 3.8 },
