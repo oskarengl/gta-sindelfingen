@@ -1499,9 +1499,50 @@ const CUSTOM = {
     for (const u of [-0.1, len - 0.2]) { const p = at(u, 0.7), g3 = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.6, 12), M('#b8602f')), sh = new THREE.Mesh(new THREE.SphereGeometry(0.55, 9, 7), M('#3d6a35')); pot.position.y = 0.3; sh.position.y = 1.05; sh.scale.y = 1.25; g3.add(pot, sh); g3.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g3); addCircle(p[0], p[1], 0.45); }
     return grp;
   },
+  // Hohl Optik, Planiestrasse (Maps photos 2022, viewed only): white plastered house, tall black-framed shop windows over a light stone plinth,
+  // black vertical banners "NACHTS BESSER SEHEN" with the red logo, a black disc blade sign with red rings, vertical white/red "HOHL OPTIK"
+  // lettering on the entrance pier, red-framed entrance recess with red carpet, three stone steps with a steel handrail.
+  hohl(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(9, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sx = len / 9, H = 4.4, ft = canvasTex(THREE, len, H, 55, (g) => {
+      g.scale(sx, 1); R(g, 0, 0, 9, H, '#ebe9e4'); R(g, 0, 0, 9, 0.9, '#c9c3b3'); for (let k = 0; k < 4; k++) R(g, 0, k * 0.22, 9, k * 0.22 + 0.01, '#b3ac9a');
+      const win = (x0, x1) => { R(g, x0 - 0.1, 0.9, x1 + 0.1, 3.4, '#17181a'); R(g, x0, 1.0, x1, 3.3, '#44555c'); R(g, x0, 2.3, x1, 3.3, '#5f7479'); R(g, x0, 1.0, x1, 1.6, '#2d393e');
+        R(g, x0 + (x1 - x0) / 2 - 0.04, 1.0, x0 + (x1 - x0) / 2 + 0.04, 3.3, '#17181a'); R(g, x0, 2.78, x1, 2.84, '#17181a'); };
+      win(0.7, 3.2); win(4.0, 6.3);
+      // entrance recess framed in red
+      R(g, 6.55, 0.0, 8.75, 3.0, '#bf1f27'); R(g, 6.7, 0.0, 8.6, 2.9, '#181716'); R(g, 6.85, 0.1, 8.45, 2.8, '#2b2d30'); R(g, 7.5, 0.1, 7.55, 2.8, '#101010'); R(g, 6.85, 2.7, 8.45, 2.8, '#101010');
+      for (const lx of [7.0, 7.6, 8.1]) R(g, lx, 2.45, lx + 0.25, 2.55, '#f6e2b0');
+      // upper floor windows
+      for (const x of [0.9, 3.6, 6.6]) { R(g, x - 0.08, 3.5, x + 1.0, 4.4, '#cfcfca'); R(g, x, 3.6, x + 0.9, 4.4, '#4a5a66'); R(g, x + 0.43, 3.6, x + 0.47, 4.4, '#e6e6e0'); }
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    // black banners with NACHTS BESSER SEHEN
+    const bn = canvasTex(THREE, 0.7, 2.4, 80, (g) => { R(g, 0, 0, 0.7, 2.4, '#111214'); g.save(); g.translate(0.35, 1.45); g.rotate(-Math.PI / 2); g.scale(1, -1); g.fillStyle = '#f2f2ee'; g.font = 'bold 0.14px Arial'; g.textAlign = 'center'; g.fillText('NACHTS BESSER SEHEN', 0, 0.05); g.restore(); g.fillStyle = '#c8202a'; g.beginPath(); g.arc(0.35, 0.22, 0.11, 0, 7); g.fill(); g.fillStyle = '#111214'; g.beginPath(); g.arc(0.35, 0.22, 0.055, 0, 7); g.fill(); });
+    for (const u of [0.25 * sx, 3.45 * sx]) put(new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2.4), new THREE.MeshLambertMaterial({ map: bn })), u + 0.2, 0.15, 2.0);
+    // vertical HOHL OPTIK lettering on the pier left of the entrance
+    const vt = canvasTex(THREE, 0.5, 2.2, 80, (g) => { R(g, 0, 0, 0.5, 2.2, '#f4f2ee'); g.save(); g.translate(0.27, 1.1); g.rotate(-Math.PI / 2); g.scale(1, -1); g.font = 'bold 0.3px Arial'; g.textAlign = 'center'; g.fillStyle = '#c8202a'; g.fillText('HOHL OPTIK', 0, 0.1); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 2.2), new THREE.MeshLambertMaterial({ map: vt })), 6.3 * sx + 0.1, 0.2, 2.3);
+    // black disc blade sign with red rings, at the left corner, projecting
+    { const rg = canvasTex(THREE, 1, 1, 128, (g) => { g.fillStyle = '#121214'; g.beginPath(); g.arc(0.5, 0.5, 0.5, 0, 7); g.fill(); for (let i = 0; i < 4; i++) { g.strokeStyle = '#d3202a'; g.lineWidth = 0.05; g.beginPath(); g.arc(0.5, 0.5, 0.42 - i * 0.1, 0, 7); g.stroke(); } g.fillStyle = '#d3202a'; g.beginPath(); g.arc(0.5, 0.5, 0.06, 0, 7); g.fill(); });
+      for (const sg of [1, -1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), new THREE.MeshBasicMaterial({ map: rg, transparent: true, alphaTest: 0.3 })); put(m, 0.1, 0.9, 3.5); m.rotation.y = ry + sg * Math.PI / 2; }
+      put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.9), M('#202020')), 0.1, 0.45, 3.5); }
+    // red carpet and three steps with a steel handrail to the right of the entrance
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.03, 1.4), M('#b8202a')), 7.6 * sx + 0.1, 0.9, 0.02);
+    for (let k = 0; k < 3; k++) put(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12 * (k + 1), 0.35), M('#aaa597')), len - 0.9, 1.05 - k * 0.35, 0.06 * (k + 1));
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.04), M('#aab0b6')), len - 0.9, 0.2, 0.95);
+    { const p = at(len + 0.1, 1.6), b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.8, 8), M('#7a7d82')); b.position.set(p[0], terrH(p[0], p[1]) + 0.4, p[1]); grp.add(b); addCircle(p[0], p[1], 0.12); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  // Hohl Optik (Maps pin 48.7094662 / 9.0017229)
+  { name: 'Hohl Optik', custom: 'hohl', hand: true, cover: true, at: [-94.0, -51.8], len: 9, h: 4.4 },
   // Champa (Maps pin 48.7082089 / 9.0003752)
   { name: 'Champa Thai Restaurant', custom: 'champa', hand: true, cover: true, at: [-193.1, 87.9], len: 9, h: 3.7 },
   // Dimi's Diner (Maps pin 48.708381 / 9.001712; the OSM auto entry was 9 m south)
@@ -1616,7 +1657,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=16';
+import AUTO from './shops_auto.js?v=17';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],

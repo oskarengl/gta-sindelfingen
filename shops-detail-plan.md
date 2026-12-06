@@ -222,3 +222,6 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Dimi's Diner: built (blue-grey plaster, stone-framed glass door, white sign box, Open neon, menu board). Pin 9 m north of the OSM auto entry. Skipped: Cafe Legano (interior photos only).
 
 - Champa Thai: built (orange plaster, multi-pane glass, red awning, terrace). Skipped: Dream Burger Point (exterior only through glass, nearest pano is Schuh Stangl).
+
+- Hohl Optik built (custom `hohl`: black-framed windows, NACHTS BESSER SEHEN banners, vertical HOHL OPTIK pier sign, red entrance, 3 ascending steps). Facade faces west into a narrow lane; view from x≈-99.
+- Segafredo skipped (Stern Center, interior only).
