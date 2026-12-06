@@ -1076,7 +1076,9 @@ function wallMaterial() {
 // and a stone plinth. Windows are only placed where they fit inside the wall polygon (so gables get attic windows).
 // Modules are instanced per 160 m block: detailed near the camera, flat dark openings further away.
 const FAC = { on: !GOOGLE_MODE && !QS.has('nofacades'), blocks: [], NEAR: 260, count: 0, skip: null };
-function wallPolys(geo, pid, bid) {
+const _wpMemo = new WeakMap();
+function wallPolys(geo, pid, bid) { if (!_wpMemo.has(geo)) _wpMemo.set(geo, wallPolys0(geo, pid, bid)); return _wpMemo.get(geo); }
+function wallPolys0(geo, pid, bid) {
   const pos = geo.attributes.position.array, polys = [], byB = new Map();
   let s = 0;
   for (let v = 1; v <= pid.length; v++) {
@@ -1217,7 +1219,8 @@ function buildFacades() {
   const C = new THREE.Color(), WHITE = new THREE.Color('#f2f0ea'), WOOD = new THREE.Color('#6b4a2f'), ALU = new THREE.Color('#4a4f55'), GREYF = new THREE.Color('#7b8188');
   const DOORC = ['#5a3b27', '#3d3f44', '#7a5233', '#6b2f2a', '#2f4a5c'].map((h) => new THREE.Color(h));
   let nWin = 0;
-  for (const p of polys) {
+  const bkey = (x, z) => clamp(Math.floor((x - X0) / CELL), 0, 99) + clamp(Math.floor((z - Z0) / CELL), 0, 99) * 100;
+  const runPolys = (arr) => { for (const p of arr) {
     const b = list[p.b], kind = kinds[p.b]; if (kind === 'shed' || CUSTOM.has(p.b)) continue;
     const LMF = FAC.skip && FAC.skip.has(p.b) ? 1 : 0;
     const st = FAC_STYLE[kind], hb = (k) => hash(p.b * 7.31 + k);
@@ -1347,7 +1350,7 @@ function buildFacades() {
       tri3(blk.bands, a1, b1, B1, UP, c); tri3(blk.bands, a1, B1, A1, UP, c);
       for (let k = 0; k < 12; k++) blk.bands.lm.push(LMF);
     }
-  }
+  } };
   // instanced meshes per block
   const frameM = new THREE.MeshLambertMaterial({ color: 0xffffff }), glassM = glassMaterial();
   const solidM = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -1365,14 +1368,33 @@ function buildFacades() {
     im.boundingSphere = bs.getBoundingSphere(new THREE.Sphere()); im.boundingSphere.radius += 6;
     im.receiveShadow = true; scene.add(im); return im;
   };
-  for (const B of blocks.values()) {
+  const buildBlock = (B) => {
     const near = [mk(FAC_GEO.frame, frameM, B.frame), mk(FAC_GEO.glass, glassM, B.glass), mk(FAC_GEO.surround, solidM, B.surround), mk(FAC_GEO.shutter, solidM, B.shutter), mk(FAC_GEO.door, solidM, B.door), mk(FAC_GEO.sign, solidM, B.sign)].filter(Boolean);
     for (const ob of near) ob.visible = false;
     let bands = null;
     if (B.bands.p.length) { bands = B.bands.mesh(bandM, { receive: true }); bands.geometry.setAttribute('lm', new THREE.Float32BufferAttribute(B.bands.lm, 1)); }
     FAC.blocks.push({ cx: B.cx, cz: B.cz, near, bands, isNear: false });
+  };
+  // Faster loading: walls are grouped by 160 m block; blocks near the spawn are built now, the rest later, nearest to the
+  // camera first, in ~6 ms slices (FAC.job, run from deferTick). Same output as before, just spread over the first seconds.
+  const groups = new Map();
+  for (const p of polys) { const sm = (p.s0 + p.s1) / 2, k = bkey(p.rx * sm + p.nx * p.d, p.rz * sm + p.nz * p.d); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+  const later = [];
+  for (const [k, arr] of groups) {
+    const cx = X0 + (k % 100 + 0.5) * CELL, cz = Z0 + (Math.floor(k / 100) + 0.5) * CELL;
+    if (DEFER.on && Math.hypot(cx - DEFER.spawn[0], cz - DEFER.spawn[1]) > DEFER.R + CELL) later.push({ k, arr, cx, cz, i: 0 });
+    else { runPolys(arr); if (blocks.has(k)) buildBlock(blocks.get(k)); }
   }
   FAC.count = nWin; FAC.ms = performance.now() - t0;
+  FAC.job = later.length ? { later, step(budget) {
+    const t = performance.now(), px = camera.position.x, pz = camera.position.z;
+    while (later.length && performance.now() - t < budget) {
+      let j = 0, bd = 1e18; for (let i = 0; i < later.length; i++) { const d = (later[i].cx - px) ** 2 + (later[i].cz - pz) ** 2; if (d < bd) { bd = d; j = i; } }
+      const G = later[j]; runPolys(G.arr.slice(G.i, G.i + 40)); G.i += 40;
+      if (G.i >= G.arr.length) { later.splice(j, 1); if (blocks.has(G.k)) buildBlock(blocks.get(G.k)); }
+    }
+    FAC.count = nWin; if (!later.length) FAC.job = null;
+  } } : null;
 }
 // near blocks show the detailed modules, far ones only flat openings
 function facadeTick() {
@@ -1664,10 +1686,36 @@ function buildLandmarks() {
 // windows by rows), its roof triangles get a tile / slate / gravel skin, plus ledges, sills, dormers, clocks, doors.
 let _polysByB = null;
 const polysOf = (bi) => { if (!_polysByB) _polysByB = wallPolys(LGL.wallGeo, LGL.wallPid, LGL.wallBid).byB; return _polysByB.get(bi) || []; };
+// drivable road segments [ax, az, bx, bz, name] in 60 m cells (restyle's street-side search)
+let _roadSegGrid = null;
+function roadSegGrid() {
+  if (_roadSegGrid) return _roadSegGrid;
+  _roadSegGrid = new Map();
+  for (const r of CITY.roads) { if (['track', 'path', 'footway', 'steps'].includes(r.t)) continue;
+    for (let k = 0; k < r.pts.length - 1; k++) { const [ax, az] = r.pts[k], [bx, bz] = r.pts[k + 1], sg = [ax, az, bx, bz, r.n || ''];
+      for (let gx = Math.floor(Math.min(ax, bx) / 60); gx <= Math.floor(Math.max(ax, bx) / 60); gx++) for (let gz = Math.floor(Math.min(az, bz) / 60); gz <= Math.floor(Math.max(az, bz) / 60); gz++) {
+        const key = gx * 100003 + gz; if (!_roadSegGrid.has(key)) _roadSegGrid.set(key, []); _roadSegGrid.get(key).push(sg); } } }
+  return _roadSegGrid;
+}
+let _fpGrid = null;
+function fpGrid() {
+  if (_fpGrid) return _fpGrid;
+  _fpGrid = new Map();
+  LGL.list.forEach((b, i) => {
+    if (!b.fp) return; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const R of b.fp) for (const [x, z] of R) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    for (let gx = Math.floor(x0 / 50); gx <= Math.floor(x1 / 50); gx++) for (let gz = Math.floor(z0 / 50); gz <= Math.floor(z1 / 50); gz++) {
+      const k = gx * 100003 + gz; if (!_fpGrid.has(k)) _fpGrid.set(k, []); _fpGrid.get(k).push(i); }
+  });
+  return _fpGrid;
+}
 function findBuilding(ref) {
   if (typeof ref === 'string') return LGL.list.findIndex((b) => b.id === ref);
   const [x, z] = ref;                                   // a point inside the footprint
-  return LGL.list.findIndex((b) => b.fp && b.fp.some((ring) => pointInPoly(x, z, ring)));
+  const G = fpGrid(), cell = G.get(Math.floor(x / 50) * 100003 + Math.floor(z / 50));
+  if (!cell) return -1;
+  let best = -1; for (const i of cell) { const b = LGL.list[i]; if (b.fp.some((ring) => pointInPoly(x, z, ring)) && (best < 0 || i < best)) best = i; }
+  return best;   // lowest index, like the old findIndex
 }
 // --- painters (canvas in metres, y up)
 function paintNoise(g, w, h, R, rgb, n, a, smax = 2.5) {
@@ -1852,7 +1900,36 @@ function hideInnerParts(bi) {
   });
 }
 const RESTYLE_PIX = 1.6e6;
+// Faster loading: only restyled buildings near the spawn are built before the game starts; the others are queued and
+// built nearest-first in small slices once the game runs (deferTick). CUSTOM / hideInnerParts still run at once, so the
+// generic facades and roof marks already know these buildings. ?nodefer = build everything up front (old behaviour).
+// __dev.restyleTimes = ms per building, __dev.defer = queue state.
+const RST = [], DEFER = { on: !QS.has('nodefer'), spawn: [-64, -74], R: 320, q: [], done: 0, ms: 0 };
+function restyleNow(bi, st) { const t = performance.now(), r = restyle0(bi, st); RST.push([st.name || String(bi), Math.round(performance.now() - t)]); return r; }
 function restyle(ref, st) {
+  const bi = typeof ref === 'number' ? ref : findBuilding(ref);
+  if (bi < 0) { console.warn('restyle: building not found', ref); return null; }
+  const c = LGL.list[bi].c;
+  if (DEFER.on && !st.sync && c && Math.hypot(c[0] - DEFER.spawn[0], c[1] - DEFER.spawn[1]) > DEFER.R) {
+    CUSTOM.add(bi); hideInnerParts(bi); DEFER.q.push([bi, st, c]); return null;
+  }
+  return restyleNow(bi, st);
+}
+// build queued restyles nearest to the camera first, ~6 ms per frame; upload each atlas right away
+function deferTick() {
+  if (FAC.job) { const t = performance.now(); FAC.job.step(5); DEFER.ms += performance.now() - t; }
+  if (!DEFER.q.length) return;
+  const t0 = performance.now(), cx = camera.position.x, cz = camera.position.z;
+  while (DEFER.q.length && performance.now() - t0 < 6) {
+    let bi = 0, bd = 1e18;
+    for (let i = 0; i < DEFER.q.length; i++) { const c = DEFER.q[i][2], d = (c[0] - cx) ** 2 + (c[1] - cz) ** 2; if (d < bd) { bd = d; bi = i; } }
+    const [b, st] = DEFER.q.splice(bi, 1)[0];
+    try { restyleNow(b, st); } catch (e) { console.warn('deferred restyle failed', b, e); }   // its atlas uploads when first drawn
+    DEFER.done++;
+  }
+  DEFER.ms += performance.now() - t0;
+}
+function restyle0(ref, st) {
   const bi = typeof ref === 'number' ? ref : findBuilding(ref);
   if (bi < 0) { console.warn('restyle: building not found', ref); return null; }
   // g0 = the footprint's lowest ground point; on a slope use st.lift (metres) so the ground floor starts at the street.
@@ -1897,7 +1974,10 @@ function restyle(ref, st) {
   }
   const ctx = { bi, b, g0, R, walls, grp, acc, st };
   // street side: distance from each wall to the nearest road it faces; the closest facing wall is the front
-  { const near = []; for (const r of CITY.roads) { if (['track', 'path', 'footway', 'steps'].includes(r.t)) continue; for (let k = 0; k < r.pts.length - 1; k++) { const [ax, az] = r.pts[k], [bx, bz] = r.pts[k + 1]; if (Math.min(ax, bx) > b.c[0] + 60 || Math.max(ax, bx) < b.c[0] - 60 || Math.min(az, bz) > b.c[1] + 60 || Math.max(az, bz) < b.c[1] - 60) continue; near.push([ax, az, bx, bz, r.n || '']); } }
+  { const near = [], seen = new Set(), RG = roadSegGrid();
+    for (let gx = Math.floor((b.c[0] - 60) / 60); gx <= Math.floor((b.c[0] + 60) / 60); gx++) for (let gz = Math.floor((b.c[1] - 60) / 60); gz <= Math.floor((b.c[1] + 60) / 60); gz++) for (const sg of RG.get(gx * 100003 + gz) || []) {
+      if (seen.has(sg)) continue; seen.add(sg); const [ax, az, bx, bz] = sg;
+      if (Math.min(ax, bx) > b.c[0] + 60 || Math.max(ax, bx) < b.c[0] - 60 || Math.min(az, bz) > b.c[1] + 60 || Math.max(az, bz) < b.c[1] - 60) continue; near.push(sg); }
     let fr = null;
     for (const W of walls) {
       let bd = 1e9; const mx = W.mid[0], mz = W.mid[1];
@@ -2320,7 +2400,7 @@ function supermarketHall(id, brand, o) {
 // shop in a mixed building: a fascia sign over the ground floor of the wall that faces the street, near the OSM point
 function shopFascia(x, z, brand, name, o = {}) {
   const inside = (poly, px, pz) => { let r = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > pz) !== (zj > pz) && px < (xj - xi) * (pz - zi) / (zj - zi + 1e-9) + xi) r = !r; } return r; };
-  let bi = LGL.list.findIndex((b) => b.fp && b.fp.some((R) => inside(R, x, z)));
+  let bi = findBuilding([x, z]);   // grid lookup, same result as scanning every footprint
   if (bi < 0) { let bd = 30; LGL.list.forEach((b, i) => { if (!b.c || !b.fp) return; const d = Math.hypot(b.c[0] - x, b.c[1] - z); if (d < bd) { bd = d; bi = i; } }); }
   if (bi < 0) return;
   const b = LGL.list[bi], roads = CITY.roads.filter((r) => !['track', 'path', 'footway', 'steps', 'service'].includes(r.t) && r.pts.some(([px, pz]) => Math.abs(px - x) < 90 && Math.abs(pz - z) < 90));
@@ -4894,7 +4974,7 @@ function frame(t) {
   if (window.__cam) {                                               // debug view: the sun's shadow box follows the debug camera
     const [cx, , cz] = window.__cam.p; camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld();
     sun.position.copy(SUN_OFF).add(new THREE.Vector3(cx, 0, cz)); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); }
-  foliageTick(t);
+  foliageTick(t); deferTick();
   waterTick(Math.min(0.05, dt), t / 1000); streamTick(t);
   if (FAC.on) facadeTick();
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
@@ -4972,6 +5052,9 @@ async function init(real, token) {
 // heights in p/t are relative to the terrain: [x, dy, z]. Screenshots go to __dev.sink (a tiny local receiver), name -> file.
 const DEV_CLASSES = ['none', 'lawn', 'meadow', 'green crop', 'stubble', 'bush', 'hedge', 'flowerbed', 'forest floor', 'garden', 'under tree', 'sports turf', 'maize', 'water lilies'];
 const __dev = (window.__dev = {
+  get restyleTimes() { return RST.slice().sort((a, b) => b[1] - a[1]); },
+  flushDefer() { const t = performance.now(); while (FAC.job || DEFER.q.length) { if (FAC.job) FAC.job.step(1e9); if (DEFER.q.length) deferTick(); } return Math.round(performance.now() - t); },   // build everything that is still queued (tests)
+  get defer() { return { left: DEFER.q.length, done: DEFER.done, facBlocksLeft: FAC.job ? FAC.job.later.length : 0, ms: Math.round(DEFER.ms) }; },
   get lifts() { return FAC.lifted || 0; },   // generic facade walls whose ground floor was lifted to the ground in front (?nolift = old)
   sink: 'http://127.0.0.1:8699/',
   abs(p) { return [p[0], p[1] + terrH(p[0], p[2]), p[2]]; },
