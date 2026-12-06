@@ -87,3 +87,5 @@ Findings so far
 
 - Cafe Bar Mojo: gallery has only interior photos (green walls, wood tables), no Street View exterior -> kept the existing hand-tuned spec, no new build.
 - The House of Doener: only interior/terrace photos (orange interior, dark-wood tables with orange chairs) -> spec recoloured (orange fascia, orange chairs, 2 tables), no custom builder.
+
+- AMAIA Restaurant: gallery is interior/night lounge (black bar, purple ceiling lights, neon AMAIA LOUNGE sign); existing spec already uses a violet glow + black frame -> left as is.
