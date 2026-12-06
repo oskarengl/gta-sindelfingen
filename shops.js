@@ -1356,6 +1356,37 @@ const CUSTOM = {
     }
     return grp;
   },
+  // Friseur Giuseppe, Untere Torgasse 10 (Maps photo 06/2017, viewed only): white plaster front on a light-grey plinth, narrow window at the left and wide window
+  // at the right, both under blue-white striped roll awnings, recessed door with three stone steps and a rail, grey plaque with script "Giuseppe" above the door,
+  // script lettering on the right window glass, roller-shuttered upper window.
+  giuseppe(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const lw = 1.2, doorW = 1.1, rw = len - lw - doorW - 0.9;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 3.8, 0.06), M('#efede6')), len / 2, 0.06, 1.9);                                  // white plaster
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, 0.14), M('#b9b8b2')), len / 2, 0.1, 0.28);                                // grey plinth
+    const win = (w, lettering) => canvasTex(THREE, w, 1.5, 70, (g) => { R(g, 0, 0, w, 1.5, '#ecebe6'); R(g, 0.07, 0.07, w - 0.07, 1.43, '#38444a'); R(g, 0.07, 0.07, w - 0.07, 0.6, 'rgba(235,215,180,0.4)');
+      if (lettering) { g.save(); g.scale(1, -1); g.fillStyle = '#e9e6dc'; g.font = 'italic 0.3px Georgia, serif'; g.textAlign = 'center'; g.fillText('Giuseppe', w / 2, -0.6); g.restore(); }
+      g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.7, 0.1); g.lineTo(0.3, 1.4); g.lineTo(0.1, 1.4); g.fill(); });
+    const awn = (w) => canvasTex(THREE, w, 0.9, 60, (g) => { const n = Math.max(4, Math.round(w / 0.17)); for (let k = 0; k < n; k++) R(g, k * w / n, 0, (k + 1) * w / n, 0.9, k % 2 ? '#f2f2f0' : '#2f4f86'); R(g, 0, 0, w, 0.07, '#e8e8e4'); });
+    const bay = (u, w, lettering) => {
+      put(new THREE.Mesh(new THREE.PlaneGeometry(w, 1.5), new THREE.MeshLambertMaterial({ map: win(w, lettering) })), u + w / 2, 0.2, 1.35);
+      const a = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.1, 0.9), new THREE.MeshLambertMaterial({ map: awn(w + 0.1), side: THREE.DoubleSide })); put(a, u + w / 2, 0.5, 2.5); a.rotation.order = 'YXZ'; a.rotation.x = -0.6;   // sloped striped awning
+    };
+    bay(0.2, lw, false); bay(0.2 + lw + doorW + 0.5, rw, true);
+    const du = 0.2 + lw + 0.25 + doorW / 2;
+    put(new THREE.Mesh(new THREE.BoxGeometry(doorW, 2.2, 0.1), M('#2a2d30')), du, 0.14, 1.15);                                     // recessed dark door
+    for (let k = 0; k < 3; k++) put(new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.2, 0.16, 0.38), M('#a9a8a2')), du, 0.3 + k * 0.38, 0.08 + (2 - k) * 0.16);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.8), M('#2a2c2e')), du + doorW / 2 + 0.2, 0.5, 0.6);                    // rail
+    const pl = canvasTex(THREE, 1.4, 0.45, 90, (g) => { R(g, 0, 0, 1.4, 0.45, '#6a6c70'); g.save(); g.scale(1, -1); g.fillStyle = '#eceae4'; g.font = 'italic 0.26px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Giuseppe', 0.7, -0.23); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.45), new THREE.MeshBasicMaterial({ map: pl })), du, 0.22, 2.95);
+    for (const u of [0.3 + lw * 0.5, len - 0.9]) { put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 0.04), M('#cfcdc6')), u, 0.1, 3.4); put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.06), M('#7d8a92')), u, 0.14, 3.4); }   // upper windows with shutters
+    return grp;
+  },
   // Coiffeur Erdal, Poststrasse (Maps photos 01/2018, 01/2024, viewed only): modern concrete-grey front, tall dark glass front with round mint-grey pillars,
   // dark band with metal "COIFFEUR ERDAL" letters, white strips "Haarverlaengerung" and "Nagelmodellage" with red dots either side, grey planters with shrubs.
   erdal(env, spec) {
@@ -1587,6 +1618,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Friseur Giuseppe', custom: 'giuseppe', hand: true, at: [-227.7, 136.6], len: 6.2, h: 3.8 },
   { name: "Enrique's Schnittraum", custom: 'enrique', hand: true, at: [-210.6, 91.4], len: 6.5, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, at: [-157.5, 158.5], len: 9, h: 3.6 },
   { name: 'Valentino Haircompany', custom: 'valentino', hand: true, at: [-151.0, 115.5], len: 7.5, h: 3.6 },
