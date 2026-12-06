@@ -14,6 +14,38 @@ float fnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
              mix(mix(fhash(i + vec3(0,0,1)), fhash(i + vec3(1,0,1)), f.x), mix(fhash(i + vec3(0,1,1)), fhash(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float fhash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 `;
+// paved ground (city/surf.png): 1 pavement slabs, 2 asphalt, 3 granite cobbles, 4 concrete pavers. Linear colours, detail fades to the mean with distance.
+const SURF_GLSL = /* glsl */`
+#define SURF_DEBUG ${typeof location !== 'undefined' && location.search.includes('surfdebug') ? '1.0' : '0.0'}
+vec3 sLin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 surfColor(float sc, vec2 p, float dist, vec3 photo) {
+  float fade = 1.0 - smoothstep(30.0, 140.0, dist);
+  float n = fnoise(vec3(p * 0.9, 5.0)) * 0.6 + fnoise(vec3(p * 6.0, 7.0)) * 0.4;
+  vec3 col; float joint = 0.0, shade = 1.0;
+  if (sc < 1.5) {                                       // 40 x 40 cm slabs in light grey concrete
+    vec2 q = p / 0.4, i = floor(q), f = fract(q); float h = fhash2(i);
+    joint = (min(f.x, f.y) < 0.045 || max(f.x, f.y) > 0.97) ? 1.0 : 0.0;
+    col = sLin(vec3(0.66, 0.65, 0.62)) * (0.88 + 0.2 * h);
+  } else if (sc < 2.5) {                                // asphalt
+    float g = fhash2(floor(p * 40.0));
+    col = sLin(vec3(0.30, 0.31, 0.33)) * (0.85 + 0.3 * n) * (0.93 + 0.14 * g);
+  } else if (sc < 3.5) {                                // granite setts: small stones ~ 10 cm
+    vec2 q = p / 0.11; vec2 i = floor(q); float h = fhash2(i); vec2 f = fract(q);
+    float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+    joint = e < 0.12 ? 1.0 : 0.0;
+    col = sLin(vec3(0.50, 0.49, 0.47)) * (0.78 + 0.4 * h) * (0.9 + 0.2 * n);
+  } else {                                              // concrete pavers 20 x 10 cm in running bond, grey with a warm tint
+    vec2 q = vec2(p.x / 0.2, p.y / 0.1); float row = floor(q.y); q.x += mod(row, 2.0) * 0.5;
+    vec2 i = floor(q), f = fract(q); float h = fhash2(i + 3.1);
+    joint = (min(f.x, f.y) < 0.08 || max(f.x, f.y) > 0.95) ? 1.0 : 0.0;
+    col = sLin(vec3(0.58, 0.56, 0.53)) * (0.85 + 0.28 * h) * (0.92 + 0.16 * n);
+  }
+  if (SURF_DEBUG > 0.5) return sc < 1.5 ? vec3(1.0, 1.0, 0.0) : sc < 2.5 ? vec3(0.0, 1.0, 1.0) : sc < 3.5 ? vec3(1.0, 0.5, 0.0) : vec3(1.0, 0.0, 1.0);
+  col *= mix(1.0, 1.0 - 0.28 * joint, fade);
+  col = mix(col * (0.9 + 0.1 * n), col, fade);
+  return col;
+}
+`;
 // small seeded random
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -490,15 +522,17 @@ export function buildGrass(scene, opts) {
 }
 
 // ---------------------------------------------------------------- ground detail on the aerial photo: crisper grass and fields up close
-export function groundDetail(mat, vegTex, rect) {
+export function groundDetail(mat, vegTex, rect, surfTex) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     prev?.(sh, r);
-    Object.assign(sh.uniforms, { uVeg: { value: vegTex }, uRect: { value: new THREE.Vector4(...rect) } });
+    Object.assign(sh.uniforms, { uVeg: { value: vegTex }, uSurf: { value: surfTex }, uRect: { value: new THREE.Vector4(...rect) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uVeg; uniform vec4 uRect; varying vec3 vGW;\n' + NOISE)
       .replace('#include <map_fragment>', `#include <map_fragment>
+        { float sc = floor(texture2D(uSurf, (vGW.xz - uRect.xy) / uRect.zw).r * 255.0 + 0.5);
+          if (sc > 0.5) { float dd = length(vGW - cameraPosition); diffuseColor.rgb = surfColor(sc, vGW.xz, dd, diffuseColor.rgb); } }
         { float c = floor(texture2D(uVeg, (vGW.xz - uRect.xy) / uRect.zw).r * 255.0 + 0.5);
           float d = length(vGW - cameraPosition), f = 1.0 - smoothstep(25.0, 120.0, d);
           vec3 lawnC = vec3(0.075, 0.13, 0.035), soilC = vec3(0.11, 0.09, 0.05);
