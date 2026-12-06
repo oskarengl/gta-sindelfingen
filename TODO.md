@@ -8,7 +8,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - [x] 2. (`093e234`, Wilhelm-Hörmann-Straße: deck + railing, car drives over) **Bridge from the Stadthalle car park towards Hotel Klostersee**: a piece of ground texture lies over the road and you can't drive through. It should be a plain road bridge over the stream (railing, stream passes underneath in a pipe or culvert), drivable.
 - [~] 3. (the service bridge SW of IKEA really is 4 m wide in OSM; it now has a deck + railings) **IKEA bridge**: the road suddenly gets thin on the bridge.
 - [x] 4. (`093e234`: Rudolf-Diesel-Straße passes under in a tunnel with a lid; turning lanes on top; real portals/walls could be nicer) **IKEA crossing underpass**: the road from the GDS towards IKEA dips under the crossing in the middle (tunnel), and turning lanes on the left and right stay at street level. Build it like the real thing (check Street View).
-- [~] 5. (all 137 OSM bridges get decks, 79 with visible structure; 4 underpasses. Other spots: still to check) **Check everywhere** for ground artifacts over roads that block cars.
+- [x] 5. (all 137 OSM bridges get decks, 79 with visible structure; 4 underpasses; the ground under every road + footpath is now levelled to the road's smoothed profile, so the photo ground no longer pokes through; `?noflatten` = old) **Check everywhere** for ground artifacts over roads that block cars.
 
 ## B. Ground
 - [ ] 6. Grass and the aerial-photo ground show through each other in many places. Pick one per spot (usually our own ground).
