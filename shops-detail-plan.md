@@ -58,3 +58,4 @@ Findings so far
 - Bäckerei Keim (bakery stand inside a mall), Fráula Café (inside Hotel Knote): interior only -> skipped. GEERS Hörgeräte has a clean exterior (black band, green GEERS lettering, glass doors) -> candidate next. KrasSchnitzel: only interior-style photo of the shopfront (black wood-slat, neon green sign) -> candidate.
 
 - KrasSchnitzel (Mercedesstr. 12): skipped. Maps photos show a food-court style unit inside the shopping centre (black slat front with neon sign, interior seating); no street-facing exterior in Street View.
+- Sehne Familienbaecker (Calwer Str.): skipped. Hero photo is a counter inside a store; no exterior.
