@@ -1535,6 +1535,56 @@ const CUSTOM = {
     const ow = 1.1; for (const c of [len * 0.12, len * 0.34]) { put(new THREE.Mesh(new THREE.BoxGeometry(ow, 1.2, 0.08), M('#5b3a2a')), c, 0.12, 4.9); put(new THREE.Mesh(new THREE.BoxGeometry(ow - 0.2, 1.0, 0.1), M('#7f9db5')), c, 0.14, 4.9); }   // brown-framed upper windows
     return grp;
   },
+  // City Elsaesser Licht und Wohndesign, Untere Vorstadt 13-15 (Maps photos 11/2022 and an evening shot, viewed only): white upper floors over a mauve-brown ground floor,
+  // three big warm-lit display windows full of lamps in dark frames, recessed glazed door with three steps between brown pilasters, black fascia bands
+  // "CITY Elsaesser Licht & Wohndesign" with a pink logo, wall lights, a tall orange-red cone lamp sculpture at the entrance, a red double street lamp,
+  // a small bistro table with chairs and a potted plant.
+  cityelsasser(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const BR = '#8a5f56', sc = len / 11.6;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#f1efe8')), len / 2, 0.06, 3.2);                                   // white plaster, both floors
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 3.0, 0.1), M(BR)), len / 2, 0.1, 1.5);                                             // mauve-brown ground floor
+    const bays = [['pier', 0.4], ['win', 1.4], ['pier', 0.35], ['win', 2.2], ['pier', 0.35], ['door', 1.5], ['pier', 0.35], ['win', 2.6], ['pier', 0.4]].map(([k, w]) => [k, w * sc]);
+    const lamps = (g, w, h) => { for (let i = 0; i < Math.max(2, Math.round(w / 0.5)); i++) { const x = 0.25 + i * (w - 0.5) / Math.max(1, Math.round(w / 0.5) - 1), y = 0.8 + ((i * 7) % 5) * 0.2; g.fillStyle = '#fff1c4'; g.beginPath(); g.moveTo(x - 0.16, y + 0.28); g.lineTo(x + 0.16, y + 0.28); g.lineTo(x + 0.08, y); g.lineTo(x - 0.08, y); g.fill(); R(g, x - 0.015, 0.2, x + 0.015, y, '#3a3a3a'); } };
+    let u = 0.15;
+    bays.forEach(([k, w]) => {
+      const cx = u + w / 2;
+      if (k === 'pier') put(new THREE.Mesh(new THREE.BoxGeometry(w, 3.0, 0.22), M('#6f4a44')), cx, 0.18, 1.5);
+      else if (k === 'win') {
+        const h = 1.9, t = canvasTex(THREE, w, h, 60, (g) => { R(g, 0, 0, w, h, '#1f1b1a'); const gr = g.createLinearGradient(0, h - 0.1, 0, 0.1); gr.addColorStop(0, '#ffe2a6'); gr.addColorStop(0.5, '#d89a52'); gr.addColorStop(1, '#6a4524'); R(g, 0.07, 0.07, w - 0.07, h - 0.07, gr); lamps(g, w, h);
+          g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.7, 0.1); g.lineTo(0.3, h - 0.1); g.lineTo(0.1, h - 0.1); g.fill(); });
+        put(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })), cx, 0.2, 1.45);
+        put(new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.07, 0.25), M('#59413d')), cx, 0.28, 0.46);                                // sill
+      } else {
+        const t = canvasTex(THREE, w, 2.4, 60, (g) => { R(g, 0, 0, w, 2.4, '#26211f'); R(g, 0.1, 0.1, w - 0.1, 2.3, '#caa66a'); R(g, 0.1, 0.1, w - 0.1, 0.9, '#6a4524'); R(g, w / 2 - 0.02, 0.1, w / 2 + 0.02, 2.3, '#26211f'); R(g, 0.1, 1.4, w - 0.1, 1.44, '#26211f'); });
+        put(new THREE.Mesh(new THREE.PlaneGeometry(w, 2.4), new THREE.MeshBasicMaterial({ map: t })), cx, 0.4, 1.3);                     // recessed glazed door
+        for (let s = 0; s < 3; s++) put(new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.16, 0.3), M('#9b8f88')), cx, 0.6 + s * 0.3, 0.07 + (2 - s) * 0.16);
+      }
+      u += w;
+    });
+    const fa = canvasTex(THREE, len - 0.4, 0.55, 80, (g) => { const W = len - 0.4; R(g, 0, 0, W, 0.55, '#16120f'); g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.textAlign = 'left';
+      for (const x of [0.2, W * 0.34, W * 0.7]) { g.fillStyle = '#f2efe8'; g.font = 'bold 0.17px Arial'; g.fillText('CITY', x, -0.2); g.fillStyle = '#e6458a'; g.fillText('Elsässer', x + 0.5, -0.2); g.fillStyle = '#b8b5ae'; g.font = '0.1px Arial'; g.fillText('Licht & Wohndesign', x, -0.42); }
+      g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len - 0.4, 0.55), new THREE.MeshBasicMaterial({ map: fa })), len / 2, 0.28, 2.85);   // black fascia band
+    for (const x of [0.15 + 2.15 * sc, 0.15 + 7.0 * sc]) put(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.12), new THREE.MeshBasicMaterial({ color: '#ffd89a' })), x, 0.3, 2.6);   // wall lights
+    const pw = len + 1, cob = canvasTex(THREE, pw, 5, 40, (g) => { R(g, 0, 0, pw, 5, '#8a847b'); for (let r = 0; r < 20; r++) for (let c = 0; c < Math.ceil(pw / 0.3); c++) { const v = 122 + ((r * 7 + c * 13) % 5) * 7; R(g, c * 0.3 + (r % 2) * 0.15, r * 0.25, c * 0.3 + (r % 2) * 0.15 + 0.27, r * 0.25 + 0.22, 'rgb(' + v + ',' + (v - 4) + ',' + (v - 10) + ')'); } });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(pw, 5), new THREE.MeshLambertMaterial({ map: cob })); put(cp, len / 2, 2.5, 0.16); cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2;   // cobbled forecourt
+    for (let k = 0; k < 4; k++) { const wx = len * (0.12 + k * 0.255); put(new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.35, 0.06), M('#fbfaf6')), wx, 0.1, 4.95); put(new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.1, 0.08), M('#2a3440')), wx, 0.12, 4.95); put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.1, 0.09), M('#fbfaf6')), wx, 0.13, 4.95); }   // upper-floor windows
+    const du = 0.15 + (0.4 + 1.4 + 0.35 + 2.2 + 0.35 + 0.75) * sc;
+    put(new THREE.Mesh(new THREE.ConeGeometry(0.3, 3.8, 14), new THREE.MeshLambertMaterial({ color: '#e8431c', emissive: '#7a1d08' })), du - 1.6, 1.5, 1.9);   // tall orange-red cone lamp
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 3.6, 8), M('#b3201c')), du + 2.2, 2.6, 1.8);                              // red double street lamp
+    for (const k of [-1, 1]) put(new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshBasicMaterial({ color: '#fff0c8' })), du + 2.2 + k * 0.35, 2.6, 3.7);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.04), M('#b3201c')), du + 2.2, 2.6, 3.55);
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.04, 12), M('#2a2a2c')), du + 0.9, 2.2, 0.72); put(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), M('#2a2a2c')), du + 0.9, 2.2, 0.36);   // bistro table
+    for (const a of [0.9, 3.3]) put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.4), M('#222426')), du + 0.9 + Math.cos(a) * 0.6, 2.2 + Math.sin(a) * 0.6, 0.45);
+    put(new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), M('#2f5a34')), du - 2.4, 1.3, 0.7);                                       // potted plant
+    return grp;
+  },
   // Coiffeur Erdal, Poststrasse (Maps photos 01/2018, 01/2024, viewed only): modern concrete-grey front, tall dark glass front with round mint-grey pillars,
   // dark band with metal "COIFFEUR ERDAL" letters, white strips "Haarverlaengerung" and "Nagelmodellage" with red dots either side, grey planters with shrubs.
   erdal(env, spec) {
@@ -1766,6 +1816,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'City Elsässer', custom: 'cityelsasser', hand: true, at: [-188.6, 111.1], len: 11.6, h: 3.8 },
   { name: 'Caffista', custom: 'caffista', hand: true, at: [-294.6, 134.8], len: 9.5, h: 3.8 },
   { name: 'Pieksfein Piercing & Tattoo', custom: 'pieksfein', hand: true, at: [-289, 156], len: 5.6, h: 3.8 },
   { name: "Paul's", custom: 'pauls', hand: true, at: [-135, 108], len: 7, h: 3.8 },
