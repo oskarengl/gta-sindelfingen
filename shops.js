@@ -1358,9 +1358,35 @@ const CUSTOM = {
     for (const u of [len - 2.0, 1.8]) put(new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.55), new THREE.MeshBasicMaterial({ map: sg })), u, 0.24, 2.8);
     return grp;
   },
+  // Juwelier-Kutsche (Maps photos 04/2016 + gallery, viewed only): ochre-yellow plaster ground floor under a half-timbered upper storey, big green-framed
+  // arched display window with watches on glass shelves, white arched door under a curved dark-brown sign "Juwelier-Kutsche", two small green arched
+  // windows to the right, A-frame board on the pavement.
+  kutsche(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const H = 3.9, ft = canvasTex(THREE, len, H, 55, (g) => {
+      R(g, 0, 0, len, H, '#d9b94a'); for (let i = 0; i < 400; i++) { g.fillStyle = 'rgba(150,120,30,0.10)'; g.fillRect(Math.random() * len, Math.random() * H, 0.1, 0.1); }
+      const arch = (x0, x1, y0, y1, frame, glass) => { const w = x1 - x0, r = w / 2; for (const [pad, col] of [[0.12, frame], [0, glass]]) { g.fillStyle = col; g.fillRect(x0 - pad, y0 - pad, w + 2 * pad, y1 - y0 - r + pad); g.beginPath(); g.arc(x0 + r, y1 - r, r + pad, 0, Math.PI); g.fill(); } };
+      arch(0.5, 3.1, 0.6, 3.0, '#1f8f3f', '#4a5c60');                                                             // big window
+      R(g, 0.6, 1.0, 3.0, 1.06, '#c7d2d6'); R(g, 0.6, 1.8, 3.0, 1.86, '#c7d2d6'); for (let i = 0; i < 9; i++) { R(g, 0.8 + i * 0.25, 1.06, 0.92 + i * 0.25, 1.2, '#e8e4d8'); R(g, 0.8 + i * 0.25, 1.86, 0.92 + i * 0.25, 2.0, '#d8c47a'); R(g, 0.8 + i * 0.25, 2.2, 0.9 + i * 0.25, 2.5, '#9fb3bf'); }
+      const dx = 3.7; arch(dx, dx + 1.1, 0.0, 2.8, '#f4f1ea', '#20282a'); R(g, dx + 0.14, 0.05, dx + 0.96, 2.0, '#2b3234'); R(g, dx + 0.3, 0.5, dx + 0.8, 1.4, '#e8d06a');   // white arched door
+      arch(5.4, 6.4, 1.0, 2.6, '#1f8f3f', '#7cb9b0'); arch(6.9, 7.9, 1.0, 2.6, '#1f8f3f', '#7cb9b0');                // small green windows
+      R(g, 0, H - 0.1, len, H, '#4a3426'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.15, H / 2);
+    const sg = canvasTex(THREE, 1.9, 0.5, 110, (g) => { g.fillStyle = '#3a2a22'; g.beginPath(); g.moveTo(0, 0.0); g.quadraticCurveTo(0.95, 0.6, 1.9, 0.0); g.lineTo(1.9, 0.32); g.quadraticCurveTo(0.95, 0.92, 0, 0.32); g.fill();
+      g.save(); g.translate(0.95, 0.3); g.scale(1, -1); g.fillStyle = '#efe6d2'; g.font = 'italic bold 0.2px Georgia'; g.textAlign = 'center'; g.fillText('Juwelier-Kutsche', 0, 0); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.5), new THREE.MeshBasicMaterial({ map: sg, transparent: true })), 4.25, 0.25, 3.25);
+    const ap = at(5.4, 1.4 + D), ab = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.05), M('#2b2b2b')); ab.position.set(ap[0], terrH(ap[0], ap[1]) + 0.5, ap[1]); ab.rotation.y = ry; grp.add(ab);
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Juwelier-Kutsche', custom: 'kutsche', hand: true, at: [-184.3, -196.2], len: 8.5, h: 3.4 },
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
@@ -1469,7 +1495,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=12';
+import AUTO from './shops_auto.js?v=13';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],

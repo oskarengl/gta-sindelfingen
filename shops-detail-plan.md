@@ -207,3 +207,6 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Skipped: Roehm (custom already existed, duplicate reverted), Deichmann (inside Stern Center), Pops Burger (interior-only photos).
 
 - Bierhaeusle: custom bierhaeusle at Maps pin (-108,-128.5) (auto entry was 30 m off, removed); sandstone brick front, grey roller door, barred windows, green boards, cream parasols + lime chairs (erdinger terrace options). Maps photos 2025. Wall at the pin is short, facade panel only ~4 m wide.
+
+- Juwelier-Kutsche: custom kutsche at Maps pin (-184.3,-196.2) facing west; ochre plaster front, green arched display window with watches, white arched door, curved brown sign, A-board. Auto entry removed. Maps 04/2016.
+- Skipped: Joti/Gyros bei Teo (food photos only).
