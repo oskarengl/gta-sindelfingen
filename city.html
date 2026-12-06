@@ -196,7 +196,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=12';
-import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=171';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=175';
 import { WATER, setupWater, waterLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -3501,6 +3501,13 @@ function buildRestyled() {
     rows: [{ kind: 'ribbon', y: 0.3, h: 3.0, minL: 3, margin: 0.4, mull: 1.8, frame: '#6a7a80' },
       ...[5.0, 7.6].map((y) => ({ kind: 'ribbon', y, h: 1.7, minL: 3, margin: 0.4, mull: 1.4, frame: '#8fa6a0', when: (W) => W.top > y + 2 }))],
     doors: [], roof: { kind: 'gravel' } });
+  // ---- Polizeirevier Sindelfingen, Gartenstraße 4 (Maps photos 01/2018, 06/2022, Street View 09/2023): early-1900s public building, cream plaster over
+  // an ochre sandstone ashlar base, sandstone window surrounds in regular rows, steep tile roof
+  restyle([31.8, 205.2], { name: 'Polizeirevier Gartenstraße 4', seed: 1908, wall: { kind: 'plaster', col: '#eee6cf', noise: '110,100,80' },
+    zones: [{ y0: -2, y1: 1.7, mat: { kind: 'ashlar', cols: ['#c9a566', '#bf9a5c', '#d1ad70'], mortar: '#a88c58', ch: [0.3, 0.3] } }],
+    bands: [{ y: 1.7, h: 0.25, col: '#c9a566' }],
+    rows: [...[2.5, 5.9, 9.3].map((y) => ({ y, h: 1.7, w: 1.1, bay: 2.5, margin: 1.0, frame: '#efe9dc', surround: '#d2b98a', sw: 0.26, when: (W) => W.top > y + 2.4 }))],
+    doors: [], roof: { kind: 'tiles' } });
   // ---- Akzent Hotel Torgauer Hof, Hirsauer Straße 10: white four-storey hotel, recessed ground floor, red tile roof
   restyle([-332.9, -271.3], { name: 'Torgauer Hof', seed: 1990, wall: { kind: 'plaster', col: '#f3f3f0', noise: '110,110,110' },
     zones: [{ y0: -2, y1: 3.0, mat: { kind: 'plaster', col: '#d8dadc', noise: '60,60,60' } }],

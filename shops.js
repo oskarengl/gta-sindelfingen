@@ -1066,9 +1066,36 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.1), M('#2c3f66')), len - 0.8, 0.3, 1.4);                                      // ATM niche
     return grp;
   },
+  // Polizeirevier Sindelfingen, Gartenstraße 4 (Maps photos 01/2018, 06/2022, Street View 09/2023): sandstone portal with a round arch and a brown double
+  // door above a flight of stone steps, low sandstone fence wall with white iron railings between stone piers, blue "POLIZEI" street plate.
+  polizei(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const st = '#c9ad78', cx = len * 0.4;
+    for (const du of [-1.35, 1.35]) put(new THREE.Mesh(new THREE.BoxGeometry(0.55, 3.2, 0.55), M(st)), cx + du, 1.3, 2.4);                  // portal jambs
+    put(new THREE.Mesh(new THREE.CircleGeometry(1.5, 20, 0, Math.PI), M(st)), cx, 1.55, 3.15);                                          // sandstone arch ring
+    put(new THREE.Mesh(new THREE.CircleGeometry(0.95, 20, 0, Math.PI), M('#2a2f35')), cx, 1.62, 3.15);                                 // dark fanlight
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.5, 0.12), M('#5a3a26')), cx, 1.1, 1.9);                                           // brown double door
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.5, 0.14), M('#2f1e14')), cx, 1.12, 1.9);                                         // door split
+    for (let i = 0; i < 5; i++) put(new THREE.Mesh(new THREE.BoxGeometry(3.4 + i * 0.3, 0.2, 0.55), M('#b8a888')), cx, 1.7 + i * 0.5, 0.1 + i * 0.2);   // stone steps
+    const FL = Math.min(21, wl.L - 0.4), fu = (f) => f - u0;                                                                          // fence runs the whole facade
+    const rail = canvasTex(THREE, FL, 0.6, 40, (g) => { g.fillStyle = '#f1f1ec'; g.fillRect(0, 0, FL, 0.05); g.fillRect(0, 0.54, FL, 0.05); for (let x = 0.1; x < FL; x += 0.16) g.fillRect(x, 0, 0.035, 0.6); });
+    const rm = new THREE.MeshLambertMaterial({ map: rail, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+    put(new THREE.Mesh(new THREE.BoxGeometry(FL, 0.5, 0.45), M('#b79a62')), FL * 0.5 - u0 + 0.2, 7.4, 0.25);                             // sandstone fence wall
+    put(new THREE.Mesh(new THREE.PlaneGeometry(FL, 0.6), rm), FL * 0.5 - u0 + 0.2, 7.4, 0.8);                                                   // white iron railing
+    for (let k = 0; k <= 5; k++) put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 0.5), M('#b79a62')), -u0 + 0.2 + k * FL / 5, 7.4, 0.7);  // stone piers
+    const pg = canvasTex(THREE, 0.9, 0.45, 100, (g) => { R(g, 0, 0, 0.9, 0.45, '#1b4fa0'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 0.19px Arial'; g.fillText('POLIZEI', 0.45, -0.23); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshLambertMaterial({ map: pg })), len * 0.2, 7.3, 2.0);        // blue sign
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Polizeirevier Sindelfingen', custom: 'polizei', hand: true, at: [47.0, 212.4], len: 14, h: 3.6 },
   { name: 'BW-Bank', custom: 'bwbank', hand: true, at: [47.3, 38.9], len: 14, h: 3.6 },
   { name: 'Stuttgart Marriott Hotel Sindelfingen', custom: 'marriott', hand: true, at: [1365.0, 234.0], len: 6, h: 3.6 },
   { name: 'Appartis Hotel am Stadtpark', custom: 'appartis', hand: true, at: [515.0, 52.0], len: 8, h: 3.2 },
