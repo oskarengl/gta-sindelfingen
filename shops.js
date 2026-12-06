@@ -477,6 +477,25 @@ const CUSTOM = {
       t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.6); }
     return grp;
   },
+  // Parkrestaurant Stadthalle, Schillerstraße 23 (Maps photos 12/2017, viewed only): entrance of the Stadthalle on the park side; dark vertical-board
+  // cladding, glass doors, a curved white fabric canopy with teal "Park Restaurant" letters, ivy climbing the wall, large planters.
+  parkrest(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = addShop(env, { ...spec, custom: undefined });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    // vertical-board cladding either side of the entrance (upper floor band)
+    const clad = canvasTex(THREE, 1, 1, 128, (g) => { R(g, 0, 0, 1, 1, '#2a2420'); for (let i = 0; i < 24; i++) R(g, i / 24, 0, (i + 0.08) / 24, 1, '#171310'); });
+    for (const [u, w] of [[-1.6, 1.6], [len, 1.6]]) { const p = at(u + w / 2, 0.06), m = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.6), new THREE.MeshLambertMaterial({ map: clad })); m.position.set(p[0], terrH(p[0], p[1]) + 1.8, p[1]); m.rotation.y = ry; grp.add(m); }
+    // curved canopy over the doors (barrel awning, axis pointing out of the wall)
+    { const p = at(len * 0.3 - 0.3, 0.65), cn = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.3, 16, 1, true, Math.PI / 2, Math.PI), new THREE.MeshLambertMaterial({ color: '#f3f1ea', side: THREE.DoubleSide }));
+      cn.rotation.order = 'YXZ'; cn.rotation.y = ry; cn.rotation.x = Math.PI / 2; cn.scale.x = 1; cn.position.set(p[0], terrH(p[0], p[1]) + 2.05, p[1]); grp.add(cn); }
+    // ivy on the right-hand wall
+    for (let i = 0; i < 6; i++) { const p = at(len + 0.3 + (i % 2) * 0.5, 0.2), b = new THREE.Mesh(new THREE.SphereGeometry(0.45, 7, 5), M(i % 3 ? '#3f6b30' : '#557a36')); b.scale.set(1, 1.4, 0.6); b.position.set(p[0], terrH(p[0], p[1]) + 0.6 + i * 0.45, p[1]); grp.add(b); }
+    for (const u of [0.4, len - 0.4]) { const p = at(u, 0.8), t = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.7, 10), M('#2c2f33')), bush = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), M('#46703a')); pot.position.y = 0.35; bush.position.y = 0.95; t.add(pot, bush); t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.3); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -515,6 +534,7 @@ export const SHOPS = [
   { name: 'Devran Kebap', sign: 'Devran Kebap', sub: '', at: [-236.0, 215.6], len: 6, h: 3.4, fascia: '#4a1620', text: '#e0be66', textLit: '#ffd98a', frame: '#2b1a14', glassFrame: '#241512', glass: ['#ffd9a0', '#d49c58', '#6a4422'], glow: 0.9, signH: 0.7, bayW: 3.5, door: 0.7, weight: 'bold', fontFamily: 'Georgia, serif', fontSize: 0.36, rows: 1, tables: 0, awning: '#9c3a22', awningSolid: true, awningY: 3.15, awningD: 1.2, hand: true },
   // GEERS Hörgeräte, Untere Vorstadt 11 (Maps photo 11/2025, viewed only): black fascia band with bold green "GEERS" lettering and a small second sign line below, dark-framed glass double door and shop window, white plaster upper floors with white-framed windows.
   { name: 'GEERS Hörgeräte', sign: 'GEERS', sub: '', at: [-175.0, 122.5], len: 7, h: 3.3, fascia: '#16181a', text: '#58a838', textLit: '#7ad04a', frame: '#2b2f33', glassFrame: '#202327', pil2: '#d8d8d2', glass: ['#e6ecef', '#b9c4ca', '#6a7882'], glow: 0.7, signH: 0.8, bayW: 2.4, door: 0.7, weight: '800', fontFamily: 'Arial, sans-serif', fontSize: 0.5, rows: 1, tables: 0, hand: true },
+  { name: 'Parkrestaurant Stadthalle', custom: 'parkrest', cover: true, sign: 'Park Restaurant', sub: '', hand: true, at: [483.5, -107.7], len: 8, h: 3.6, fascia: '#2b2622', text: '#2f9c97', textLit: '#6fd0cb', frame: '#2a2522', glassFrame: '#2a2522', pil2: '#3a322c', glass: ['#bfc9c4', '#8f9c96', '#4a5650'], glow: 0.6, signH: 0.8, bayW: 2.6, door: 0.3, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.46, awning: '#f2f0ea', awningSolid: true, tables: 0 },
   { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#16171a", "text": "#e8d8a8", "textLit": "#ffe9a8", "glass": ["#7a4fd0", "#43257e", "#1a0f33"], "tableCol": "#222", "chairCol": "#6a5a7a", "tables": 0, "bayW": 4.6, "frame": "#0f1012", "glassFrame": "#0f1012", "fontFamily": "Arial, sans-serif", "weight": "600"},
   {"name": "Indian Palace", "sign": "Indian Palace", "sub": "", "at": [576.9, 4.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0},
