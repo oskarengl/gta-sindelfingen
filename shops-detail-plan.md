@@ -213,3 +213,5 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 
 ## Z-fighting (user report 2026-12-06, brown wall with dithered diagonal pattern)
 Two fixes in city.html: fixCoplanarWalls() pushes overlapping coplanar LoD2 walls of different buildings 3 cm apart at load (LGL.zfix, __dev.zfix: ~11k pairs, ~10k walls nudged); wallMaterial shadowSide=BackSide removes shadow acne on lit wall faces. Shop planes (put offset D=0.9 + d) are never coplanar with walls.
+
+- Zum Rad: built (white plaster, wheel ornament, Rad Da Paolo awning, barrel). Skipped: Cafe Vergo (interior photos only), Keim (inside Stern Center), Saffron (interior only), Restaurant Adria (no result).

@@ -1383,9 +1383,42 @@ const CUSTOM = {
     const ap = at(5.4, 1.4 + D), ab = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.05), M('#2b2b2b')); ab.position.set(ap[0], terrH(ap[0], ap[1]) + 0.5, ap[1]); ab.rotation.y = ry; grp.add(ab);
     return grp;
   },
+  // Ristorante Zum Rad (Maps photo 12/2025 + 02/2026, viewed only): white plaster front, tall white French windows with stone sills, dark double door with
+  // glass panes, a wheel-shaped stucco ornament on a curved pediment above the door, two black lanterns, a dark-grey awning with white script "Rad Da Paolo",
+  // a framed menu case between window and door, a wine barrel and planters with red shrubs by the entrance.
+  zumrad(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const H = 4.2, ft = canvasTex(THREE, len, H, 50, (g) => {
+      R(g, 0, 0, len, H, '#f1ede4');
+      const win = (x) => { R(g, x - 0.1, 0.55, x + 1.7, 3.0, '#e7e1d3'); R(g, x, 0.65, x + 1.6, 2.9, '#2d3538'); R(g, x + 0.05, 0.7, x + 1.55, 2.85, '#9db0b8');
+        for (let i = 1; i < 3; i++) R(g, x + i * 0.53 - 0.02, 0.7, x + i * 0.53 + 0.02, 2.85, '#f4f1e8'); for (let j = 1; j < 5; j++) R(g, x + 0.05, 0.7 + j * 0.43, x + 1.55, 0.72 + j * 0.43, '#f4f1e8'); R(g, x - 0.15, 0.48, x + 1.75, 0.58, '#c9c2b0'); };
+      win(0.5); win(2.5);
+      const dx = len - 2.2; R(g, dx - 0.12, 0.0, dx + 1.5, 2.8, '#d9d2c0'); R(g, dx, 0.0, dx + 1.38, 2.7, '#1c1a19'); R(g, dx + 0.12, 0.3, dx + 0.66, 2.55, '#4b5a5e'); R(g, dx + 0.72, 0.3, dx + 1.26, 2.55, '#4b5a5e');
+      R(g, 4.6, 1.0, 5.4, 2.0, '#2a2624'); R(g, 4.65, 1.05, 5.35, 1.95, '#e9e4d6');                                                           // menu case
+      R(g, 4.9, 3.0, 4.9 + 0.01, 3.0, '#000'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.15, H / 2);
+    const dxm = len - 2.2 + 0.69;
+    put(new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.3, 0.2), M('#cbbf9f')), dxm, 0.2, 3.1);                                                       // pediment base
+    put(new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), M('#b9ad8c')), dxm, 0.32, 3.55);                                                       // wheel ornament
+    put(new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 20), M('#8c8062')), dxm, 0.33, 3.55);
+    for (let k = 0; k < 4; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.8, 0.02), M('#8c8062')); sp.rotation.z = k * Math.PI / 4; put(sp, dxm, 0.34, 3.55); }
+    for (const dx of [-1.3, 1.3]) put(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.28), M('#2a2a2a')), dxm + dx, 0.35, 2.65);                  // lanterns
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.06, 1.2), M('#3a3c3f')); put(aw, len - 5.0 + 0.3, 0.7, 3.2);
+    const ag = canvasTex(THREE, 3.2, 0.4, 100, (g) => { g.save(); g.scale(1, -1); g.fillStyle = '#f0eee6'; g.font = 'italic 0.3px Georgia'; g.textAlign = 'center'; g.fillText('Rad Da Paolo', 1.6, -0.12); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.4), new THREE.MeshBasicMaterial({ map: ag, transparent: true })), len - 5.0 + 0.3, 1.31, 3.0);
+    { const p = at(len - 0.6, 1.2 + D), b = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.7, 14), M('#6a4a2d')); b.position.set(p[0], terrH(p[0], p[1]) + 0.35, p[1]); grp.add(b); }
+    for (const u of [0.3, 4.4]) { const p = at(u, 0.8 + D), pot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), M('#8f9396')), sh = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), M('#8d2f33')); pot.position.set(p[0], terrH(p[0], p[1]) + 0.25, p[1]); sh.position.set(p[0], terrH(p[0], p[1]) + 0.9, p[1]); grp.add(pot, sh); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Ristorante Zum Rad', custom: 'zumrad', hand: true, at: [-283.2, 94.8], len: 8, h: 4.2 },
   { name: 'Juwelier-Kutsche', custom: 'kutsche', hand: true, at: [-184.3, -196.2], len: 8.5, h: 3.4 },
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
@@ -1495,7 +1528,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=13';
+import AUTO from './shops_auto.js?v=14';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
