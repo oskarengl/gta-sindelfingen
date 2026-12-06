@@ -174,3 +174,6 @@ Whole building restyled in city.html (cream plaster, ochre sandstone ashlar base
 
 ## Balkan Baeckerei Ideal (Maps photos, viewed only)
 Small cream corner house: grey marble-slab cladding, black fascia with white "BALKAN BÄCKEREI IDEAL", warm bread window with shelves, small dark door with 3 steps, cream roller shutter, cellar grilles. Custom `balkan` in shops.js; old auto entry removed from shops_auto.js.
+
+## Ireland's Own Irish Pub (Maps photo 06/2022, viewed only)
+Teal-green pilaster frame with lattice roller grille, teal fascia with gold italic "Irish [shamrock] Pub", yellow scalloped awning, black lanterns, round Guinness hanging sign, cream neighbour shutter. Custom `irishpub`; auto entry removed. Gotcha: set `rotation.order = YXZ` before tilting a mesh that `put()` already turned by ry; a CylinderGeometry cap mirrors canvas text, use a CircleGeometry.

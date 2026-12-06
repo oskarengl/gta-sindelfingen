@@ -1118,9 +1118,40 @@ const CUSTOM = {
     for (const u of [len * 0.45, len * 0.8]) put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.1), M('#14171a')), u, 0.28, 0.3);                           // cellar grilles
     return grp;
   },
+  // Ireland's Own Irish Pub (Maps photo 06/2022, viewed only): old-town pub front in dark teal-green wood, the opening closed by a lattice roller grille,
+  // teal fascia with gold serif "Irish [shamrock] Pub", yellow scalloped awning above, black wall lanterns, round black Guinness hanging sign on a bracket,
+  // red-white small plaque on the pilaster, grey roller shutter of the neighbour to the right.
+  irishpub(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const TEAL = '#1f6b61', TEAL2 = '#17564e', W = 3.6, ux = 0.6;                       // pub frame: width W starting at u = ux
+    for (const u of [ux + 0.17, ux + W - 0.17]) put(new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.9, 0.22), M(TEAL)), u, 0.25, 1.45);                   // pilasters
+    put(new THREE.Mesh(new THREE.BoxGeometry(W, 0.32, 0.22), M(TEAL)), ux + W / 2, 0.25, 2.55);                                                     // lintel
+    put(new THREE.Mesh(new THREE.BoxGeometry(W - 0.6, 0.45, 0.2), M(TEAL2)), ux + W / 2, 0.22, 0.25);                                              // plinth
+    const grille = canvasTex(THREE, W - 0.6, 2.2, 80, (g) => { R(g, 0, 0, W - 0.6, 2.2, '#161a1b'); g.strokeStyle = '#b9bfc0'; g.lineWidth = 0.03; for (let k = -3; k < W + 3; k += 0.18) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 2.2, 2.2); g.moveTo(k + 2.2, 0); g.lineTo(k, 2.2); g.stroke(); } });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.6, 2.2), new THREE.MeshLambertMaterial({ map: grille })), ux + W / 2, 0.2, 1.4);                  // lattice grille
+    const fg = canvasTex(THREE, W + 0.3, 0.7, 90, (g) => { R(g, 0, 0, W + 0.3, 0.7, TEAL); g.strokeStyle = '#d9b64a'; g.lineWidth = 0.025; g.strokeRect(0.08, 0.07, W + 0.14, 0.56); g.save(); g.scale(1, -1); g.fillStyle = '#e2bd4c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold italic 0.5px Georgia'; g.fillText('Irish', (W + 0.3) * 0.28, -0.36); g.fillText('Pub', (W + 0.3) * 0.76, -0.36); g.fillStyle = '#3fae5b'; g.font = 'bold 0.5px Arial'; g.fillText('\u2618', (W + 0.3) * 0.51, -0.36); g.restore(); });
+    put(new THREE.Mesh(new THREE.BoxGeometry(W + 0.3, 0.7, 0.14), M(TEAL)), ux + W / 2, 0.26, 3.0);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(W + 0.3, 0.7), new THREE.MeshLambertMaterial({ map: fg })), ux + W / 2, 0.34, 3.0);                   // fascia lettering
+    const aw = canvasTex(THREE, W + 0.6, 0.7, 70, (g) => { R(g, 0, 0, W + 0.6, 0.7, '#f1c733'); g.fillStyle = '#d9a91f'; for (let x = 0; x < W + 0.6; x += 0.5) { g.beginPath(); g.arc(x + 0.25, 0.5, 0.25, 0, Math.PI); g.fill(); } });
+    const awm = put(new THREE.Mesh(new THREE.PlaneGeometry(W + 0.6, 0.7), new THREE.MeshLambertMaterial({ map: aw, side: THREE.DoubleSide })), ux + W / 2, 0.75, 3.7); awm.rotation.order = 'YXZ'; awm.rotation.x = -0.9;   // scalloped awning
+    for (const u of [ux - 0.1, ux + W + 0.1]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.35, 0.12), M('#121212')), u, 0.42, 2.3); put(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.2), M('#121212')), u, 0.42, 2.5); }   // lanterns
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.9), M('#111')), ux + W + 0.45, 0.5, 3.0);                                                // bracket
+    const gs = canvasTex(THREE, 0.7, 0.7, 100, (g) => { R(g, 0, 0, 0.7, 0.7, '#0d0d0d'); g.strokeStyle = '#c9a84a'; g.lineWidth = 0.03; g.beginPath(); g.arc(0.35, 0.35, 0.3, 0, 7); g.stroke(); g.save(); g.scale(1, -1); g.fillStyle = '#e8d48a'; g.textAlign = 'center'; g.font = 'bold 0.12px Arial'; g.fillText('GUINNESS', 0.35, -0.32); g.restore(); });
+    const gd = put(new THREE.Mesh(new THREE.CircleGeometry(0.33, 24), new THREE.MeshLambertMaterial({ map: gs, side: THREE.DoubleSide })), ux + W + 0.45, 0.95, 2.85); gd.rotation.y = ry + Math.PI / 2;
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.04), M('#c23a32')), ux + 0.17, 0.38, 1.5);                                                  // small plaque
+    const nb = put(new THREE.Mesh(new THREE.BoxGeometry(len - ux - W - 0.5, 2.6, 0.1), M('#d6d2c8')), ux + W + 0.5 + (len - ux - W - 0.5) / 2, 0.15, 1.5);   // neighbour shutter
+    for (let i = 0; i < 10; i++) put(new THREE.Mesh(new THREE.BoxGeometry(len - ux - W - 0.5, 0.025, 0.12), M('#b3aea1')), ux + W + 0.5 + (len - ux - W - 0.5) / 2, 0.17, 0.4 + i * 0.24);
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: "Ireland's Own Irish Pub", custom: 'irishpub', hand: true, at: [-6.3, -1.6], len: 7, h: 3.6 },
   { name: 'Balkan Baeckerei Ideal', custom: 'balkan', hand: true, at: [489.2, 65.5], len: 9, h: 3.6 },
   { name: 'Polizeirevier Sindelfingen', custom: 'polizei', hand: true, at: [47.0, 212.4], len: 14, h: 3.6 },
   { name: 'BW-Bank', custom: 'bwbank', hand: true, at: [47.3, 38.9], len: 14, h: 3.6 },
@@ -1221,7 +1252,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=3';
+import AUTO from './shops_auto.js?v=4';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
