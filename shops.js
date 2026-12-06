@@ -947,9 +947,24 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshLambertMaterial({ map: hn })), len * 0.92, 1.6, 2.1);
     return grp;
   },
+  // Vereinigte Volksbanken, Hauptstelle (Mercedesstr. 3; Maps photos 03/2018, viewed only): the dark block with coloured window panels (restyled in city.html) gets its
+  // ground-floor bank front: glazed hall under a white sign band with the blue "Volksbank" lettering and the white-on-blue V logo, plus a tall logo plate higher up the corner.
+  volksbank(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Volksbank', custom: undefined, sign: 'Volksbank', sub: '', fascia: '#f4f4f2', text: '#0a5ab4', textLit: '#1f6fd0', frame: '#2a2e33', glassFrame: '#2a2e33', pil2: '#2a2e33', glass: ['#dfe6ea', '#a9b4ba', '#5c666c'], glow: 0.6, signH: 0.9, bayW: 3.0, door: 0.5, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.62, tables: 0 });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const logo = canvasTex(THREE, 1, 1, 128, (g) => { R(g, 0, 0, 1, 1, '#0a5ab4'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0.18, -0.78); g.lineTo(0.5, -0.2); g.lineTo(0.82, -0.78); g.lineTo(0.68, -0.78); g.lineTo(0.5, -0.46); g.lineTo(0.32, -0.78); g.closePath(); g.fill(); g.fillStyle = '#f08a00'; g.fillRect(0.12, -0.9, 0.76, -0.06); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshLambertMaterial({ map: logo })), len * 0.04, 1.4, 4.9);        // logo plate on the second floor
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshLambertMaterial({ map: logo })), len * 0.06, 1.3, 3.1);        // logo beside the sign band
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Volksbank Sindelfingen', custom: 'volksbank', hand: true, at: [-130.0, 230.5], len: 20, h: 3.6 },
   { name: 'Optiker Mezger', custom: 'mezger', hand: true, at: [-73.4, -6.7], len: 8, h: 3.6 },
   { name: 'Sanitätshaus Bächle', custom: 'baechle', hand: true, at: [-72.0, 82.0], len: 9, h: 3.6 },
   { name: 'Schuhhaus Koch', custom: 'koch', hand: true, at: [-101.6, -161.6], len: 6, h: 3.2 },
