@@ -1255,9 +1255,38 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ map: sky })), len - 0.5, 0.42, 3.35);
     return grp;
   },
+  // NKD, Lange Strasse (Maps photo 07/2023, viewed only): white fascia with big red block "NKD" letters at the right, broad display window with colourful clothes on
+  // rails, open glass entrance at the right under a red-lined awning strip, two clothes rails and an A-frame board on the pavement.
+  nkd(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const WW = len * 0.62, wg = canvasTex(THREE, WW, 2.3, 70, (g) => { R(g, 0, 0, WW, 2.3, '#4a5058'); R(g, 0, 0, WW, 0.5, '#e9e6df');
+      const cols = ['#e7c52f', '#d93f6e', '#3a79c7', '#f2f0ea', '#e8873a', '#5aa85c', '#c2379a']; for (let i = 0; i < 18; i++) { const x = 0.15 + i * (WW - 0.4) / 18; R(g, x, 0.65, x + 0.22, 1.9 + (i % 3) * 0.08, cols[i % cols.length]); }
+      g.fillStyle = '#2a2c2e'; g.fillRect(0, 0.62, WW, 0.03); g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(1.3, 0); g.lineTo(0.2, 2.3); g.lineTo(0, 2.3); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(WW, 2.3), new THREE.MeshLambertMaterial({ map: wg })), 0.3 + WW / 2, 0.2, 1.3);                                  // display window
+    put(new THREE.Mesh(new THREE.BoxGeometry(WW + 0.1, 0.07, 0.12), M('#222')), 0.3 + WW / 2, 0.22, 2.5);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len - WW - 0.7, 2.4, 0.08), M('#171a1c')), 0.3 + WW + 0.2 + (len - WW - 0.7) / 2, 0.14, 1.2);                      // open entrance (dark inside)
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len - WW - 1.0, 2.2), new THREE.MeshBasicMaterial({ map: canvasTex(THREE, 1.6, 2.2, 60, (g) => { R(g, 0, 0, 1.6, 2.2, '#f1ead8'); R(g, 0, 0, 1.6, 0.9, '#d9d2c0'); for (let i = 0; i < 5; i++) R(g, 0.1 + i * 0.3, 0.9, 0.3 + i * 0.3, 1.9, ['#d93f6e', '#3a79c7', '#e7c52f', '#5aa85c', '#e8873a'][i]); R(g, 0, 1.9, 1.6, 2.2, '#8a7a62'); }) })), 0.3 + WW + 0.2 + (len - WW - 0.7) / 2, 0.2, 1.2);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 1.0, 0.22), new THREE.MeshBasicMaterial({ color: '#f4f1ea' })), len / 2, 0.12, 3.15);                                                              // white fascia
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.26), M('#c8232c')), len / 2, 0.14, 2.62);                                                            // red strip
+    const lg = canvasTex(THREE, 2.2, 0.9, 90, (g) => { R(g, 0, 0, 2.2, 0.9, '#f3f1ec'); g.save(); g.scale(1, -1); g.fillStyle = '#e3202b'; g.font = 'bold 0.72px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('NKD', 1.1, -0.46); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.9), new THREE.MeshBasicMaterial({ map: lg })), len - 1.6, 0.26, 3.15);
+    // clothes rails and A-frame on the pavement
+    for (const u of [1.6, 3.6]) { const rp = at(u, 1.6), g = new THREE.Group(); for (const dx of [-0.6, 0.6]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.4, 0.04), M('#aab0b5')); l.position.set(dx, 0.7, 0); g.add(l); }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.04), M('#aab0b5')); bar.position.y = 1.35; g.add(bar); const cs = ['#d93f6e', '#3a79c7', '#e7c52f', '#f2f0ea', '#5aa85c', '#e8873a'];
+      for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.3), M(cs[i % 6])); c.position.set(-0.55 + i * 0.14, 0.95, 0); g.add(c); }
+      g.position.set(rp[0], terrH(rp[0], rp[1]), rp[1]); g.rotation.y = ry; grp.add(g); }
+    const ap = at(len - 0.8, 1.9), ab = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.95, 0.05), M('#d9d4c6')); ab.position.set(ap[0], terrH(ap[0], ap[1]) + 0.5, ap[1]); ab.rotation.y = ry; grp.add(ab);
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'NKD', custom: 'nkd', hand: true, at: [-167.5, 123.0], len: 9, h: 3.6 },
   { name: 'Cafe-Bar Amphora', custom: 'amphora', hand: true, at: [-263.6, 464.9], len: 9, h: 3.6 },
   { name: 'TARGOBANK', custom: 'targobank', hand: true, at: [81.4, 127.5], len: 7, h: 3.6 },
   { name: 'Santander Bank', custom: 'santander', hand: true, at: [81.4, 119.9], len: 6.5, h: 3.6 },
@@ -1362,7 +1391,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=8';
+import AUTO from './shops_auto.js?v=9';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
