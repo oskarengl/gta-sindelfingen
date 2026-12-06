@@ -789,9 +789,33 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.06, 0.06), M('#8a9096')), len * 0.25 + 1.6, 2.2, 1.1);
     return grp;
   },
+  // Tennis Bistro / "Simply Melis", Rudolf-Harbig-Strasse (Maps photo + video 2021, viewed only): long white vertical-board clubhouse with a grey gable roof,
+  // a black square sign board "SIMPLY MELIS" (gold logo) at the corner, a small dark door plaque, white-framed windows, a gravel lane along the front, graffiti tag on the siding.
+  tennis(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Tennis Bistro', custom: undefined, sign: ' ', fascia: '#eceae4', text: '#222', frame: '#f2f0ea', glassFrame: '#f2f0ea', glass: ['#dfe6ea', '#a9b6bd', '#4a5a64'], glow: 0.5, signH: 0.05, door: 0.7 });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (w, h, f) => new THREE.MeshLambertMaterial({ map: canvasTex(THREE, w, h, 100, f) });
+    // white vertical-board cladding over the whole ground floor, so the tennis hall reads white
+    const board = (w, h) => tex(w, h, (g) => { R(g, 0, 0, w, h, '#efede7'); for (let x = 0; x < w; x += 0.18) R(g, x, 0, x + 0.012, h, '#cfcdc6'); });
+    // upper floor full width (centre u = L/2 - u0), ground floor beside the glass shop front
+    put(new THREE.Mesh(new THREE.PlaneGeometry(wl.L - 0.4, 4.2), board(wl.L - 0.4, 4.2)), wl.L / 2 - u0, 0.5, 5.5);
+    if (u0 > 0.8) put(new THREE.Mesh(new THREE.PlaneGeometry(u0 - 0.1, 3.4), board(u0 - 0.1, 3.4)), -u0 / 2 + 0.05, 0.5, 1.7);
+    const rest = wl.L - u0 - len - 0.2; if (rest > 0.8) put(new THREE.Mesh(new THREE.PlaneGeometry(rest, 3.4), board(rest, 3.4)), len + 0.1 + rest / 2, 0.5, 1.7);
+    // black sign board with the gold crest and name
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.1), tex(0.9, 1.1, (g) => { R(g, 0, 0, 0.9, 1.1, '#17181a'); g.fillStyle = '#c9a050'; g.beginPath(); g.arc(0.45, 0.78, 0.17, 0, 7); g.fill(); g.save(); g.scale(1, -1); g.fillStyle = '#e8dcc0'; g.font = 'bold 0.15px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SIMPLY', 0.45, -0.5); g.fillText('MELIS', 0.45, -0.34); g.font = '0.05px Arial'; g.fillText('BISTRO & BAR', 0.45, -0.18); g.restore(); })), len * 0.12, 0.6, 2.5);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.4), M('#17181a')), len * 0.62, 0.6, 1.8);                                            // door plaque
+    // gravel lane strip along the front
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.02, 1.4), M('#b8b2a2')), len / 2, 0.9, 0.02);
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Tennis Bistro', custom: 'tennis', at: [-1158.7, -524.5], len: 9, h: 3.4, hand: true },
   { name: 'Kaufland Calwer Carree', custom: 'calwer', at: [-441.6, 147.1], len: 12, h: 4.0, hand: true },
   // clothing / hairdresser (Maps + Nominatim)
   { name: 'Mode Klein', custom: 'modeklein', cover: true, sign: ' ', sub: '', hand: true, at: [-76.4, 55.4], len: 10, h: 3.4, fascia: '#cfcfcb', text: '#2a2a2a', frame: '#2b2f31', glassFrame: '#2b2f31', pil2: '#a8a9a6', glass: ['#efe4da', '#cdbfae', '#8a7a68'], glow: 0.6, signH: 0.8, bayW: 3.2, door: 0.15, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, rows: 1, tables: 0 },

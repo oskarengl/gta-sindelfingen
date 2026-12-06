@@ -115,3 +115,6 @@ Findings so far
 - Reiterstueble Maichingen (Gutenbergstr. 9; Maps photo 05/2024: whitewashed house, dark wooden door, "Restaurant" board, hand-cart with plants, gate canopy with blue "Reiter-Stueble - Terrasse" board): not built. Game coords (-2007.8, -2174.2) lie outside the LGL building coverage (nearest building 291 m away, no terrain class), so there is nothing to attach a facade to. Spec drafted in the session, can be redone if the map extent grows.
 
 - Restaurant Hellas (Berliner Str. 24, Maichingen; Street View 03/2017: dark-brown wood-framed glass double door with gold-framed menu boxes, grey-teal fascia "RESTAURANT HELLAS", dusty-pink lower panels, white-curtained windows): NOT built, game coords (-2838, -1097) have the nearest building 235 m away. Coverage of building data in the west ends around x = -2600 and in the north around z = -1800 (measured with __dev.at(x,z).building.dist: -2500 ok 12 m, -2600 30 m, -2700 108 m, z -2000 127 m). Anything beyond that cannot get a facade.
+
+## Tennis Bistro (Simply Melis), Tennis club
+Custom `tennis`: white vertical-board cladding as upper band + side strips (ground floor kept glazed), black "SIMPLY MELIS" board, door plaque, gravel strip. Source: Maps photo/video 2021 (view only). In-game building is grey two-storey, real clubhouse is white single-storey; wall on the east side of x~-1161.
