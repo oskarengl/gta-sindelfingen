@@ -247,7 +247,8 @@ export function addShop(env, spec) {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(spec.umbrellaR || 1.25, 0.4, 10, 1, true), new THREE.MeshLambertMaterial({ color: spec.umbrella, side: THREE.DoubleSide })); cone.position.y = 2.25; t.add(pole, cone);
     }
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 18), M(spec.tableCol || '#d9d6cc')); top.position.y = 0.74; const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.74, 8), M('#2e3033')); lg.position.y = 0.37; t.add(top, lg);
-    for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.4), M(spec.chairCol || '#2a2c2f')); c.position.set(s * 0.6 * 0, 0.45, s * 0.6); const bk = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.04), M(spec.chairCol || '#2a2c2f')); bk.position.set(0, 0.7, s * 0.8); t.add(c, bk); }
+    for (const s of [-1, 1]) { const ch = new THREE.Group(), c = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.4), M(spec.chairCol || '#2a2c2f')); c.position.y = 0.45; const bk = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.04), M(spec.chairCol || '#2a2c2f')); bk.position.set(0, 0.7, s * 0.2); ch.add(c, bk);
+      for (const lx of [-0.17, 0.17]) for (const lz of [-0.17, 0.17]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.43, 0.03), M('#2e3033')); lg.position.set(lx, 0.215, lz); ch.add(lg); } ch.position.set(0, 0, s * 0.6); t.add(ch); }
     t.traverse((o) => { if (o.isMesh) o.castShadow = true; }); t.position.set(p[0], terrH(p[0], p[1]), p[1]); t.rotation.y = Math.atan2(tx, tz); grp.add(t); addCircle(p[0], p[1], 0.5);
   }
   console.log('shop', spec.name, wl.id, 'wall len', wl.L.toFixed(1), 'a', wl.ax.toFixed(1), wl.az.toFixed(1), 'b', wl.bx.toFixed(1), wl.bz.toFixed(1));
@@ -335,7 +336,7 @@ const CUSTOM = {
       const cloth = new THREE.Mesh(checker ? new THREE.BoxGeometry(0.85, 0.012, 0.85) : new THREE.CylinderGeometry(0.3, 0.3, 0.012, 14), checker ? new THREE.MeshLambertMaterial({ map: checker }) : M(T.cloth || '#2a4f9a')); cloth.position.y = 0.765;
       const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.74, 8), M('#2e3033')); lg.position.y = 0.37; t.add(top, cloth, lg);
       for (const a of [0.4, 2.3, 4.2]) { const c = new THREE.Group(), seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.4), M(T.chair || '#c28a54')), bk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.03), M(T.back || '#c8935c'));
-        seat.position.y = 0.45; bk.position.set(0, 0.7, 0.2); bk.rotation.x = -0.12; c.add(seat, bk); c.position.set(Math.sin(a) * 0.78, 0, Math.cos(a) * 0.78); c.rotation.y = a + Math.PI; t.add(c); }
+        seat.position.y = 0.45; bk.position.set(0, 0.7, 0.2); bk.rotation.x = -0.12; c.add(seat, bk); for (const lx of [-0.18, 0.18]) for (const lz of [-0.17, 0.17]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.435, 0.03), M('#6b4a2c')); lg.position.set(lx, 0.2175, lz); c.add(lg); } c.position.set(Math.sin(a) * 0.78, 0, Math.cos(a) * 0.78); c.rotation.y = a + Math.PI; t.add(c); }
       if (q % 2 === 0) { const col = cols[q % cols.length], pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), M('#8a8a86')); pole.position.y = 1.2;
         const cone = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.5, 12, 1, true), new THREE.MeshLambertMaterial({ map: T.plainPara ? null : para(col), color: T.plainPara ? col : 0xffffff, side: THREE.DoubleSide })); cone.position.y = 2.45; t.add(pole, cone); }
       t.traverse((o) => { if (o.isMesh) o.castShadow = true; }); t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.5);
@@ -1535,6 +1536,7 @@ export const SHOPS = [
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
 import AUTO from './shops_auto.js?v=14';
+import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
@@ -1569,4 +1571,9 @@ export function planShops(env) {
   }
   console.log('shops planned', SHOPS_ALL.length, 'of', all.length);
 }
-export function buildMoreShops(env) { planShops(env); for (const sp of SHOPS_ALL) { try { if (sp.custom) CUSTOM[sp.custom](env, sp); else addShop(env, sp); } catch (e) { console.warn('shop failed', sp.name, e); } } }
+export function buildMoreShops(env) {
+  planShops(env);
+  const rec = [], e2 = env.circles ? { ...env, addCircle: (x, z, r) => { rec.push(env.circles.length); env.addCircle(x, z, r); } } : env, before = new Set(env.scene.children);
+  for (const sp of SHOPS_ALL) { try { if (sp.custom) CUSTOM[sp.custom](e2, sp); else addShop(e2, sp); } catch (e) { console.warn('shop failed', sp.name, e); } }
+  if (env.circles) { try { registerShopProps(env, env.scene.children.filter((c) => !before.has(c)), rec); } catch (e) { console.warn('props failed', e); } }   // street furniture physics, see props.js
+}

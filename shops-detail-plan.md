@@ -215,3 +215,6 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 Two fixes in city.html: fixCoplanarWalls() pushes overlapping coplanar LoD2 walls of different buildings 3 cm apart at load (LGL.zfix, __dev.zfix: ~11k pairs, ~10k walls nudged); wallMaterial shadowSide=BackSide removes shadow acne on lit wall faces. Shop planes (put offset D=0.9 + d) are never coplanar with walls.
 
 - Zum Rad: built (white plaster, wheel ornament, Rad Da Paolo awning, barrel). Skipped: Cafe Vergo (interior photos only), Keim (inside Stern Center), Saffron (interior only), Restaurant Adria (no result).
+
+## Street-furniture physics (props.js)
+Shop groups are scanned once after build (registerShopProps): free-standing small things touching the ground and not hugging a wall become props (chair 3.5 kg flies, table 12, parasol 30 tips+slides, pot 12, bench 22, rail 7); poles, doors, heavy planters (r>=0.38) stay solid. Force a kind with obj.userData.prop, skip with userData.noprop. Cars (2 body circles) and the walking player hit them via a 6 m hash grid; awake props are simulated, asleep ones cost nothing. Test: P=window.__props; move __game.player.car by hand and __game.step().
