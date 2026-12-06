@@ -74,3 +74,5 @@ Findings so far
 - NEW (not in stores.md): Apotheke am Marktplatz (Marktplatz 4, Maps 2021-2023) built as CUSTOM.apotheke at [-13.6,122.7]: cream fascia with red APOTHEKE am Marktplatz, dark slate-stone base, projecting red A plate. Other pharmacies (Sonnen, Staufer, Rotbuehl) are still auto specs.
 
 - Kreissparkasse Böblingen (Marktplatz): original pin sat inside a courtyard building; moved to (-0.9, 69.2) on the square-facing wall. Custom builder `sparkasse` (grey sign band, red S disc, red entrance panel, grey canopy slab, green chairs). Maps photos show a white modern building with a blue tower, but the LoD2 model here is a grey block, so only the storefront details were matched.
+
+- Sonnen-Apotheke: original pin (-183,386) was inside the big mall roof; real shop is on the west arcade wall, pinned (-196.0, 389.0). Custom `sonnenapo` (dark overhang slab, white pillars, pink italic lettering, red cube A, railing). Other pharmacies (Staufer, Rotbuehl) still auto specs.
