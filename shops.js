@@ -1049,9 +1049,27 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.5, 0.15), M('#c1272d')), 6.9, 0.3, 5.5);                                         // red banner/fin
     return grp;
   },
+  // BW-Bank (Baden-Württembergische Bank), Marktplatz 17 (Maps photos 06/2022, 12/2020, 11/2021): glazed ground-floor arcade behind round white
+  // pillars under a pale slab, deep navy fascia with white "BW BANK" and a thin green stripe, green door frames and an ATM niche at the right end.
+  bwbank(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.3, 1.9), M('#dcdcd6')), len * 0.5, 1.45, 3.55);                                 // soffit slab
+    const bg = canvasTex(THREE, len, 0.9, 80, (g) => { R(g, 0, 0, len, 0.9, '#1c3562'); R(g, 0, 0, len, 0.07, '#2a9a4a'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 0.5px Arial'; g.fillText('BW\u2261BANK', len * 0.45, -0.5); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.9), new THREE.MeshLambertMaterial({ map: bg })), len * 0.5, 2.43, 3.95);   // navy band on the slab edge
+    for (let u = 1.2; u < len - 2; u += 3.4) put(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 3.55, 12), M('#f0f0ec')), u, 2.2, 1.77);   // round pillars
+    for (const du of [-2.6, -1.4]) put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.5, 0.2), M('#35a04a')), len + du, 0.3, 1.25);        // green door frames
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.1), M('#2c3f66')), len - 0.8, 0.3, 1.4);                                      // ATM niche
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'BW-Bank', custom: 'bwbank', hand: true, at: [47.3, 38.9], len: 14, h: 3.6 },
   { name: 'Stuttgart Marriott Hotel Sindelfingen', custom: 'marriott', hand: true, at: [1365.0, 234.0], len: 6, h: 3.6 },
   { name: 'Appartis Hotel am Stadtpark', custom: 'appartis', hand: true, at: [515.0, 52.0], len: 8, h: 3.2 },
   { name: 'Hotel Knote', custom: 'knote', hand: true, at: [212.0, 71.0], len: 14, h: 3.6 },
@@ -1149,7 +1167,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=1';
+import AUTO from './shops_auto.js?v=2';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
