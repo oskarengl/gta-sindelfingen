@@ -682,6 +682,24 @@ const CUSTOM = {
     { const p = at(len * 0.92, 0.2), m = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 2.2), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 0.8, 2.2, 60, (g) => { R(g, 0, 0, 0.8, 2.2, '#c8b4d8'); R(g, 0, 0, 0.8, 0.9, '#b4784a'); for (let i = 0; i < 6; i++) R(g, 0.1 + i * 0.1, 1.0, 0.15 + i * 0.1, 2.2, '#7a5aa8'); }) })); m.position.set(p[0], terrH(p[0], p[1]) + 1.3, p[1]); m.rotation.y = ry; grp.add(m); }
     return grp;
   },
+  // Kasa Bar & Restaurant (ex "Bierstadel"), Maichingen (Maps photo 04/2022, viewed only): white plaster house with an orange corner pier, long dark-grey
+  // canopy over the ground floor carrying a green neon script sign, round Schoerhofer logo, glass door with white curtained windows, satellite dish above.
+  kasa(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Kasa Bar & Restaurant', custom: undefined, sign: ' ', fascia: '#efede6', text: '#efede6', frame: '#e9e7df', glassFrame: '#e9e7df', glass: ['#f3efe3', '#d8d2c0', '#8d8670'] });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 3.4), M('#e8a665')), 0.2, 0.12, 1.7);          // orange corner pier
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.9), M('#e9e7df')), len / 2, 0.11, 0.45);                                       // white plinth panels
+    put(new THREE.Mesh(new THREE.BoxGeometry(len + 0.4, 0.3, 1.1), M('#34363a')), len / 2, 0.6, 3.0);                                // dark canopy
+    const sg = canvasTex(THREE, 3.6, 0.55, 100, (g) => { R(g, 0, 0, 3.6, 0.55, '#2c2e31'); g.save(); g.scale(1, -1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic bold 0.4px "Brush Script MT", "Segoe Script", cursive'; g.shadowColor = '#46ff9a'; g.shadowBlur = 0.06; g.fillStyle = '#7dffb0'; g.fillText('Kasa Bar', 1.8, -0.28); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.55), new THREE.MeshLambertMaterial({ map: sg, emissive: 0x206040, emissiveMap: sg })), len * 0.62, 1.16, 3.1);
+    const dsc = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 18), M('#f4f1e6')); dsc.rotation.x = Math.PI / 2; put(dsc, len * 0.3, 0.2, 3.85);       // round brewery logo
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, 0.9), M('#c9ccd0')); dish.scale.z = 0.5; dish.rotation.x = Math.PI / 2; put(dish, len * 0.22, 0.3, 5.0);   // satellite dish
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -695,7 +713,7 @@ export const SHOPS = [
   { name: 'Staufer Apotheke', custom: 'staufer', cover: true, sign: ' ', sub: '', hand: true, at: [-185.9, 237.0], len: 9, h: 3.4, fascia: '#f4f3ee', text: '#0f7a3a', textLit: '#2fb060', frame: '#f0efe9', glassFrame: '#f0efe9', pil2: '#0f6a35', glass: ['#eef3ee', '#c8d4c8', '#8a9a8a'], glow: 0.85, signH: 0.01, bayW: 3.0, door: 0.6, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, tables: 0 },
   { name: 'Rotbühl-Apotheke', custom: 'rotbuehl', cover: true, sign: ' ', sub: '', hand: true, at: [-32.6, -810.5], len: 9, h: 3.4, fascia: '#44484d', text: '#ffffff', frame: '#a8aeb4', glassFrame: '#a8aeb4', pil2: '#7c8187', glass: ['#fff3dc', '#e8d6b4', '#8a7a62'], glow: 0.9, signH: 0.7, bayW: 3.0, door: 0.3, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, tables: 0 },
   // outer districts (Maps + Nominatim geocode; only places inside the loaded LGL area)
-  { name: 'Kasa Bar & Restaurant', sign: 'Kasa Bar & Restaurant', sub: '', at: [-33.1, -1367.0], len: 9, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.5, rows: 1, weight: 'bold', fontFamily: 'Georgia, serif', fascia: '#1d3a2a', text: '#f4ecd8', glass: ['#e0b980', '#b98f58', '#6a4e32'], tableCol: '#8a6a44', chairCol: '#2a3a2c', tables: 0 },
+  { name: 'Kasa Bar & Restaurant', custom: 'kasa', at: [-33.1, -1367.0], len: 9, h: 3.4 },
   { name: 'Ingrids Glückswelt', custom: 'ingrids', z0: -1445.1, th: 0.083, hand: true, at: [-2385.0, -1445.1], len: 9 },
   { name: 'GSV Maichingen', sign: 'Gaststätte GSV Maichingen', sub: '', at: [-2143.0, -1042.1], len: 9, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.5, rows: 1, weight: 'bold', fontFamily: 'Georgia, serif', fascia: '#2a4a2a', text: '#f4ecd8', glass: ['#d8b274', '#a98450', '#5c4630'], tableCol: '#8a6a44', chairCol: '#4a3a2c', tables: 0 },
   // bulk-generated from stores.md by type palette (exteriors not yet individually checked against Street View)

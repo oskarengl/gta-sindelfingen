@@ -91,3 +91,5 @@ Findings so far
 - AMAIA Restaurant: gallery is interior/night lounge (black bar, purple ceiling lights, neon AMAIA LOUNGE sign); existing spec already uses a violet glow + black frame -> left as is.
 
 - Ingrids Glueckswelt (Maichingen): gallery has a good exterior (white house, steel canopy, purple oval logos, pink chalkboards, planters). pickWall chose the building back wall, so the custom `ingrids` works in an ABSOLUTE frame on the annex south face (z0 -1445.1, wall skew th 0.083, planes need d>=0.5 to clear the wall surface). Lesson: this outer-district building sits on terrain +11.45 m; __dev.shots y is relative to the ground. The wall logo was moved up after the last shot (not re-shot). The yellow stripe of the real building already exists in the model.
+
+- Kasa Bar & Restaurant (Maichingen, ex-Bierstadel; Maps photo 04/2022): custom `kasa` — white plaster, orange corner pier, dark canopy with green neon script sign, round brewery logo, satellite dish. Only one exterior photo existed. Pin sits on the south wall (overhead shot confirmed).
