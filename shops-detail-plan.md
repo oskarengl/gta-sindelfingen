@@ -68,3 +68,4 @@ Findings so far
 - Lorenzo Fiscella (Vaihinger Str. 14): skipped. Gallery is interior (marble wall, teal chairs) and food only.
 - Parkrestaurant Stadthalle built (Maps photos 12/2017): CUSTOM.parkrest at [483.5,-107.7] on the park-side wall of the hall; dark vertical-board cladding, glass doors, small barrel canopy, teal sign, ivy, planters. The hall wall itself stays LGL fallback pink.
 - Wiesengarten (Sommerhofenpark) built as a beer garden only (Maps photos 2020-2026): CUSTOM.wiesengarten at [216.5,-762.0], 3x4 orange plank tables with benches, white parasols, barrel, among the park trees. The kiosk itself is untouched (no exterior photo of it). Gravel floor removed because it floated on the slope.
+- Action Vaihinger Str. built (Maps photo 04/2019): CUSTOM.action at [217.0,47.0]; white fascia, blue italic ACTION, blue-framed glass front, granite pillar, teardrop flag. Action in Stern Center is inside the mall (skipped).

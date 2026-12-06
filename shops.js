@@ -513,6 +513,20 @@ const CUSTOM = {
     { const p = at(8.4, -4.5), b = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.8, 12), M('#6a4326')); b.position.set(p[0], terrH(p[0], p[1]) + 0.4, p[1]); grp.add(b); addCircle(p[0], p[1], 0.4); }
     return grp;
   },
+  // Action, Vaihinger Str. 11-15 (Maps photo 04/2019, viewed only): white fascia with the big blue italic ACTION letters (white double stripe), blue-framed
+  // double glass door and windows with ACTION stickers, granite pillar on the right, white-blue teardrop flag banner on the pavement.
+  action(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = addShop(env, { ...spec, name: 'Action', custom: undefined });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    { const p = at(len + 0.35, 0.18), pil = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.6, 0.35), M('#7c7268')); pil.position.set(p[0], terrH(p[0], p[1]) + 1.8, p[1]); pil.rotation.y = ry; grp.add(pil); }
+    { const p = at(len + 1.2, 1.3), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.6, 6), M('#2a2c30')); pole.position.set(p[0], terrH(p[0], p[1]) + 1.3, p[1]);
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2.2), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, transparent: true, alphaTest: 0.5, map: canvasTex(THREE, 0.7, 2.2, 100, (g) => { g.clearRect(0, 0, 0.7, 2.2); g.beginPath(); g.moveTo(0.04, 0); g.bezierCurveTo(0.9, 0.3, 0.8, 1.6, 0.1, 2.2); g.lineTo(0.04, 2.2); g.closePath(); g.fillStyle = '#f4f4f2'; g.fill(); g.save(); g.translate(0.36, 1.1); g.rotate(Math.PI / 2); g.scale(1, -1); g.fillStyle = '#1d3fa6'; g.font = 'italic bold 0.2px Arial'; g.textAlign = 'center'; g.fillText('ACTION', 0, 0.07); g.restore(); }) }));
+      fl.position.set(p[0] + tx * 0.34, terrH(p[0], p[1]) + 1.4, p[1] + tz * 0.34); fl.rotation.y = ry + 0.3; grp.add(pole, fl); addCircle(p[0], p[1], 0.3); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -553,6 +567,7 @@ export const SHOPS = [
   { name: 'GEERS Hörgeräte', sign: 'GEERS', sub: '', at: [-175.0, 122.5], len: 7, h: 3.3, fascia: '#16181a', text: '#58a838', textLit: '#7ad04a', frame: '#2b2f33', glassFrame: '#202327', pil2: '#d8d8d2', glass: ['#e6ecef', '#b9c4ca', '#6a7882'], glow: 0.7, signH: 0.8, bayW: 2.4, door: 0.7, weight: '800', fontFamily: 'Arial, sans-serif', fontSize: 0.5, rows: 1, tables: 0, hand: true },
   { name: 'Parkrestaurant Stadthalle', custom: 'parkrest', cover: true, sign: 'Park Restaurant', sub: '', hand: true, at: [483.5, -107.7], len: 8, h: 3.6, fascia: '#2b2622', text: '#2f9c97', textLit: '#6fd0cb', frame: '#2a2522', glassFrame: '#2a2522', pil2: '#3a322c', glass: ['#bfc9c4', '#8f9c96', '#4a5650'], glow: 0.6, signH: 0.8, bayW: 2.6, door: 0.3, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.46, awning: '#f2f0ea', awningSolid: true, tables: 0 },
   { name: 'Wiesengarten', custom: 'wiesengarten', hand: true, at: [216.5, -762.0], len: 8 },
+  { name: 'Action', custom: 'action', cover: true, sign: 'ACTION', sub: '', hand: true, at: [217.0, 47.0], len: 9, h: 3.6, fascia: '#f3f3f1', text: '#1d3fa6', textLit: '#3a62d4', frame: '#1b3a9a', glassFrame: '#1b3a9a', pil2: '#8a8074', stallriser: '#7c7268', glass: ['#e9ecee', '#c9ced2', '#7d8388'], glow: 0.9, signH: 1.0, bayW: 2.6, door: 0.5, weight: 'italic bold', fontFamily: 'Arial, sans-serif', fontSize: 0.7, tables: 0 },
   { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#16171a", "text": "#e8d8a8", "textLit": "#ffe9a8", "glass": ["#7a4fd0", "#43257e", "#1a0f33"], "tableCol": "#222", "chairCol": "#6a5a7a", "tables": 0, "bayW": 4.6, "frame": "#0f1012", "glassFrame": "#0f1012", "fontFamily": "Arial, sans-serif", "weight": "600"},
   {"name": "Indian Palace", "sign": "Indian Palace", "sub": "", "at": [576.9, 4.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0},
