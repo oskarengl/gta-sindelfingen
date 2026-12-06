@@ -496,6 +496,23 @@ const CUSTOM = {
     for (const u of [0.4, len - 0.4]) { const p = at(u, 0.8), t = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.7, 10), M('#2c2f33')), bush = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), M('#46703a')); pot.position.y = 0.35; bush.position.y = 0.95; t.add(pot, bush); t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.3); }
     return grp;
   },
+  // Wiesengarten, Sommerhofenpark 3 (Maps photos 2020-2026, viewed only): park kiosk with a big chestnut-shaded beer garden: gravel floor, long
+  // orange-brown plank tables with fixed benches, wooden folding chairs, white Benediktiner parasols, a beer barrel, round wooden sign.
+  wiesengarten(env, spec) {
+    const { THREE, scene, terrH, addCircle } = env, grp = new THREE.Group(); scene.add(grp);
+    const O = spec.at, ang = spec.ang ?? -0.785, ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux, M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    const at = (u, v) => [O[0] + ux * u + vx * v, O[1] + uz * u + vz * v], ry = Math.atan2(ux, uz);
+    
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) {
+      const p = at(-6 + i * 4.0 + (row % 2) * 1.0, -3.4 + row * 3.4), t = new THREE.Group(), top = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 0.75), M('#b5632a')); top.position.y = 0.76; t.add(top);
+      for (const sx of [-0.9, 0.9]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.75, 0.7), M('#4a3f35')); lg.position.set(sx, 0.38, 0); t.add(lg); }
+      for (const sz of [-0.6, 0.6]) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.04, 0.26), M('#a8602c')); b.position.set(0, 0.46, sz); t.add(b); }
+      if ((row + i) % 2 === 0) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.5, 6), M('#8a8a86')), cone = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.45, 12, 1, true), new THREE.MeshLambertMaterial({ color: '#f1efe8', side: THREE.DoubleSide })); pole.position.set(0, 1.25, 0); cone.position.set(0, 2.5, 0); t.add(pole, cone); }
+      t.rotation.y = ry - Math.PI / 2; t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.9);
+    }
+    { const p = at(8.4, -4.5), b = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.8, 12), M('#6a4326')); b.position.set(p[0], terrH(p[0], p[1]) + 0.4, p[1]); grp.add(b); addCircle(p[0], p[1], 0.4); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -535,6 +552,7 @@ export const SHOPS = [
   // GEERS Hörgeräte, Untere Vorstadt 11 (Maps photo 11/2025, viewed only): black fascia band with bold green "GEERS" lettering and a small second sign line below, dark-framed glass double door and shop window, white plaster upper floors with white-framed windows.
   { name: 'GEERS Hörgeräte', sign: 'GEERS', sub: '', at: [-175.0, 122.5], len: 7, h: 3.3, fascia: '#16181a', text: '#58a838', textLit: '#7ad04a', frame: '#2b2f33', glassFrame: '#202327', pil2: '#d8d8d2', glass: ['#e6ecef', '#b9c4ca', '#6a7882'], glow: 0.7, signH: 0.8, bayW: 2.4, door: 0.7, weight: '800', fontFamily: 'Arial, sans-serif', fontSize: 0.5, rows: 1, tables: 0, hand: true },
   { name: 'Parkrestaurant Stadthalle', custom: 'parkrest', cover: true, sign: 'Park Restaurant', sub: '', hand: true, at: [483.5, -107.7], len: 8, h: 3.6, fascia: '#2b2622', text: '#2f9c97', textLit: '#6fd0cb', frame: '#2a2522', glassFrame: '#2a2522', pil2: '#3a322c', glass: ['#bfc9c4', '#8f9c96', '#4a5650'], glow: 0.6, signH: 0.8, bayW: 2.6, door: 0.3, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.46, awning: '#f2f0ea', awningSolid: true, tables: 0 },
+  { name: 'Wiesengarten', custom: 'wiesengarten', hand: true, at: [216.5, -762.0], len: 8 },
   { name: 'Eiscafe Venedig', custom: 'venedig', cover: true, at: [-17.8, -55.4], len: 9 },
   {"name": "AMAIA Restaurant", "sign": "AMAIA Restaurant", "sub": "", "at": [-56.6, 572.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#16171a", "text": "#e8d8a8", "textLit": "#ffe9a8", "glass": ["#7a4fd0", "#43257e", "#1a0f33"], "tableCol": "#222", "chairCol": "#6a5a7a", "tables": 0, "bayW": 4.6, "frame": "#0f1012", "glassFrame": "#0f1012", "fontFamily": "Arial, sans-serif", "weight": "600"},
   {"name": "Indian Palace", "sign": "Indian Palace", "sub": "", "at": [576.9, 4.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#6e1b1b", "text": "#f0d58a", "glass": ["#e6b276", "#b9854a", "#5a3a22"], "tableCol": "#4a2a1c", "chairCol": "#3a2a20", "tables": 0},
