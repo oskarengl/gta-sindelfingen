@@ -1750,6 +1750,31 @@ const CUSTOM = {
     { const p = at(len + 0.1, 1.6), b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.8, 8), M('#7a7d82')); b.position.set(p[0], terrH(p[0], p[1]) + 0.4, p[1]); grp.add(b); addCircle(p[0], p[1], 0.12); }
     return grp;
   },
+  // Salva's Curry-Truck, Mercedesstrasse 4 (Maps photos, viewed only): black food trailer, white chalk-style logo, serving hatch with
+  // small awning, black menu board on an easel, two standing tables.
+  salva(env, spec) {
+    const { THREE, terrH, addCircle, scene } = env, grp = new THREE.Group(); scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    const c0 = [spec.at[0] + nx * 2.2, spec.at[1] + nz * 2.2], y = terrH(c0[0], c0[1]), ry = Math.atan2(nx, nz);
+    const t = new THREE.Group(); t.position.set(c0[0], y, c0[1]); t.rotation.y = ry;   // local +z = facing away from wall
+    const body = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.0, 2.2), M('#1c1d1f')); body.position.y = 1.35; t.add(body);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.08, 2.3), M('#2b2c2e')); roof.position.y = 2.38; t.add(roof);
+    for (const x of [-1.6, 1.6]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.25, 14), M('#111')); w.rotation.z = Math.PI / 2; w.position.set(x + (x > 0 ? 0.6 : -0.6) * 0 , 0.4, 1.0); t.add(w); const w2 = w.clone(); w2.position.z = -1.0; t.add(w2); }
+    const frm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.95, 0.05), M('#8c8f93')); frm.position.set(-0.6, 1.55, 1.11); t.add(frm);
+    const hatch = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.78, 0.05), M('#5a3d22')); hatch.position.set(-0.6, 1.55, 1.14); t.add(hatch);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: '#ffd9a0' })); lamp.position.set(-0.6, 1.88, 1.16); t.add(lamp);
+    const ledge = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.05, 0.3), M('#9a9da1')); ledge.position.set(-0.6, 1.05, 1.25); t.add(ledge);
+    const hitch = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.2), M('#2b2c2e')); hitch.position.set(0, 0.5, -1.8); hitch.rotation.y = Math.PI / 2; t.add(hitch);
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.7), M('#2f3033')); aw.position.set(-0.6, 2.1, 1.4); aw.rotation.x = 0.25; t.add(aw);
+    const logo = canvasTex(THREE, 2.2, 1.0, 100, (g) => { R(g, 0, 0, 2.2, 1.0, '#1c1d1f'); g.save(); g.scale(1, -1); g.textAlign = 'center'; g.fillStyle = '#f4f1ea'; g.font = 'italic bold 0.3px Georgia'; g.fillText("Salva's", 1.1, -0.72); g.font = 'bold 0.24px Arial'; g.fillText('CURRY TRUCK', 1.1, -0.38); g.restore(); });
+    const lm = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.0), new THREE.MeshLambertMaterial({ map: logo })); lm.position.set(1.4, 1.5, 1.12); t.add(lm);
+    const menu = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.1, 0.05), M('#3a3b3e')); const mp = new THREE.Group(); menu.position.y = 0.9; mp.add(menu); mp.position.set(-2.2, 0, 1.9); mp.rotation.y = 0.3; t.add(mp);
+    grp.add(t);
+    for (const k of [0, 1]) { const p = [c0[0] + tx * (-1.2 + k * 1.2) + nx * 1.6, c0[1] + tz * (-1.2 + k * 1.2) + nz * 1.6], tb = new THREE.Group(); const top = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 14), M('#d9d6cc')), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 8), M('#555')); top.position.y = 1.05; pole.position.y = 0.5; tb.add(top, pole); tb.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(tb); }
+    addCircle(c0[0], c0[1], 2.6);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -1842,7 +1867,7 @@ export const SHOPS = [
   { name: 'Indian Palace', custom: 'indianpalace', at: [576.9, 4.5], len: 9, h: 3.4, hand: true },
   {"name": "klein imbiss", "sign": "klein imbiss", "sub": "", "at": [-205.1, 583.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
   {"name": "CELEBRE", "sign": "CELEBRE", "sub": "", "at": [-148.1, 110.2], "len": 9, "h": 3.4, "frame": "#141516", "glassFrame": "#141516", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Arial, sans-serif", "fascia": "#1c1d1f", "text": "#f4ecd8", "glass": ["#e8c88e", "#c49a62", "#7a5a38"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
-  {"name": "Salva's Curry-Truck", "sign": "Salva's Curry-Truck", "sub": "", "at": [-147.5, 195.3], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
+  { name: "Salva's Curry-Truck", custom: 'salva', at: [-147.5, 195.3], len: 5 },
   {"name": "'s Café", "sign": "'s Café", "sub": "", "at": [-143.1, -7.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2d3b34", "text": "#f4ecd8", "glass": ["#e0b980", "#b98f58", "#6a4e32"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
   { name: 'Ōsaka Ramen & Sushi', custom: 'osaka', cover: true, at: [-220.7, 105.0], len: 6 },
   { name: 'Sehne Familienbäcker (Untere Vorstadt)', sign: 'sehne', sub: 'Ihr Familienbäcker', at: [-133.6, 149.4], len: 8, h: 3.6, fascia: '#3a3d40', text: '#c98a4a', textLit: '#f0b070', frame: '#2a2c2f', glassFrame: '#1f2124', pil2: '#4a4d50', stallriser: '#46494c', glass: ['#ffe2a8', '#d8a860', '#6a4a24'], glow: 0.9, signH: 1.35, bayW: 4.0, door: 0.55, weight: 'bold', fontFamily: 'Arial Rounded MT Bold, Arial, sans-serif', fontSize: 0.85, rows: 1, tables: 2, tableCol: '#2e2f31', chairCol: '#8a7864', hand: true },
@@ -1877,7 +1902,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=25';
+import AUTO from './shops_auto.js?v=26';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],

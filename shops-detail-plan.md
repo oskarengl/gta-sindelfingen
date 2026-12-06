@@ -234,3 +234,5 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Zeile Raumausstattung built (custom `zeile`: long white-framed glass front, fabric-stripe band, canopy, double door, red blade sign, parking pole). LoD2 wall segment only ~9.5 m, so the 18 m facade is compressed horizontally.
 
 - Gustaggio (Mercedesstrasse 3): glass front with dark mullions, dark sign box with gold GUSTAGGIO, black-parasol terrace (erdinger terrace reused). Built v230.
+
+- Salva's Curry-Truck (Mercedesstrasse 4): black trailer with white logo, lit serving hatch with awning and ledge, menu board, two standing tables. Maps photos. v232.
