@@ -1307,9 +1307,41 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.04), M('#9aa0a6')), 0.9, 0.9, 0.95);
     return grp;
   },
+  // Weinhaus Bacchus (Maps photo 11/2018 + Street View 2014, viewed only): half-timbered house with cream plaster panels and dark beams, ground floor
+  // a red-framed lattice window wall full of wine bottles, a red arched double glass door, red hanging blade sign "WEINHAUS BACCHUS" and white
+  // vertical lettering on a red board beside the door, wine crates stacked on the pavement.
+  bacchus(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const H = 6.0, ft = canvasTex(THREE, len, H, 50, (g) => {
+      R(g, 0, 3.2, len, H, '#efe6d2'); const bm = '#4a3426';                                                       // plaster + beams above
+      R(g, 0, 3.15, len, 3.35, bm); R(g, 0, 5.9, len, H, bm); for (let i = 0; i <= 4; i++) R(g, i * len / 4 - 0.07, 3.3, i * len / 4 + 0.07, 5.95, bm);
+      for (let i = 0; i < 4; i++) { g.strokeStyle = bm; g.lineWidth = 0.12; g.beginPath(); g.moveTo(i * len / 4 + 0.1, 3.4); g.lineTo(i * len / 4 + len / 8, 4.6); g.stroke(); g.beginPath(); g.moveTo((i + 1) * len / 4 - 0.1, 3.4); g.lineTo((i + 1) * len / 4 - len / 8, 4.6); g.stroke(); }
+      R(g, 0, 0, len, 3.15, '#efe6d2');                                                                            // ground floor plaster
+      const wx = 0.4, ww = len * 0.52; R(g, wx - 0.08, 0.35, wx + ww + 0.08, 2.9, '#a11a1f'); R(g, wx, 0.43, wx + ww, 2.82, '#2b1f1a');                // lattice window
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 8; c++) R(g, wx + 0.06 + c * ww / 8, 0.5 + r * 0.46, wx + ww / 8 * (c + 1) - 0.06, 0.5 + r * 0.46 + 0.4, ['#3c5a2a', '#5a1d22', '#6a5a2a', '#27331f'][(r * 3 + c) % 4]);
+      g.strokeStyle = '#a11a1f'; g.lineWidth = 0.07; for (let c = 1; c < 8; c++) { g.beginPath(); g.moveTo(wx + c * ww / 8, 0.43); g.lineTo(wx + c * ww / 8, 2.82); g.stroke(); } for (let r = 1; r < 5; r++) { g.beginPath(); g.moveTo(wx, 0.43 + r * 0.48); g.lineTo(wx + ww, 0.43 + r * 0.48); g.stroke(); }
+      const dx = wx + ww + 0.7, dw = 1.9; R(g, dx - 0.1, 0.0, dx + dw + 0.1, 2.75, '#a11a1f'); g.fillStyle = '#a11a1f'; g.beginPath(); g.arc(dx + dw / 2, 2.75, dw / 2 + 0.1, 0, Math.PI); g.fill();   // arched door
+      g.fillStyle = '#1f2a2c'; R(g, dx, 0.05, dx + dw, 2.7, '#1f2a2c'); g.beginPath(); g.arc(dx + dw / 2, 2.7, dw / 2, 0, Math.PI); g.fill(); g.fillStyle = '#7d9aa3'; R(g, dx + 0.12, 0.3, dx + dw - 0.12, 2.6, '#7d9aa3'); g.beginPath(); g.arc(dx + dw / 2, 2.6, dw / 2 - 0.12, 0, Math.PI); g.fill();
+      g.strokeStyle = '#a11a1f'; g.lineWidth = 0.08; g.beginPath(); g.moveTo(dx + dw / 2, 0.1); g.lineTo(dx + dw / 2, 3.7); g.stroke();
+      R(g, dx + dw + 0.35, 0.5, dx + dw + 0.95, 3.1, '#a11a1f'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.15, H / 2);
+    const vt = canvasTex(THREE, 0.55, 2.4, 100, (g) => { g.save(); g.translate(0.3, 1.2); g.rotate(-Math.PI / 2); g.scale(1, -1); g.fillStyle = '#f1e9d8'; g.font = 'bold 0.26px Arial Narrow, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('WEINHAUS BACCHUS', 0, 0); g.restore(); });
+    const wbx = len * 0.52 + 0.4 + 0.7 + 1.9 + 0.65; put(new THREE.Mesh(new THREE.PlaneGeometry(0.55, 2.4), new THREE.MeshBasicMaterial({ map: vt, transparent: true })), wbx, 0.22, 1.8);
+    const bg = canvasTex(THREE, 0.9, 0.9, 100, (g) => { R(g, 0, 0, 0.9, 0.9, '#a11a1f'); R(g, 0.04, 0.04, 0.86, 0.86, '#c0262c'); g.save(); g.scale(1, -1); g.fillStyle = '#f3e8d6'; g.font = 'bold 0.15px Georgia'; g.textAlign = 'center'; g.fillText('WEINHAUS', 0.45, -0.52); g.fillText('BACCHUS', 0.45, -0.32); g.restore(); });
+    for (const sg of [1, -1]) { const bs = put(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: bg })), len * 0.52 + 0.55, 0.9, 3.9); bs.rotation.y = ry + sg * Math.PI / 2; }
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 1.0), M('#222')), len * 0.52 + 0.55, 0.5, 4.5).rotation.y = ry + Math.PI / 2;
+    for (let i = 0; i < 4; i++) { const p = at(len * 0.52 + 3.7 + (i % 2) * 0.5, 1.4 + D); const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.35), M('#d9d3c4')); c.position.set(p[0], terrH(p[0], p[1]) + 0.15 + (i > 1 ? 0.3 : 0), p[1]); c.rotation.y = ry; grp.add(c); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
   { name: 'NKD', custom: 'nkd', hand: true, at: [-167.5, 123.0], len: 9, h: 3.6 },
   { name: 'Cafe-Bar Amphora', custom: 'amphora', hand: true, at: [-263.6, 464.9], len: 9, h: 3.6 },
@@ -1416,7 +1448,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=10';
+import AUTO from './shops_auto.js?v=11';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
