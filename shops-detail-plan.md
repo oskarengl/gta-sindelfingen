@@ -136,3 +136,6 @@ Custom `firnrohr`: ochre-corner-house shop in the game as a white house; striped
 
 ## Onur Juwelier (Mercedesstrasse, Stern Center) - skipped
 Clear Maps exterior (free-standing dark kiosk, brown canopy on white columns, Juwelier ONUR sign), but the pin falls on the big Stern Center roof (no building data at street level), so a free-standing kiosk would be placed blindly. Not built.
+
+## Metzgerei Mornhinweg (Ziegelstrasse 12)
+Custom `mornhinweg`: glass canopy on rods, dark-framed glass front, concrete steps with steel rails, red vertical METZGEREI / SNACK ATTACK / MORNHINWEG boards, A-frame. Source: Maps photos 09/2019 and 08/2026 (view only). Shop faces west (wall from -15.1,-14.3 to -19.8,-21.8). Fixes: vertical lettering overlapped, canopy covered first-floor windows.

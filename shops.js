@@ -858,9 +858,30 @@ const CUSTOM = {
     { const p = at(len + 0.8, 3.4), g = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4, 8), M('#8a2a2a')), hat = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 6, 0, Math.PI * 2, 0, 1.4), M('#c9453a')); pole.position.y = 2; hat.position.y = 4.0; g.add(pole, hat); g.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g); }
     return grp;
   },
+  // Metzgerei Mornhinweg, Ziegelstrasse 12 (Maps photos 09/2019 + 08/2026, viewed only): cream plaster house, dark-framed glass front reached by concrete steps
+  // with steel handrails, a glass canopy hung on steel rods, tall red-on-white vertical lettering "METZGEREI" / "SNACK ATTACK" / "MORNHINWEG", A-frame boards.
+  mornhinweg(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Metzgerei Mornhinweg', custom: undefined, sign: ' ', fascia: '#e9e3d4', frame: '#2a2a2c', glassFrame: '#2a2a2c', glass: ['#efe3c8', '#c7b48a', '#6b5a3e'], glow: 0.8, bayW: 2.6, door: 0.6, signH: 0.05 });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const vert = (txt, col) => canvasTex(THREE, 0.5, 2.2, 90, (g) => { R(g, 0, 0, 0.5, 2.2, '#f1eee6'); g.save(); g.scale(1, -1); g.fillStyle = col; g.font = 'bold 0.2px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i < txt.length; i++) g.fillText(txt[i], 0.25, -(2.1 - (i + 0.5) * (2.0 / txt.length))); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 2.2), new THREE.MeshLambertMaterial({ map: vert('METZGEREI', '#c8202a') })), len * 0.9, 1.2, 2.3);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 2.2), new THREE.MeshLambertMaterial({ map: vert('SNACK ATTACK', '#c8202a') })), len * 0.42, 1.2, 2.3);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 2.2), new THREE.MeshLambertMaterial({ map: vert('MORNHINWEG', '#c8202a') })), len * 0.05, 1.2, 5.0);
+    const cn = put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.85, 0.05, 1.5), new THREE.MeshLambertMaterial({ color: '#8fa7a2', transparent: true, opacity: 0.55 })), len * 0.5, 1.6, 3.4); cn.rotateX(-0.12);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.85, 0.06, 0.06), M('#9aa0a4')), len * 0.5, 2.3, 3.25);
+    for (let i = 0; i < 3; i++) put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.5, 0.15, 0.4), M('#a8a59d')), len * 0.55, 2.15 + i * 0.35, 0.07 + i * 0.15);     // concrete steps
+    for (const u of [len * 0.28, len * 0.82]) put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.9, 1.0), M('#b7bcc0')), u, 2.5, 0.65);   // steel handrails
+    { const p = at(len * 0.25, 3.0), b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.4), M('#e8e6e0')); b.position.set(p[0], terrH(p[0], p[1]) + 0.45, p[1]); b.rotation.y = ry; grp.add(b); }   // A-frame board
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Metzgerei Mornhinweg', custom: 'mornhinweg', hand: true, at: [-19.8, -19.6], len: 8, h: 3.6 },
   { name: 'Uhren-Schmuck Firnrohr', custom: 'firnrohr', hand: true, at: [-115.3, 125.4], len: 8, h: 3.8 },
   { name: 'Roehm Buch und Buero', custom: 'roehm', hand: true, at: [-59.5, 87.0], len: 11, h: 3.8 },
   { name: 'Tennis Bistro', custom: 'tennis', at: [-1158.7, -524.5], len: 9, h: 3.4, hand: true },
