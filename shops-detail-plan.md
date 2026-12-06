@@ -130,3 +130,6 @@ Kramers Stueble is a hotel restaurant (Erikson) and AMAIA a lounge, both interio
 
 ## Roehm Buch und Buero (Marktplatz 9)
 Custom `roehm`: tile piers (boxes), grey roehm plate, round porthole, glass canopy over recessed glass front. Source: Maps photo 08/2025 (no Street View in the pedestrian zone). The LGL wall sits ~1.5 m behind the visible face, so add-ons need d about 1.0-1.7. Building faces south onto the Marktplatz.
+
+## Uhren-Schmuck Firnrohr (Untere Vorstadt 2)
+Custom `firnrohr`: ochre-corner-house shop in the game as a white house; striped awning, green Firnrohr valance, gold lettering band, stone plinth, flower tub, mushroom lamp. Source: Maps photos 06/2022 and 06/2024 (view only). Faces east (wall x about -113, z 123..133). Script font shrunk after clipping; last tweak not re-shot.

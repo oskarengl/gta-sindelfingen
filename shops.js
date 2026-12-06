@@ -832,9 +832,36 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.5, 0.06, 1.2), new THREE.MeshLambertMaterial({ color: '#d8e0e4', transparent: true, opacity: 0.6 })), len * 0.5, 1.5, 3.1);   // glass canopy
     return grp;
   },
+  // Roland Firnrohr Uhren-Schmuck, Untere Vorstadt 2 (Maps photos 06/2022 + 06/2024, viewed only): ochre stucco corner house with brown shutters, two big
+  // display windows in dark-brown timber frames over a tan stone plinth, cream-yellow striped retractable awnings with a green valance (gold "Firnrohr"),
+  // gold script "Firnrohr" between "UHREN" and "UHREN-SCHMUCK" on the band above, big flower tub, red-white mushroom street lamp.
+  firnrohr(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Uhren-Schmuck Firnrohr', custom: undefined, sign: ' ', fascia: '#d5ab88', frame: '#4a3022', glassFrame: '#4a3022', glass: ['#e6e0cf', '#b9ae92', '#6f6650'], glow: 0.7, bayW: 3.6, door: 0.4, signH: 0.05, weight: 'bold' });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    // tan stone plinth under the windows
+    put(new THREE.Mesh(new THREE.BoxGeometry(len - 0.4, 0.7, 0.4), M('#b79a74')), len / 2, 0.7, 0.35);
+    // striped awning (cream / yellow), sloping out and down
+    const st = canvasTex(THREE, 1.2, 1, 40, (g) => { for (let i = 0; i < 12; i++) R(g, i * 0.1, 0, i * 0.1 + 0.1, 1, i % 2 ? '#e9c64a' : '#f1e6c4'); });
+    const aw = put(new THREE.Mesh(new THREE.BoxGeometry(len - 0.4, 0.05, 1.5), new THREE.MeshLambertMaterial({ map: st })), len / 2, 1.8, 3.15); aw.rotation.x = 0.0; aw.rotateX(-0.22);
+    // green valance with gold script
+    const vg = canvasTex(THREE, 3, 0.35, 90, (g) => { R(g, 0, 0, 3, 0.35, '#2e6a3c'); g.save(); g.scale(1, -1); g.fillStyle = '#d9b44a'; g.font = 'italic bold 0.24px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Firnrohr', 1.5, -0.18); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len - 0.6, 0.35), new THREE.MeshLambertMaterial({ map: vg, side: THREE.DoubleSide })), len / 2, 2.55, 2.85);
+    // gold lettering band above the awning
+    const gb = canvasTex(THREE, 6, 0.7, 100, (g) => { R(g, 0, 0, 6, 0.7, '#e3d6c6'); g.save(); g.scale(1, -1); g.fillStyle = '#d2a52c'; g.textBaseline = 'middle'; g.font = 'bold 0.22px Arial'; g.textAlign = 'left'; g.fillText('UHREN', 0.1, -0.35); g.textAlign = 'right'; g.fillText('UHREN-SCHMUCK', 5.9, -0.35); g.textAlign = 'center'; g.font = 'italic bold 0.46px "Brush Script MT", "Segoe Script", cursive'; g.fillText('Firnrohr', 3.0, -0.36); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len - 0.4, 0.55), new THREE.MeshLambertMaterial({ map: gb })), len / 2, 1.05, 3.5);
+    // flower tub + mushroom street lamp
+    { const p = at(len * 0.18, 3.0), g = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 0.7, 12), M('#222326')), fl = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), M('#c85aa0')); pot.position.y = 0.35; fl.position.y = 0.95; fl.scale.y = 0.7; g.add(pot, fl); g.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g); }
+    { const p = at(len + 0.8, 3.4), g = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4, 8), M('#8a2a2a')), hat = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 6, 0, Math.PI * 2, 0, 1.4), M('#c9453a')); pole.position.y = 2; hat.position.y = 4.0; g.add(pole, hat); g.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Uhren-Schmuck Firnrohr', custom: 'firnrohr', hand: true, at: [-115.3, 125.4], len: 8, h: 3.8 },
   { name: 'Roehm Buch und Buero', custom: 'roehm', hand: true, at: [-59.5, 87.0], len: 11, h: 3.8 },
   { name: 'Tennis Bistro', custom: 'tennis', at: [-1158.7, -524.5], len: 9, h: 3.4, hand: true },
   { name: 'Kaufland Calwer Carree', custom: 'calwer', at: [-441.6, 147.1], len: 12, h: 4.0, hand: true },
