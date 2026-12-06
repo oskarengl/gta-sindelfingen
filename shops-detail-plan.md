@@ -180,3 +180,6 @@ Teal-green pilaster frame with lattice roller grille, teal fascia with gold ital
 
 ## Post Hotel / Gasthof Post (Maps photo 10/2020, viewed only)
 Building restyle only (city.html): cream plaster corner house, grey plinth zone, copper band, three window rows with grey shutters (`shutter:` row option), slate pyramid roof (`roof:{kind:"slate"}`; a tint on tiles stays reddish). Auto Gasthof Post sign kept on the ground floor; its fascia text is slightly clipped by the canopy.
+
+## Cafe & More am Marktplatz (Maps photo 2023-24, viewed only)
+Custom `cafemore`: grey pilaster, black-framed glazing over a black bulkhead, dark sign band with round logo, olive-green chairs at black round tables. Replaced an older SHOPS entry (`at:[-60,125.8]`) plus the auto entry. Gotcha: the building wall here sits ~1 m in front of the polygon edge, so offset add-ons by d+0.9 or they vanish inside the wall. Chrome renderer froze on the exterior panorama photo; only the header photo was used.

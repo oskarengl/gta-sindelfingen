@@ -1148,9 +1148,44 @@ const CUSTOM = {
     for (let i = 0; i < 10; i++) put(new THREE.Mesh(new THREE.BoxGeometry(len - ux - W - 0.5, 0.025, 0.12), M('#b3aea1')), ux + W + 0.5 + (len - ux - W - 0.5) / 2, 0.17, 0.4 + i * 0.24);
     return grp;
   },
+  // Cafe & More am Marktplatz, Marktplatz 5/1 (Maps photo 2023-24, viewed only): modern grey-rendered block, tall glazed front in black frames over a black
+  // bulkhead, glazed double door at the left with a grey pilaster, slim dark sign band with a small round logo, terrace of olive-green chairs at small black round tables.
+  cafemore(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d + 0.9); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const GL = new THREE.MeshLambertMaterial({ color: '#7f95a3', transparent: true, opacity: 0.55 });
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.4, 0.3), M('#aeb2b5')), 0.25, 0.15, 1.7);                                                      // grey pilaster
+    put(new THREE.Mesh(new THREE.BoxGeometry(len - 0.5, 0.95, 0.16), M('#17191b')), 0.5 + (len - 0.5) / 2, 0.14, 0.48);                            // black bulkhead
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len - 0.7, 2.2), GL), 0.6 + (len - 0.7) / 2, 0.2, 2.05);                                              // glass
+    for (let u = 0.6; u <= len + 0.01; u += (len - 0.7) / 5) put(new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.3, 0.1), M('#141517')), u, 0.22, 2.05);   // mullions
+    for (const y of [0.95, 3.15]) put(new THREE.Mesh(new THREE.BoxGeometry(len - 0.5, 0.08, 0.12), M('#141517')), 0.5 + (len - 0.5) / 2, 0.22, y);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len - 0.5, 0.32, 0.14), M('#222527')), 0.5 + (len - 0.5) / 2, 0.16, 3.4);                              // dark band
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.07, 0.12), M('#141517')), 1.55, 0.24, 2.55);                                                    // door transom
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, 0.12), M('#141517')), 1.55, 0.24, 1.05);                                                    // door centre post
+    const lg = canvasTex(THREE, 0.6, 0.6, 100, (g) => { R(g, 0, 0, 0.6, 0.6, '#1a1a1a'); g.strokeStyle = '#d9b46a'; g.lineWidth = 0.025; g.beginPath(); g.arc(0.3, 0.3, 0.25, 0, 7); g.stroke(); g.save(); g.scale(1, -1); g.fillStyle = '#e9d9b0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 0.1px Georgia'; g.fillText('CAF\u00c9', 0.3, -0.36); g.fillText('& MORE', 0.3, -0.24); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshLambertMaterial({ map: lg })), len * 0.55, 0.26, 3.42);                      // round logo
+    const lt = canvasTex(THREE, 3.0, 0.3, 90, (g) => { g.save(); g.scale(1, -1); g.fillStyle = '#e8e4da'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '0.2px Arial'; g.fillText('CAF\u00c9 & MORE  \u00b7  am Marktplatz', 0.1, -0.15); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.3), new THREE.MeshLambertMaterial({ map: lt, transparent: true })), len * 0.55 + 2.3, 0.245, 3.4);
+    // terrace: olive-green chairs at small black round tables
+    const nT = Math.max(2, Math.floor((len - 2.5) / 1.6));
+    for (let i = 0; i < nT; i++) {
+      const u = 2.7 + i * 1.6, d = 2.3, tp = at(u, d), ty = terrH(tp[0], tp[1]);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.04, 14), M('#1c1d1f')); top.position.set(tp[0], ty + 0.72, tp[1]); grp.add(top);
+      const lg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), M('#2a2c2e')); lg2.position.set(tp[0], ty + 0.36, tp[1]); grp.add(lg2);
+      for (const dd of [-0.55, 0.55]) { const cp = at(u, d + dd), g = new THREE.Group(), st = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.4), M('#7f8f4b')), bk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.05), M('#7f8f4b')); st.position.y = 0.45; bk.position.set(0, 0.7, dd < 0 ? 0.2 : -0.2); g.add(st, bk);
+        for (const [a, b] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.45, 0.03), M('#3a3d3f')); l.position.set(a, 0.22, b); g.add(l); }
+        g.position.set(cp[0], terrH(cp[0], cp[1]), cp[1]); g.rotation.y = ry; grp.add(g); }
+    }
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Cafe & More am Marktplatz', custom: 'cafemore', hand: true, at: [-62.5, 128.6], len: 8, h: 3.6 },
   { name: "Ireland's Own Irish Pub", custom: 'irishpub', hand: true, at: [-6.3, -1.6], len: 7, h: 3.6 },
   { name: 'Balkan Baeckerei Ideal', custom: 'balkan', hand: true, at: [489.2, 65.5], len: 9, h: 3.6 },
   { name: 'Polizeirevier Sindelfingen', custom: 'polizei', hand: true, at: [47.0, 212.4], len: 14, h: 3.6 },
@@ -1238,7 +1273,6 @@ export const SHOPS = [
   {"name": "Einfach Brot", "sign": "Einfach Brot", "sub": "", "at": [-58.5, 156.1], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#7a4a22", "text": "#fbefd6", "glass": ["#e8c690", "#c49a5c", "#6a4a2a"], "tableCol": "#b08a5a", "chairCol": "#5a3a1c", "tables": 0},
   { name: 'Sehne Familienbäcker (Mercedesstraße)', sign: 'sehne', sub: 'Ihr Familienbäcker', at: [-153.6, 284.4], len: 9, h: 3.6, fascia: '#3a3d40', text: '#c98a4a', textLit: '#f0b070', frame: '#2a2c2f', glassFrame: '#1f2124', pil2: '#4a4d50', stallriser: '#46494c', glass: ['#ffe2a8', '#d8a860', '#6a4a24'], glow: 0.9, signH: 1.35, bayW: 4.0, door: 0.5, weight: 'bold', fontFamily: 'Arial Rounded MT Bold, Arial, sans-serif', fontSize: 0.85, rows: 1, tables: 2, tableCol: '#2e2f31', chairCol: '#8a7864', hand: true },
   {"name": "Marktstüble", "sign": "Marktstüble", "sub": "", "at": [-90.4, 148.5], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2a2320", "text": "#f0e0c0", "glass": ["#d8a560", "#a07a44", "#4a3822"], "tableCol": "#6a4a2c", "chairCol": "#3a2a20", "tables": 0},
-  { name: 'CAFÉ & MORE am Marktplatz', sign: 'CAFÉ & MORE', sub: '', hand: true, at: [-60.0, 125.8], len: 8, h: 3.4, fascia: '#34373a', text: '#d9b25a', textLit: '#f2d37a', frame: '#2f3235', glassFrame: '#2a2d30', pil2: '#b9b9b4', stallriser: '#3a3d40', glass: ['#8aa388', '#5f7a64', '#2e3a32'], glow: 0.75, signH: 0.7, bayW: 3.0, door: 0.18, weight: 'italic bold', fontFamily: 'Georgia, serif', fontSize: 0.4, tables: 3, rows: 1, tableCol: '#232528', chairCol: '#8aa04e' },
   {"name": "Café Lagano", "sign": "Café Lagano", "sub": "", "at": [-69.4, -37.9], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2d3b34", "text": "#f4ecd8", "glass": ["#e0b980", "#b98f58", "#6a4e32"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
   // 5. Fráula Café, Vaihinger Str. 14: modern breakfast café, big glazing onto a warm wood/rattan interior (Maps photos, interior only; exterior colours are a guess).
   { name: 'Fráula', sign: 'Fráula Café', sub: '', at: [202.6, 75.3], len: 9, h: 3.4, fascia: '#1f3a38', text: '#f4ecd8', frame: '#23282a', glassFrame: '#2b2f31', glass: ['#e0b980', '#b98f58', '#6a4e32'], glow: 0.9, signH: 0.7, bayW: 3.0, door: 0.5, tables: 3, rows: 1, tableCol: '#b08a5a', chairCol: '#2c4f4a', weight: 'bold', fontFamily: 'Georgia, serif' },
@@ -1252,7 +1286,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=4';
+import AUTO from './shops_auto.js?v=5';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
