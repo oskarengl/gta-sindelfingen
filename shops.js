@@ -1205,10 +1205,35 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.8), new THREE.MeshLambertMaterial({ map: sg, transparent: true })), len / 2, 0.22, 3.55);
     return grp;
   },
+  // TARGOBANK, Boeblinger Str. 3 (Maps photo 07/2017, 08/2020, viewed only): dark taupe sign panel with big "TARGO [X] BANK" letters (blue-grey, blue/red X, pink-red BANK),
+  // glass front with blue "Deutschlands beste Filialbank" posters and a blue strip at the foot, glass door with dark frame at the right, beige-pink stone pilasters.
+  targobank(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    for (const u of [0.2, len - 0.2]) put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.7, 0.26), M('#c9b5a5')), u, 0.13, 1.85);                                // stone pilasters
+    const W = len - 0.8, gl = canvasTex(THREE, W, 2.5, 70, (g) => { R(g, 0, 0, W, 2.5, '#3b4c58'); g.fillStyle = 'rgba(255,255,255,0.10)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(1.6, 0); g.lineTo(0.3, 2.5); g.lineTo(0, 2.5); g.fill();
+      R(g, 0.5, 0.9, 1.5, 2.2, '#36a0d8'); R(g, 0.6, 1.0, 1.4, 1.2, '#eaf4fb'); R(g, 2.0, 0.8, 2.8, 2.1, '#2c88c7'); R(g, 3.0, 1.2, 3.4, 1.9, '#f2f2f0'); R(g, 0, 0, W, 0.35, '#1b4a9a'); g.fillStyle = '#fff'; g.fillRect(W * 0.4, 0.1, 1.4, 0.06); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(W, 2.5), new THREE.MeshLambertMaterial({ map: gl })), 0.4 + W / 2, 0.22, 1.5);                                  // window with posters
+    for (const u of [0.4, 0.4 + W * 0.7, 0.4 + W]) put(new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.6, 0.12), M('#1b1f22')), u, 0.24, 1.5);
+    put(new THREE.Mesh(new THREE.BoxGeometry(W * 0.3 - 0.1, 2.3, 0.1), M('#14181b')), 0.4 + W * 0.85, 0.2, 1.2);                                              // glass door, dark frame
+    put(new THREE.Mesh(new THREE.PlaneGeometry(W * 0.3 - 0.4, 1.9), new THREE.MeshLambertMaterial({ color: '#53707f' })), 0.4 + W * 0.85, 0.27, 1.2);
+    for (const y of [0.0, 2.8]) put(new THREE.Mesh(new THREE.BoxGeometry(W, 0.1, 0.14), M('#1b1f22')), 0.4 + W / 2, 0.22, y + 0.05);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.26), M('#6e5c55')), len / 2, 0.14, 3.25);                                                           // taupe sign panel
+    const sg = canvasTex(THREE, len, 0.9, 80, (g) => { g.save(); g.scale(1, -1); g.font = 'bold 0.5px Arial'; g.textBaseline = 'middle'; g.textAlign = 'left'; const x0 = 0.9; g.fillStyle = '#8fa2c4'; g.fillText('TARGO', x0, -0.45);
+      const tw = g.measureText('TARGO').width; g.fillStyle = '#2b6fcf'; g.fillText('\u2715', x0 + tw + 0.08, -0.45); const xw = g.measureText('\u2715').width; g.fillStyle = '#e8657a'; g.fillText('BANK', x0 + tw + xw + 0.2, -0.45); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.9), new THREE.MeshLambertMaterial({ map: sg, transparent: true })), len / 2, 0.29, 3.25);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 0.03), M('#ece7de')), len - 0.55, 0.3, 2.4);                                                          // house number plate
+    return grp;
+  },
 };
 
 export const SHOPS = [
-  { name: 'Santander Bank', custom: 'santander', hand: true, at: [81.4, 119.9], len: 8, h: 3.6 },
+  { name: 'TARGOBANK', custom: 'targobank', hand: true, at: [81.4, 127.5], len: 7, h: 3.6 },
+  { name: 'Santander Bank', custom: 'santander', hand: true, at: [81.4, 119.9], len: 6.5, h: 3.6 },
   { name: 'Cafe & More am Marktplatz', custom: 'cafemore', hand: true, at: [-62.5, 128.6], len: 8, h: 3.6 },
   { name: "Ireland's Own Irish Pub", custom: 'irishpub', hand: true, at: [-6.3, -1.6], len: 7, h: 3.6 },
   { name: 'Balkan Baeckerei Ideal', custom: 'balkan', hand: true, at: [489.2, 65.5], len: 9, h: 3.6 },
@@ -1310,7 +1335,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=6';
+import AUTO from './shops_auto.js?v=7';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],

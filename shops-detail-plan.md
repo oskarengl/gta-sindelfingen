@@ -186,3 +186,6 @@ Custom `cafemore`: grey pilaster, black-framed glazing over a black bulkhead, da
 
 ## Santander / Openbank, Boeblinger Str. 2 (Maps photos 06/2022, viewed only)
 Custom `santander` at the real position (81.4, 119.9); the old auto entry at (41.5, 111.4) was misplaced and removed. White fascia with red italic Santander script and ring logo, glazed bays in black frames over a sandstone plinth, blue-grey blinds, posters, dark entrance at the left. Add-ons use d+0.9 like cafemore.
+
+## TARGOBANK, Boeblinger Str. 3 (Maps photos 07/2017, 08/2020, viewed only)
+Custom `targobank`: taupe sign panel with TARGO/X/BANK lettering, black-framed glass with blue posters and blue foot strip, glass door, beige stone pilasters. Placed at (81.4, 127.5) on the next wall south of Santander; Santander shortened to len 6.5. Auto entry removed. Chrome froze again when paging photos, so only the first photo was used.
