@@ -1549,6 +1549,31 @@ const CUSTOM = {
     { const p = at(4.0 * sx, 0.55), g2 = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.35, 10), M('#8d8f90')), fl = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), M('#f3f0e6')); pot.position.y = 0.18; fl.position.y = 0.55; fl.scale.y = 0.7; g2.add(pot, fl); g2.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g2); addCircle(p[0], p[1], 0.22); }
     return grp;
   },
+
+  // Hagenlocher Raumausstattung (Maps photos 06/2022 + 05/2026, viewed only): plastered house, dark navy fascia with white "HAGENLOCHER" lettering,
+  // tall floor-to-ceiling shop windows in grey frames showing fabric/wallpaper sample racks, glass door with green-white sticker and opening hours, house no. 13.
+  hagenlocher(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(10, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const sx = len / 10, H = 3.7, ft = canvasTex(THREE, len, H, 55, (g) => {
+      g.scale(sx, 1); R(g, 0, 0, 10, H, '#e0ddd5'); R(g, 0, 0, 10, 0.3, '#b9b4a8');
+      R(g, 0, 3.05, 10, 3.65, '#1c3558'); g.save(); g.scale(1, -1); g.fillStyle = '#f4f4f0'; g.font = 'bold 0.4px Arial'; g.textAlign = 'center'; g.fillText('HAGENLOCHER', 5.0, -3.2); g.restore();
+      const win = (x0, x1) => { R(g, x0, 0.3, x1, 3.0, '#4b4f54'); R(g, x0 + 0.1, 0.4, x1 - 0.1, 2.9, '#8da0a8'); R(g, x0 + 0.1, 2.0, x1 - 0.1, 2.9, '#9db0b8');
+        for (let k = 0; k < 8; k++) R(g, x0 + 0.25 + k * (x1 - x0 - 0.5) / 8, 1.5, x0 + 0.25 + (k + 0.7) * (x1 - x0 - 0.5) / 8, 2.6, ['#b3463a', '#d9c9a0', '#3f6a8a', '#c9b79a', '#7a8f6a', '#e8e2d4', '#8a5a7a', '#caa75a'][k]);
+        R(g, x0 + 0.1, 1.0, x1 - 0.1, 1.2, '#f2f0ea'); for (let k = 0; k < 5; k++) R(g, x0 + 0.3 + k * 0.45, 0.45, x0 + 0.62 + k * 0.45, 1.0, '#2f3235');
+        R(g, x0 + (x1 - x0) / 2 - 0.04, 0.3, x0 + (x1 - x0) / 2 + 0.04, 3.0, '#4b4f54'); };
+      win(0.3, 3.3); win(3.5, 6.5);
+      R(g, 6.8, 0.3, 8.2, 3.0, '#4b4f54'); R(g, 6.9, 0.3, 8.1, 2.9, '#6f8087'); R(g, 7.45, 0.3, 7.55, 2.9, '#4b4f54'); R(g, 7.0, 1.7, 7.4, 2.3, '#e4f0e0'); R(g, 7.6, 1.2, 8.0, 2.2, '#f4f4ee');
+      for (let k = 0; k < 4; k++) R(g, 7.65, 1.35 + k * 0.2, 7.95, 1.4 + k * 0.2, '#555');
+      R(g, 8.8, 0.3, 9.4, 2.4, '#4b4f54'); R(g, 8.9, 0.4, 9.3, 2.3, '#7f939a'); R(g, 8.4, 2.5, 8.7, 2.8, '#f2f2ee');
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    return grp;
+  },
   // Hohl Optik, Planiestrasse (Maps photos 2022, viewed only): white plastered house, tall black-framed shop windows over a light stone plinth,
   // black vertical banners "NACHTS BESSER SEHEN" with the red logo, a black disc blade sign with red rings, vertical white/red "HOHL OPTIK"
   // lettering on the entrance pier, red-framed entrance recess with red carpet, three stone steps with a steel handrail.
@@ -1591,6 +1616,7 @@ const CUSTOM = {
 };
 
 export const SHOPS = [
+  { name: 'Hagenlocher Raumausstattung', custom: 'hagenlocher', hand: true, cover: true, at: [-48.0, -44.6], len: 10, h: 3.7 },
   { name: 'Mieder Müller', custom: 'miedermueller', hand: true, cover: true, at: [-94.0, 41.5], len: 9, h: 4.2 },
   { name: 'Caliente Cafe-Bar', custom: 'caliente', hand: true, cover: true, at: [-73.3, 310.9], len: 10, h: 3.4 },
   // Hohl Optik (Maps pin 48.7094662 / 9.0017229)
@@ -1709,7 +1735,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=19';
+import AUTO from './shops_auto.js?v=20';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
