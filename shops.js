@@ -1092,9 +1092,36 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshLambertMaterial({ map: pg })), len * 0.2, 7.3, 2.0);        // blue sign
     return grp;
   },
+  // Balkan Baeckerei Ideal (Maps photos 08/2025, 04/2026): corner house whose ground floor is clad in dark blue-grey marble slabs; black fascia band with
+  // big white block letters "BALKAN BAECKEREI IDEAL"; warm-lit bread window, small stepped door at the left, a square window and a cream roller shutter
+  // at the right, small cellar grilles at the foot.
+  balkan(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const slab = canvasTex(THREE, len, 3.0, 60, (g) => { R(g, 0, 0, len, 3.0, '#4b545c'); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${150 + (i * 37) % 60},${160 + (i * 53) % 50},${170 + (i * 29) % 50},0.10)`; g.fillRect((i * 1.37) % len, (i * 0.83) % 3.0, 0.6 + (i % 5) * 0.2, 0.05 + (i % 3) * 0.04); } g.fillStyle = '#2b3036'; for (let x = 0; x < len; x += 1.1) g.fillRect(x, 0, 0.02, 3.0); for (let y = 0.8; y < 3.0; y += 0.8) g.fillRect(0, y, len, 0.02); });
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 3.0, 0.14), new THREE.MeshLambertMaterial({ map: slab })), len * 0.5, 0.2, 1.5);                                // marble cladding
+    put(new THREE.Mesh(new THREE.BoxGeometry(len + 0.3, 0.95, 0.4), M('#141618')), len * 0.5, 0.35, 3.45);                                                    // black band
+    const tg = canvasTex(THREE, len, 0.8, 70, (g) => { g.save(); g.scale(1, -1); g.fillStyle = '#eef2f6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 0.58px Arial'; g.fillText('BALKAN B\u00c4CKEREI IDEAL', len * 0.5, -0.42, len - 0.4); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.8), new THREE.MeshLambertMaterial({ map: tg, transparent: true })), len * 0.5, 0.58, 3.45);                 // lettering
+    put(new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.9, 0.08), M('#0f1113')), len * 0.38, 0.3, 1.5);                                                          // window frame
+    put(new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.7), new THREE.MeshBasicMaterial({ color: '#d7a45a' })), len * 0.38, 0.36, 1.5);                         // warm bread window
+    for (const y of [1.0, 1.55]) put(new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.05, 0.25), M('#8a5a2b')), len * 0.38, 0.5, y);                              // display shelves
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.2, 0.08), M('#16191c')), 0.9, 0.3, 1.2);                                                                // door
+    for (let i = 0; i < 3; i++) put(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.16, 0.45), M('#6b6f73')), 0.9, 0.55 + i * 0.35, 0.1 + i * 0.16);          // steps
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.0, 0.08), M('#202428')), len * 0.72, 0.3, 1.9);                                                        // small window
+    const sh = put(new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 0.1), M('#dad5c6')), len * 0.88, 0.3, 2.0);                                              // roller shutter
+    for (let i = 0; i < 7; i++) put(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.025, 0.12), M('#b8b2a2')), len * 0.88, 0.32, 1.3 + i * 0.22);
+    for (const u of [len * 0.45, len * 0.8]) put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.1), M('#14171a')), u, 0.28, 0.3);                           // cellar grilles
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Balkan Baeckerei Ideal', custom: 'balkan', hand: true, at: [489.2, 65.5], len: 9, h: 3.6 },
   { name: 'Polizeirevier Sindelfingen', custom: 'polizei', hand: true, at: [47.0, 212.4], len: 14, h: 3.6 },
   { name: 'BW-Bank', custom: 'bwbank', hand: true, at: [47.3, 38.9], len: 14, h: 3.6 },
   { name: 'Stuttgart Marriott Hotel Sindelfingen', custom: 'marriott', hand: true, at: [1365.0, 234.0], len: 6, h: 3.6 },
@@ -1194,7 +1221,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=2';
+import AUTO from './shops_auto.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],

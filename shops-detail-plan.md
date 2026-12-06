@@ -171,3 +171,6 @@ Real bank is the long glazed one-storey front (pin 47.3, 38.9); the old auto "BW
 
 ### Round 6 – Polizeirevier Sindelfingen, Gartenstraße 4 (Maps photos 01/2018, 06/2022, Street View 09/2023)
 Whole building restyled in city.html (cream plaster, ochre sandstone ashlar base, sandstone window surrounds in 3 rows, tile roof) + custom `polizei` at the south wall (47,212.4): sandstone arch portal with brown double door and steps, full-width low sandstone fence with white iron railing (transparent bar texture) and piers, blue POLIZEI plate. Fixes: half-cylinder arch replaced by half-disc rings, solid white rail replaced by bars, fence shifted to the facade start (u offset -u0). Skipped this stretch: CinemaxX (already part of the restyled Stern-Center), Schuhhaus Werdich (mall interior), Deutsche Bank / Commerzbank (Boeblingen, off the map), Stadtbibliothek (already restyled).
+
+## Balkan Baeckerei Ideal (Maps photos, viewed only)
+Small cream corner house: grey marble-slab cladding, black fascia with white "BALKAN BÄCKEREI IDEAL", warm bread window with shelves, small dark door with 3 steps, cream roller shutter, cellar grilles. Custom `balkan` in shops.js; old auto entry removed from shops_auto.js.
