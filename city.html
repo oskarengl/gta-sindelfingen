@@ -3924,6 +3924,97 @@ function brucknerstr20() {
       ctx.acc.box(W, 0.2, c - 1.0, 0, 1.3, 3.6, 4.4, '#4d6e33'); ctx.acc.box(W, c + 1.0, W.L - 0.2, 0, 1.3, 3.6, 4.4, '#4d6e33'); } },
     roof: { kind: 'dark' } });
 }
+// ---- Gottlieb-Daimler-Schule 2, Technisches Schulzentrum (LGL spzwn), one of Oskar's places. Reference (viewed, not
+// saved): Google Maps photos 2016-2023. White 1970s school block with flat roof and ribbon windows behind silver external
+// venetian blinds (some let down), a single-storey entrance wing with a dark fascia, the sign "Technisches Schulzentrum
+// Gottlieb-Daimler-Schule 2" over glazed doors with white X-braced panels, steps, a railing on the porch roof, and big
+// natural-stone boulders on the paved forecourt.
+const GDS2 = (window.__GDS2 = { walls: [] });
+function gds2School() {
+  let seed = 7302; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const low = (W) => W.top < 6.5;
+  const isEntr = (W) => low(W) && W.n[1] > 0.8 && W.L > 8;           // the porch front faces south-south-east onto the forecourt
+  const blinds = (g, x0, x1, y, h) => {                               // external venetian blinds: rail box, some let down
+    box2(g, x0 - 0.05, y + h, x1 + 0.05, y + h + 0.22, '#b5babd'); box2(g, x0 - 0.05, y + h, x1 + 0.05, y + h + 0.04, 'rgba(0,0,0,0.25)');
+    const n = Math.max(1, Math.round((x1 - x0) / 1.25));
+    for (let k = 0; k < n; k++) { const r = rnd(); if (r > 0.45) continue; const a = x0 + (x1 - x0) * k / n + 0.03, b = x0 + (x1 - x0) * (k + 1) / n - 0.03, yb = y + h * (r < 0.2 ? 0.02 : r < 0.33 ? 0.4 : 0.7);
+      box2(g, a, yb, b, y + h, '#a3a9ad'); g.fillStyle = 'rgba(255,255,255,0.22)'; for (let yy = yb; yy < y + h; yy += 0.08) g.fillRect(a, yy, b - a, 0.025); }
+  };
+  restyle('DEBW_001000spzwn', { name: 'Gottlieb-Daimler-Schule 2', seed: 72, wall: { kind: 'plaster', col: '#f0f0ec', noise: '118,118,112' },
+    zones: [{ y0: -3, y1: 0.45, mat: { kind: 'concrete', col: '#9c9d9a' } }],
+    rows: [], doors: [],
+    paint: (g, W) => {
+      GDS2.walls.push({ o: W.o, n: W.n, L: W.L, top: W.top, entr: isEntr(W) });
+      if (W.L < 2) return;
+      if (!low(W)) {
+        // teaching block: a ribbon of windows per floor, closed stair ends
+        const ends = W.L > 20 ? 2.6 : 0.9;
+        for (let y = 1.05; y + 1.9 < W.top - 0.6; y += 3.45) {
+          if (W.L - 2 * ends < 1.5) break;
+          paintRibbon(g, ends, W.L - ends, y, 1.85, { frame: '#5f666b', mull: 1.25, glass0: '#26313a' });
+          box2(g, ends - 0.05, y - 0.12, W.L - ends + 0.05, y, '#d9d9d4');                 // sill
+          blinds(g, ends, W.L - ends, y, 1.85);
+        }
+        box2(g, 0, W.top - 0.35, W.L, W.top, '#c9cac6');                                  // parapet cap
+        return;
+      }
+      // single-storey wing: dark fascia along the top
+      box2(g, 0, W.top - 0.95, W.L, W.top, '#4b5055'); box2(g, 0, W.top - 0.98, W.L, W.top - 0.95, 'rgba(0,0,0,0.3)');
+      if (!isEntr(W)) {
+        if (W.L > 4) paintRibbon(g, 0.8, W.L - 0.8, 0.95, Math.max(0.8, W.top - 2.2), { frame: '#5f666b', mull: 1.4 });
+        return;
+      }
+      // the entrance: glazed front with three doors of white X-braced panels
+      const e1 = W.L - 1.2, e0 = Math.max(1, e1 - 10.5), yT = W.top - 0.95;
+      box2(g, e0, 0, e1, yT, '#5a6065'); box2(g, e0 + 0.08, 0.05, e1 - 0.08, yT - 0.08, '#2b353d');
+      const gr = g.createLinearGradient(0, 0, 0, yT); gr.addColorStop(0, 'rgba(140,160,175,0.1)'); gr.addColorStop(1, 'rgba(170,190,205,0.4)'); g.fillStyle = gr; g.fillRect(e0, 0, e1 - e0, yT);
+      g.fillStyle = '#6a7075'; for (let x = e0; x <= e1 + 0.01; x += (e1 - e0) / 7) g.fillRect(x - 0.05, 0, 0.1, yT);
+      const dw = 2.3, dh = Math.min(2.4, yT - 0.2);
+      for (const dc of [e0 + (e1 - e0) * 0.32, e0 + (e1 - e0) * 0.7]) {
+        box2(g, dc - dw / 2, 0, dc + dw / 2, dh, '#eeeeec');
+        for (const s of [-1, 1]) { const a = dc + (s < 0 ? -dw / 2 : 0) + 0.1, b = a + dw / 2 - 0.2;
+          box2(g, a, 0.1, b, dh - 0.1, '#e4e6e6'); g.strokeStyle = '#c3c6c7'; g.lineWidth = 0.12; g.beginPath(); g.moveTo(a, 0.1); g.lineTo(b, dh - 0.1); g.moveTo(b, 0.1); g.lineTo(a, dh - 0.1); g.stroke();
+          g.fillStyle = 'rgba(40,52,60,0.55)'; g.beginPath(); g.moveTo(a + 0.12, 0.25); g.lineTo((a + b) / 2, dh / 2 - 0.15); g.lineTo(b - 0.12, 0.25); g.fill(); g.beginPath(); g.moveTo(a + 0.12, dh - 0.25); g.lineTo((a + b) / 2, dh / 2 + 0.15); g.lineTo(b - 0.12, dh - 0.25); g.fill(); }
+      }
+      box2(g, e0 + (e1 - e0) * 0.5 - 0.3, 0.9, e0 + (e1 - e0) * 0.5 + 0.3, 1.7, '#e8c02a');                    // notice behind the glass
+      box2(g, e0 + (e1 - e0) * 0.86, 0.6, e0 + (e1 - e0) * 0.86 + 0.5, 1.5, '#e8762a');                       // orange post box inside
+      // the sign on the fascia
+      const s0 = e0 + 0.4, s1 = Math.min(e1 - 0.2, s0 + 7.2), sy0 = yT + 0.15, sy1 = W.top - 0.12;
+      box2(g, s0, sy0, s1, sy1, '#f4f4f1'); box2(g, s0, sy0, s1, sy0 + 0.03, 'rgba(0,0,0,0.3)');
+      box2(g, s0 + 0.12, sy0 + 0.1, s0 + 0.55, sy1 - 0.1, '#d6a21e'); box2(g, s0 + 0.2, sy0 + 0.2, s0 + 0.47, sy1 - 0.2, '#b22f2a');   // crest
+      const tx = (t, x, y, px, col = '#2b2f33', al = 'left', wt = 'bold') => { g.save(); g.translate(x, y); g.scale(1, -1); g.font = `${wt} ${px}px Arial, sans-serif`; g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillStyle = col; g.fillText(t, 0, 0); g.restore(); };
+      const hh = sy1 - sy0;
+      tx('TECHNISCHES SCHULZENTRUM', s0 + 0.7, sy0 + hh * 0.58, hh * 0.34);
+      tx('GOTTLIEB-DAIMLER-SCHULE', s0 + 0.7, sy0 + hh * 0.14, hh * 0.34);
+      tx('2', s1 - 0.35, sy0 + hh * 0.12, hh * 0.85, '#202326', 'center');
+    },
+    extras: (ctx) => {
+      for (const W of ctx.walls) {
+        if (low(W) && W.L > 3) {                                                       // railing on the porch roof
+          for (let u = 0.1; u < W.L; u += 1.6) ctx.acc.box(W, u, u + 0.05, W.top, W.top + 1.0, -0.2, -0.15, '#7d8387');
+          ctx.acc.box(W, 0, W.L, W.top + 0.95, W.top + 1.02, -0.22, -0.13, '#7d8387'); ctx.acc.box(W, 0, W.L, W.top + 0.45, W.top + 0.48, -0.2, -0.16, '#7d8387');
+        }
+        if (!isEntr(W)) continue;
+        const e1 = W.L - 1.2, e0 = Math.max(1, e1 - 10.5);
+        const um = (e0 + e1) / 2, fy = terrH(W.o[0] + W.ux[0] * um + W.n[0] * 4.5, W.o[1] + W.ux[1] * um + W.n[1] * 4.5) - ctx.acc.base, rise = Math.max(0.15, -fy);
+        ctx.acc.box(W, e0 - 0.4, e1 + 0.4, -rise - 0.3, 0.02, 0, 2.6, '#a9a69f');                // entrance landing and steps down to the forecourt
+        const ns = Math.min(6, Math.ceil(rise / 0.16)); for (let s = 0; s < ns; s++) ctx.acc.box(W, e0 - 0.4, e1 + 0.4, -rise - 0.3, -rise * (s + 1) / (ns + 1), 2.6 + s * 0.33, 2.93 + s * 0.33, '#b1aea7');
+        // boulders on the forecourt
+        for (let k = 0; k < 9; k++) {
+          const u = e0 - 4 + rnd() * (e1 - e0 + 2), e = 6 + rnd() * 7, w = 1.1 + rnd() * 1.6, d = 0.8 + rnd() * 1.0, h = 0.5 + rnd() * 0.6;
+          const col = ['#8a8478', '#9b968b', '#7a756c', '#a19a8c'][k % 4];
+          const cx = W.o[0] + W.ux[0] * (u + w / 2) + W.n[0] * (e + d / 2), cz = W.o[1] + W.ux[1] * (u + w / 2) + W.n[1] * (e + d / 2);
+          const geo = new THREE.IcosahedronGeometry(1, 1), P = geo.attributes.position;      // a rough natural stone: jittered, squashed icosphere
+          const ks = rnd() * 100; for (let i = 0; i < P.count; i++) { const q = Math.sin(P.getX(i) * 12.9 + P.getY(i) * 78.2 + P.getZ(i) * 37.7 + ks) * 43758.5, f = 0.78 + 0.4 * (q - Math.floor(q)); P.setXYZ(i, P.getX(i) * f, P.getY(i) * f, P.getZ(i) * f); }
+          geo.computeVertexNormals();
+          const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col, flatShading: true }));
+          m.scale.set(w / 2, h, d / 2); m.position.set(cx, terrH(cx, cz) + h * 0.35, cz); m.rotation.y = rnd() * Math.PI; m.castShadow = m.receiveShadow = true; scene.add(m);
+          addCircle(cx, cz, Math.max(w, d) / 2);
+        }
+      }
+    },
+    roof: { kind: 'gravel', tint: '#9a9a95' } });
+}
 function buildRestyled() {
   powerPylons();
   supermarkets();
@@ -3933,6 +4024,7 @@ function buildRestyled() {
   buildTrampoline();
   vordereHalde18();
   brucknerstr20();
+  gds2School();
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
@@ -6096,6 +6188,13 @@ const __dev = (window.__dev = {
   pick(sx = 0, sy = 0) {
     const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(sx, sy), camera); const h = rc.intersectObjects(scene.children, true).find((q) => q.object.visible && !q.object.isSprite);
     if (!h) return null; const p = h.point; return { x: +p.x.toFixed(1), y: +(p.y - terrH(p.x, p.z)).toFixed(1), z: +p.z.toFixed(1), dist: +h.distance.toFixed(1), obj: h.object.name || h.object.type, ...this.at(p.x, p.z) };
+  },
+  // LGL buildings whose centre lies in a box: index, id, ALKIS code, top height, footprint bounds (for picking restyle targets)
+  bldgs(x0, z0, x1, z1) {
+    const out = []; LGL.list.forEach((b, i) => { if (!b.c || b.c[0] < x0 || b.c[0] > x1 || b.c[1] < z0 || b.c[1] > z1) return;
+      let a = [1e9, 1e9, -1e9, -1e9]; for (const t of b.fp || []) for (const [x, z] of t) { a[0] = Math.min(a[0], x); a[1] = Math.min(a[1], z); a[2] = Math.max(a[2], x); a[3] = Math.max(a[3], z); }
+      out.push({ i, id: b.id, f: b.f, top: b.t != null ? +(b.t - b.g).toFixed(1) : null, c: b.c.map((v) => +v.toFixed(1)), box: a.map((v) => +v.toFixed(1)) }); });
+    return out;
   },
   // find places by name: restyled buildings, roads, mission targets
   find(q) {
