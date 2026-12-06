@@ -607,6 +607,27 @@ const CUSTOM = {
       g.add(cube); g.position.set(p[0], terrH(p[0], p[1]) + 4.9, p[1]); g.rotation.y = ry + 0.6; grp.add(g); }
     return grp;
   },
+  // Rotbuehl-Apotheke, Kalkofenstrasse (Maps photos 10/2024, viewed only): aluminium-framed glass double door with a green cross, big shop window,
+  // dark-grey sign band with a lit white "ROTBUEHL-APOTHEKE" panel (blue letters, red A logo), green glass canopy, A-frame sandwich board.
+  rotbuehl(env, spec) {
+    const { THREE, terrH } = env, grp = addShop(env, { ...spec, name: 'Rotbuehl-Apotheke', custom: undefined });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    // lit sign panel
+    { const p = at(len * 0.62, 0.16), m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.7), new THREE.MeshBasicMaterial({ map: canvasTex(THREE, 3.4, 0.7, 100, (g) => { R(g, 0, 0, 3.4, 0.7, '#f6f8fb'); g.save(); g.scale(1, -1); g.fillStyle = '#d3202a'; g.font = 'bold 0.56px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('A', 0.28, -0.36); g.fillStyle = '#1f4aa0'; g.font = 'bold 0.27px Arial'; g.fillText('ROTBÜHL-APOTHEKE', 1.95, -0.36); g.restore(); }) })); m.position.set(p[0], terrH(p[0], p[1]) + 3.0, p[1]); m.rotation.y = ry; grp.add(m); }
+    // green glass canopy above, with thin steel posts
+    { const p = at(len / 2, 0.8), m = new THREE.Mesh(new THREE.BoxGeometry(len - 0.4, 0.06, 1.6), new THREE.MeshLambertMaterial({ color: '#5a9a7a', transparent: true, opacity: 0.75 })); m.position.set(p[0], terrH(p[0], p[1]) + 3.55, p[1]); m.rotation.y = ry; grp.add(m);
+      for (const u of [0.2, len - 0.2]) { const q = at(u, 1.5), r = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.5, 0.05), M('#9aa0a6')); r.position.set(q[0], terrH(q[0], q[1]) + 1.75, q[1]); grp.add(r); } }
+    // green pharmacy cross by the door
+    { const p = at(len * 0.3, 0.2), g = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.06), M('#18a050')), b = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 0.06), M('#18a050')); g.add(a, b); g.position.set(p[0], terrH(p[0], p[1]) + 2.5, p[1]); g.rotation.y = ry; grp.add(g); }
+    // A-frame sandwich board
+    { const p = at(len * 0.85, 1.0), g = new THREE.Group(), pl = M('#d9dcdf');
+      for (const sgn of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.03), pl); b.position.set(0, 0.45, sgn * 0.12); b.rotation.x = -sgn * 0.2; g.add(b); }
+      g.position.set(p[0], terrH(p[0], p[1]), p[1]); g.rotation.y = ry; grp.add(g); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -617,7 +638,7 @@ export const SHOPS = [
   {"name": "Apotheke am Marktplatz", "sign": "Apotheke am Marktplatz", "sub": "", "at": [-11.5, 123.5], "len": 8, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#d8dcd8", "glow": 0.9, "signH": 0.7, "bayW": 2.6, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Arial, sans-serif", "fascia": "#16874a", "text": "#ffffff", "glass": ["#eef3ee", "#c8d4c8", "#8a9a8a"], "tables": 0},
   { name: 'Sonnen-Apotheke', custom: 'sonnenapo', cover: true, sign: 'Sonnen-Apotheke', sub: '', hand: true, at: [-196.0, 389.0], len: 9, h: 3.4, fascia: '#2b2a2a', text: '#ee5a8a', textLit: '#ff7aa8', frame: '#2b2d30', glassFrame: '#2b2d30', pil2: '#eeeeea', glass: ['#e8f0e8', '#c0d0c0', '#6a7a6a'], glow: 0.85, signH: 0.6, bayW: 3.0, door: 0.6, weight: 'italic bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, tables: 0 },
   { name: 'Staufer Apotheke', custom: 'staufer', cover: true, sign: ' ', sub: '', hand: true, at: [-185.9, 237.0], len: 9, h: 3.4, fascia: '#f4f3ee', text: '#0f7a3a', textLit: '#2fb060', frame: '#f0efe9', glassFrame: '#f0efe9', pil2: '#0f6a35', glass: ['#eef3ee', '#c8d4c8', '#8a9a8a'], glow: 0.85, signH: 0.01, bayW: 3.0, door: 0.6, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, tables: 0 },
-  {"name": "Rotbühl-Apotheke", "sign": "Rotbühl-Apotheke", "sub": "", "at": [-24.7, -810.5], "len": 8, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#d8dcd8", "glow": 0.9, "signH": 0.7, "bayW": 2.6, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Arial, sans-serif", "fascia": "#16874a", "text": "#ffffff", "glass": ["#eef3ee", "#c8d4c8", "#8a9a8a"], "tables": 0},
+  { name: 'Rotbühl-Apotheke', custom: 'rotbuehl', cover: true, sign: ' ', sub: '', hand: true, at: [-32.6, -810.5], len: 9, h: 3.4, fascia: '#44484d', text: '#ffffff', frame: '#a8aeb4', glassFrame: '#a8aeb4', pil2: '#7c8187', glass: ['#fff3dc', '#e8d6b4', '#8a7a62'], glow: 0.9, signH: 0.7, bayW: 3.0, door: 0.3, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, tables: 0 },
   // outer districts (Maps + Nominatim geocode; only places inside the loaded LGL area)
   { name: 'Kasa Bar & Restaurant', sign: 'Kasa Bar & Restaurant', sub: '', at: [-33.1, -1367.0], len: 9, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.5, rows: 1, weight: 'bold', fontFamily: 'Georgia, serif', fascia: '#1d3a2a', text: '#f4ecd8', glass: ['#e0b980', '#b98f58', '#6a4e32'], tableCol: '#8a6a44', chairCol: '#2a3a2c', tables: 0 },
   { name: 'Ingrids Glückswelt', sign: 'Ingrids Glückswelt', sub: 'Café', at: [-2385.5, -1452.6], len: 9, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.8, door: 0.5, rows: 1, weight: 'bold', fontFamily: 'Georgia, serif', fascia: '#7a3a5a', text: '#fff4ea', glass: ['#f1d0bc', '#d7a88e', '#7a5a4a'], tableCol: '#f4eee6', chairCol: '#7a3a5a', tables: 0 },

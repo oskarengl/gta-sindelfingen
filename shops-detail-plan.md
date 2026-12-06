@@ -78,3 +78,5 @@ Findings so far
 - Sonnen-Apotheke: original pin (-183,386) was inside the big mall roof; real shop is on the west arcade wall, pinned (-196.0, 389.0). Custom `sonnenapo` (dark overhang slab, white pillars, pink italic lettering, red cube A, railing). Other pharmacies (Staufer, Rotbuehl) still auto specs.
 
 - Staufer Apotheke (Bahnhofstr. corner): pin was right (north wall). Custom `staufer`: flat-roof pavilion with white fascia + green block lettering + green shield crest, 4 green pilasters, railing, red cube A. Real shop has a Wuerttemberg lion; drawn as a green S shield. Rotbuehl-Apotheke still an auto spec.
+
+- Rotbuehl-Apotheke (Kalkofenstr.): pin moved from inside the row house to the street-facing wall (-32.6,-810.5). Custom `rotbuehl`: dark band, lit white sign panel with red A + blue lettering, green glass canopy, green cross, sandwich board. Last text nudge (A vs lettering overlap) not re-shot. All four pharmacies now custom.
