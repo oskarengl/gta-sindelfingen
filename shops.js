@@ -1326,6 +1326,45 @@ const CUSTOM = {
     put(aw, wx(2), 0.7, 2.95); aw.rotation.x = 0.0;
     return grp;
   },
+  // Mieder Müller, Marktplatz/Planiestrasse (Maps photos 04/2016, 09/2017, viewed only): white plaster front with red-framed windows, a red-framed
+  // glazed double door under a red-edged canopy slab, white pilasters between the bays, tall display windows with mannequins in lingerie and swimwear,
+  // white sign board with dark serif lowercase "mieder müller".
+  mieder(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const RED = '#c4231e', WH = '#f4f2ec', PIL = 0.4;
+    // bay layout along the wall: narrow window | door | wide window | window
+    const bays = [{ w: 1.4, k: 'win' }, { w: 2.0, k: 'door' }, { w: 3.2, k: 'win' }, { w: len - 1.4 - 2.0 - 3.2 - 4 * PIL - 0.5, k: 'win' }];
+    let u = 0.25;
+    const manq = (g, x, w, h, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, h * 0.82, 0.07, 0.09, 0, 0, 7); g.fill(); g.fillRect(x - 0.1, h * 0.4, 0.2, h * 0.38); g.fillRect(x - 0.025, 0.1, 0.05, h * 0.3); };
+    bays.forEach((b, i) => {
+      const cx = u + b.w / 2;
+      if (b.k === 'win') {
+        const tex = canvasTex(THREE, b.w, 2.5, 70, (g) => { R(g, 0, 0, b.w, 2.5, RED); const gr = g.createLinearGradient(0, 2.5, 0, 0); gr.addColorStop(0, '#d9cdbc'); gr.addColorStop(1, '#a89a86'); R(g, 0.1, 0.1, b.w - 0.1, 2.4, gr); R(g, 0.1, 1.9, b.w - 0.1, 2.4, '#e9dfcf');
+          const n = Math.max(1, Math.round(b.w / 1.3)); for (let k = 0; k < n; k++) manq(g, 0.1 + (k + 0.5) * (b.w - 0.2) / n, 0.5, 2.0, ['#8a97a3', '#d9c7bd', '#6f86a8'][(i + k) % 3]);
+          g.fillStyle = 'rgba(255,255,255,0.15)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.8, 0.1); g.lineTo(0.2, 2.4); g.lineTo(0.1, 2.4); g.fill(); });
+        put(new THREE.Mesh(new THREE.PlaneGeometry(b.w, 2.5), new THREE.MeshLambertMaterial({ map: tex })), cx, 0.2, 1.65);
+        put(new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.1, 0.3, 0.2), M('#e8e5dd')), cx, 0.14, 0.3);                         // plinth
+      } else {
+        put(new THREE.Mesh(new THREE.BoxGeometry(b.w, 2.7, 0.1), M(RED)), cx, 0.0, 1.55);                                       // door reveal frame
+        put(new THREE.Mesh(new THREE.PlaneGeometry(b.w - 0.3, 2.45), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, b.w - 0.3, 2.45, 60, (g) => { const W = b.w - 0.3; R(g, 0, 0, W, 2.45, RED); const gr = g.createLinearGradient(0, 2.45, 0, 0); gr.addColorStop(0, '#6e7c86'); gr.addColorStop(1, '#2e363c'); R(g, 0.07, 0.07, W / 2 - 0.04, 2.3, gr); R(g, W / 2 + 0.04, 0.07, W - 0.07, 2.3, gr); R(g, 0.07, 2.3, W - 0.07, 2.4, RED); R(g, W / 2 - 0.2, 1.0, W / 2 - 0.15, 1.2, '#d8d8d8'); R(g, W / 2 + 0.15, 1.0, W / 2 + 0.2, 1.2, '#d8d8d8'); }) })), cx, 0.12, 1.4);
+        put(new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.6, 0.12, 1.1), M(WH)), cx, 0.65, 2.95);                               // canopy slab
+        put(new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.6, 0.05, 0.05), M(RED)), cx, 1.2, 2.88);                              // red leading edge
+      }
+      u += b.w + PIL;
+      if (i < bays.length - 1) put(new THREE.Mesh(new THREE.BoxGeometry(PIL, 3.2, 0.3), M(WH)), u - PIL / 2, 0.15, 1.6);      // white pilaster
+    });
+    // sign board with serif lowercase wordmark across the upper front
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.22), new THREE.MeshBasicMaterial({ color: WH })), len / 2, 0.12, 3.5);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.25), M(RED)), len / 2, 0.14, 3.02);
+    const lg = canvasTex(THREE, 5.6, 0.9, 90, (g) => { R(g, 0, 0, 5.6, 0.9, WH); g.save(); g.scale(1, -1); g.fillStyle = '#2b2628'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold italic 0.6px Georgia, "Times New Roman", serif'; g.fillText('mieder müller', 2.8, -0.45); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.9), new THREE.MeshBasicMaterial({ map: lg })), len - 3.4, 0.25, 3.5);
+    return grp;
+  },
   // Mueller drugstore, Marktplatz (Maps photo 06/2022, viewed only): wide white-framed display windows with large posters, white fascia with orange
   // "Mueller" wordmark, projecting white-orange "M" logo panel left of the glass entrance with a handrail, grey sloping canopy band above.
   mueller(env, spec) {
@@ -1433,6 +1472,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Mieder Müller', custom: 'mieder', hand: true, at: [-91.8, 38.5], len: 9.6, h: 3.6 },
   { name: 'Hohl Optik', custom: 'hohl', hand: true, at: [-92.2, -56.5], len: 12, h: 3.6 },
   { name: 'NKD', custom: 'nkd', hand: true, at: [-167.5, 123.0], len: 9, h: 3.6 },
   { name: 'Cafe-Bar Amphora', custom: 'amphora', hand: true, at: [-263.6, 464.9], len: 9, h: 3.6 },
