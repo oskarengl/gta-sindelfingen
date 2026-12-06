@@ -258,3 +258,6 @@ for x, gy, z, h, r in t:
     res += [x, gy, z, h, r, typ, int(cm[0]), int(cm[1]), int(cm[2])]
 np.array(res, np.float32).tofile(os.path.join(ROOT, 'city', 'trees2.bin'))
 print('trees', len(t), 'broad/conifer/col+', stats, 'moved off roads', moved, 'dropped', dropped)
+# ---- thin out duplicate peaks (one crown found as several trees)
+import importlib.util as _iu, sys as _sys
+_sp = _iu.spec_from_file_location('thin_trees', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'thin_trees.py')); _m = _iu.module_from_spec(_sp); _sp.loader.exec_module(_m); _m.thin()

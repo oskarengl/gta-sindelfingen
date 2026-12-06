@@ -12,7 +12,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 
 ## B. Ground
 - [x] 6. (lawns, meadows, gardens, sports turf: grass blades and the ground under them use our own even green near you, the photo only shades it slightly) Grass and the aerial-photo ground show through each other in many places. Pick one per spot (usually our own ground).
-- [ ] 7. Too many trees in places. Trees only where they really are (for example in front of the Stern-Center).
+- [x] 7. (new `helper scripts/thin_trees.py`, also run by green.py: 2655 duplicate peaks of one crown removed, OSM register trees always kept; crowns no wider than the gap to the next tree. The trees in front of the Stern-Center are real (36 in the city's tree register): they stay, the bus station comes in item 12) Too many trees in places. Trees only where they really are (for example in front of the Stern-Center).
 
 ## C. Water
 - [ ] 8. **Streams everywhere** in Sindelfingen (research names/courses: Schwippe, Sommerhofenbach, Goldbach …; follow the long hollows in the terrain): flowing water that slowly carries you, bridges and pipes where roads cross.
