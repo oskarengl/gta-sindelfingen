@@ -162,3 +162,6 @@ Fink: bouquets only. Hohl Optik: portrait only. Brunenberg: in Maichingen (outsi
 
 ### Round 6 – Stuttgart Marriott Hotel (Maps photos 11/2025)
 Whole-building `restyle` in city.html (cream plaster, dark brown glazed ground floor, red band, tall brown-framed window rows; `lift: 3.9` because the block sits on a slope) + `marriott` custom in shops.js (grey canopy, glass entrance, red "Marriott" sign, red fin banner). Known gaps: sign text is small/dark, red corner fin is only a floating banner, auto-generated "Steakhouse"/"The Local" shops still sit on the west end.
+
+### Round 6 – Kreissparkasse Marktplatz 15 (Maps photos 03/2017, 03/2022)
+The Sparkasse shop front (`sparkasse` custom) already existed; this round restyles the whole house in city.html (white plaster, glazed ground floor, white-framed window rows, tile roof, `lift: 3.4` so the ground floor is at plaza level) and adds a blue-glass stair bay + dark canopy over the entrance to the custom. Note: the plaza is SOUTH of this block (wall normals point +z); the north side is a back street. Library (Rathausplatz 4) was already restyled; skipped. Beware: reusing a CUSTOM key silently overrides the old builder.

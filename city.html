@@ -196,7 +196,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=12';
-import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=164';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=169';
 import { WATER, setupWater, waterLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -3486,6 +3486,13 @@ function buildRestyled() {
     rows: [{ kind: 'ribbon', y: 0.3, h: 3.0, minL: 4, margin: 0.8, mull: 2.2, frame: '#241b17' },
       ...[4.6, 7.5, 10.4, 13.3, 16.2, 19.1].map((y) => ({ y, h: 1.5, w: 0.95, bay: 2.1, margin: 0.8, frame: '#6b5546', when: (W) => W.top > y + 2.2 }))],
     doors: [], roof: { kind: 'gravel' } });
+  // ---- Kreissparkasse Böblingen, Marktplatz 15 (Maps photos 03/2017, 03/2022): white four-storey plaster house, glazed ground-floor bays with grey
+  // roller awnings, three rows of small white-framed windows, red tile roof
+  restyle([-0.9, 63.6], { name: 'Marktplatz 15 (Sparkasse)', seed: 2015, lift: 3.4, wall: { kind: 'plaster', col: '#f4f3ee', noise: '110,110,110' },
+    zones: [{ y0: -2, y1: 3.4, mat: { kind: 'plaster', col: '#e9e8e3', noise: '110,110,110' } }],
+    rows: [{ kind: 'ribbon', y: 0.3, h: 2.6, minL: 3, margin: 0.5, mull: 1.9, frame: '#2d3033' },
+      ...[4.3, 7.0, 9.7].map((y) => ({ y, h: 1.5, w: 1.0, bay: 2.3, margin: 0.9, frame: '#f6f6f2', when: (W) => W.top > y + 2.2 }))],
+    doors: [], roof: { kind: 'tiles' } });
   // ---- Akzent Hotel Torgauer Hof, Hirsauer Straße 10: white four-storey hotel, recessed ground floor, red tile roof
   restyle([-332.9, -271.3], { name: 'Torgauer Hof', seed: 1990, wall: { kind: 'plaster', col: '#f3f3f0', noise: '110,110,110' },
     zones: [{ y0: -2, y1: 3.0, mat: { kind: 'plaster', col: '#d8dadc', noise: '60,60,60' } }],

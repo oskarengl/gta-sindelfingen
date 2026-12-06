@@ -561,6 +561,9 @@ const CUSTOM = {
     for (const u of [1.8, 3.4]) { const p = at(u, 2.2), t = new THREE.Group(), top = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.04, 14), M('#e8e6df')), lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), M('#4a4c4e')); top.position.y = 0.74; lg.position.y = 0.36; t.add(top, lg);
       for (const a of [0.8, 3.9]) { const c = new THREE.Group(), seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), M('#3f8a4a')), bk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.04), M('#3f8a4a')); seat.position.y = 0.45; bk.position.set(0, 0.68, 0.2); c.add(seat, bk); c.position.set(Math.sin(a) * 0.65, 0, Math.cos(a) * 0.65); c.rotation.y = a + Math.PI; t.add(c); }
       t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.5); }
+    // tall blue-glass stair bay above the entrance (Maps 2017/2022) with a dark slanted canopy under it and red wall lettering band
+    { const p = at(len * 0.72, 0.25), m = new THREE.Mesh(new THREE.BoxGeometry(2.0, 5.4, 0.3), new THREE.MeshLambertMaterial({ color: '#7fa9c6', transparent: true, opacity: 0.8 })); m.position.set(p[0], terrH(p[0], p[1]) + 6.3, p[1]); m.rotation.y = ry; grp.add(m);
+      const q = at(len * 0.72, 0.9), c = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 1.3), M('#3c3a3b')); c.position.set(q[0], terrH(q[0], q[1]) + 3.55, q[1]); c.rotation.y = ry; c.rotation.x = -0.15; grp.add(c); }
     return grp;
   },
   // Sonnen-Apotheke (Maps photo 06/2022, viewed only): glass shop front under a dark overhanging slab on white pillars, slanted pink-red italic
