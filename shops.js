@@ -1464,9 +1464,46 @@ const CUSTOM = {
     { const p = at(dx0 - 1.25, 0.35), b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.95, 0.4), M('#a7abb0')); b.position.set(p[0], terrH(p[0], p[1]) + 0.48, p[1]); b.rotation.y = ry; grp.add(b); addCircle(p[0], p[1], 0.25); }
     return grp;
   },
+  // Champa Thai-Lao-Imbiss, Planiestrasse (Maps photos 07/2021, viewed only): warm orange plaster front with white-framed multi-pane glass
+  // doors, long red awning with white lettering "CHAMPA" / "IMBISS Thai - Lao-Spezialitaeten", small terrace of dark tables with black chairs,
+  // a folded green parasol and big terracotta pots with shrubs.
+  champa(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(9, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const H = 3.7, sx = len / 9, ft = canvasTex(THREE, len, H, 55, (g) => {
+      g.scale(sx, 1); R(g, 0, 0, 9, H, '#d79a62'); for (let k = 0; k < 10; k++) R(g, 0, k * 0.4, 9, k * 0.4 + 0.012, '#c98b55');
+      R(g, 0, 0, 9, 0.3, '#8a6a4c');
+      const glass = (x0, x1, y0, y1, cols, rows) => { R(g, x0 - 0.08, y0 - 0.08, x1 + 0.08, y1 + 0.08, '#f2eee4'); R(g, x0, y0, x1, y1, '#31383c'); R(g, x0 + 0.04, y0 + 0.04, x1 - 0.04, y1 - 0.04, '#7f97a3'); R(g, x0 + 0.04, (y0 + y1) / 2 + 0.2, x1 - 0.04, y1 - 0.04, '#e0b878');   // warm interior glow in the upper part
+        for (let i = 1; i < cols; i++) R(g, x0 + (x1 - x0) * i / cols - 0.025, y0, x0 + (x1 - x0) * i / cols + 0.025, y1, '#f2eee4'); for (let j = 1; j < rows; j++) R(g, x0, y0 + (y1 - y0) * j / rows - 0.025, x1, y0 + (y1 - y0) * j / rows + 0.025, '#f2eee4'); };
+      glass(0.4, 2.7, 0.4, 2.75, 3, 4); glass(3.0, 5.3, 0.4, 2.75, 3, 4); glass(5.7, 7.0, 0.3, 2.65, 2, 4); glass(7.4, 8.7, 0.4, 2.75, 2, 4);
+      R(g, 6.2, 0.0, 6.8, 0.3, '#8a6a4c');
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.08, H / 2);
+    // red awning: sloped, with white lettering on the valance
+    { const aw = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 1.5), M('#c4202a')), p = at(len / 2, 0.85); aw.position.set(p[0], terrH(p[0], p[1]) + 3.0, p[1]); aw.rotation.set(0.2, ry, 0, 'YXZ'); grp.add(aw); }
+    const vl = canvasTex(THREE, len, 0.42, 80, (g) => { R(g, 0, 0, len, 0.42, '#c4202a'); g.save(); g.scale(1, -1); g.fillStyle = '#fff6ee'; g.textAlign = 'center'; const f = Math.min(0.26, len * 0.04); g.font = 'bold ' + f + 'px Arial'; g.fillText('CHAMPA', len * 0.2, -0.13); g.font = 'bold ' + (f * 0.72) + 'px Arial'; g.fillText('IMBISS Thai-Lao', len * 0.63, -0.17); g.fillText('Spezialitäten', len * 0.63, -0.03); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.42), new THREE.MeshLambertMaterial({ map: vl })), len / 2, 1.62, 2.85);
+    // terrace: three small dark tables with two black chairs each (chairs are separate so cars can knock them over)
+    for (const [u0_, d] of [[1.5, 1.9], [4.1, 1.9], [6.8, 2.1]]) { const u = u0_ * sx;
+      const p = at(u, d), t = new THREE.Group(), top = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.75), M('#3d2e26')), lg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), M('#222')); top.position.y = 0.74; lg.position.y = 0.36; t.add(top, lg);
+      t.position.set(p[0], terrH(p[0], p[1]), p[1]); t.rotation.y = ry; grp.add(t);
+      for (const sgn of [-1, 1]) { const ch = new THREE.Group(), c = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), M('#1d1d1f')); c.position.y = 0.45; const bk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.45, 0.04), M('#1d1d1f')); bk.position.set(0, 0.7, sgn * 0.2);
+        ch.add(c, bk); for (const lx of [-0.18, 0.18]) for (const lz of [-0.18, 0.18]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.43, 0.03), M('#2a2a2c')); l.position.set(lx, 0.215, lz); ch.add(l); }
+        const q = at(u + sgn * 0.62, d); ch.position.set(q[0], terrH(q[0], q[1]), q[1]); ch.rotation.y = ry + (sgn > 0 ? Math.PI / 2 : -Math.PI / 2) ; grp.add(ch); } }
+    // folded green parasol and terracotta pots with shrubs
+    { const p = at(len - 0.4, 2.6), g2 = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6), M('#6e6e6a')), fold = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.6, 8), M('#2f5d3a')), base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 10), M('#8c8f92')); pole.position.y = 1.1; fold.position.y = 1.5; base.position.y = 0.05; g2.add(pole, fold, base); g2.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g2); }
+    for (const u of [-0.1, len - 0.2]) { const p = at(u, 0.7), g3 = new THREE.Group(), pot = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.6, 12), M('#b8602f')), sh = new THREE.Mesh(new THREE.SphereGeometry(0.55, 9, 7), M('#3d6a35')); pot.position.y = 0.3; sh.position.y = 1.05; sh.scale.y = 1.25; g3.add(pot, sh); g3.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g3); addCircle(p[0], p[1], 0.45); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  // Champa (Maps pin 48.7082089 / 9.0003752)
+  { name: 'Champa Thai Restaurant', custom: 'champa', hand: true, cover: true, at: [-193.1, 87.9], len: 9, h: 3.7 },
   // Dimi's Diner (Maps pin 48.708381 / 9.001712; the OSM auto entry was 9 m south)
   { name: "Dimi's Diner", custom: 'dimis', hand: true, cover: true, at: [-94.8, 68.8], len: 5.4, h: 5.2 },
   { name: 'Ristorante Zum Rad', custom: 'zumrad', hand: true, at: [-283.2, 94.8], len: 8, h: 4.2 },
@@ -1579,7 +1616,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=15';
+import AUTO from './shops_auto.js?v=16';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
