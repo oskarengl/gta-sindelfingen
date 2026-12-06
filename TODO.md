@@ -15,8 +15,8 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - [x] 7. (new `helper scripts/thin_trees.py`, also run by green.py: 2655 duplicate peaks of one crown removed, OSM register trees always kept; crowns no wider than the gap to the next tree. The trees in front of the Stern-Center are real (36 in the city's tree register): they stay, the bus station comes in item 12) Too many trees in places. Trees only where they really are (for example in front of the Stern-Center).
 
 ## C. Water
-- [ ] 8. **Streams everywhere** in Sindelfingen (research names/courses: Schwippe, Sommerhofenbach, Goldbach …; follow the long hollows in the terrain): flowing water that slowly carries you, bridges and pipes where roads cross.
-- [ ] 9. **Park near the Feuerwehr**: the footpath dips through the ditch; it should cross on a small bridge.
+- [x] 8. (all 66 OSM stream stretches, 19 km: Schwippe, Sommerhofenbach, Goldbach, Dachsklingenbach, Schneckenklinge …; each line is moved into the real hollow within 6 m, the water runs downhill in a carved bed with banks, a fine photo-textured bank strip makes the narrow channel visible, the current carries you (and floating cars), grass doesn't grow in it, concrete pipe mouths + headwalls where it goes under a road (62), small bridges where footpaths cross (7). `?nostreams` = off. Open: the water shader is a bit glary; streams whose OSM line is >6 m off stay off) **Streams everywhere** in Sindelfingen (research names/courses: Schwippe, Sommerhofenbach, Goldbach …; follow the long hollows in the terrain): flowing water that slowly carries you, bridges and pipes where roads cross.
+- [x] 9. (the Sommerhofenbach through the park now runs in its hollow beside the paths and goes into a pipe at the paths/road; paths are levelled so they no longer dip into the ditch. Paths that cross an open stream get a footbridge) **Park near the Feuerwehr**: the footpath dips through the ditch; it should cross on a small bridge.
 
 ## D. Traffic infrastructure
 - [ ] 10. **Railway**: real tracks along all lines through Sindelfingen (near the Stern-Center, etc.) with a few trains, signals, switches and signs.
