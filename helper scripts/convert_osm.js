@@ -76,7 +76,7 @@ for (const e of raw.elements) {
     if (DRIVABLE.has(t.highway)) r.d = 1;
     if (t.name) r.n = t.name;
     if (t.bridge === 'yes') r.b = 1;
-    if (t.tunnel === 'yes') continue; // tunnels would float on top; skip
+    if (t.tunnel === 'yes') { if (r.d) { r.l = +(t.layer || -1); (out.tunnels = out.tunnels || []).push(r); } continue; } // own list: the game builds underpasses from them
     if (t.oneway === 'yes') r.o = 1;
     out.roads.push(r);
   } else if (t.waterway) {

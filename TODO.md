@@ -1,0 +1,56 @@
+# To-do (city.html) — from Oskar's play-test, 2026-12-06
+
+Work through these one at a time, top to bottom. Tick them off here and note the commit.
+"Shop session" = the shop-facades session (branch `claude/shop-facades-33ceca`). It owns shops.js, so shop and prop items go there.
+
+## A. Roads you get stuck on (do first: they break driving)
+- [ ] 1. **IKEA entrance junction** (near Gottlieb-Daimler-Schule 2): lighter "Google ground" patches lie over the road and the car gets stuck. Make the road run cleanly through.
+- [ ] 2. **Bridge from the Stadthalle car park towards Hotel Klostersee**: a piece of ground texture lies over the road and you can't drive through. It should be a plain road bridge over the stream (railing, stream passes underneath in a pipe or culvert), drivable.
+- [ ] 3. **IKEA bridge**: the road suddenly gets thin on the bridge.
+- [ ] 4. **IKEA crossing underpass**: the road from the GDS towards IKEA dips under the crossing in the middle (tunnel), and turning lanes on the left and right stay at street level. Build it like the real thing (check Street View).
+- [ ] 5. **Check everywhere** for ground artifacts over roads that block cars.
+
+## B. Ground
+- [ ] 6. Grass and the aerial-photo ground show through each other in many places. Pick one per spot (usually our own ground).
+- [ ] 7. Too many trees in places. Trees only where they really are (for example in front of the Stern-Center).
+
+## C. Water
+- [ ] 8. **Streams everywhere** in Sindelfingen (research names/courses: Schwippe, Sommerhofenbach, Goldbach …; follow the long hollows in the terrain): flowing water that slowly carries you, bridges and pipes where roads cross.
+- [ ] 9. **Park near the Feuerwehr**: the footpath dips through the ditch; it should cross on a small bridge.
+
+## D. Traffic infrastructure
+- [ ] 10. **Railway**: real tracks along all lines through Sindelfingen (near the Stern-Center, etc.) with a few trains, signals, switches and signs.
+- [ ] 11. **Traffic lights** everywhere real ones exist (OSM `highway=traffic_signals`, crossings), plus zebra crossings and pedestrian crossings.
+- [ ] 12. **Bus station in front of the Stern-Center** (ZOB): stops, shelters and buses instead of trees.
+
+## E. Buildings and places (looks first, but build them so they can work later)
+- [ ] 13. **Feuerwehr**: looks nothing like it yet. Real look: red, garage doors on the ground floor. Later fire trucks drive in and out. (Probably no tree in front, or only a Christmas tree.)
+- [ ] 14. **Cemetery next to the Feuerwehr**: hedges, bushes, graves and paths, not an open lawn you can drive through.
+- [ ] 15. **Stern-Center**: the sign says only "Stern" ("Center" is missing), the logo doesn't match the real one, and the lettering floats detached from the building. The Cinemaxx logo should be visible like in reality. (Shop session or here)
+- [ ] 16. **Car wash** opposite Gottlieb-Daimler-Schule 2 (IKEA side): currently a grey block. Make it a self-service car wash where you get out, put in a coin and spray your car.
+- [ ] 17. **KFC** nearby: true to the original. (Shop session)
+- [ ] 18. **Car dealer** nearby: real 3D cars on the lot instead of the flat photo. (Later usable)
+- [ ] 19. **Salva's Curry-Truck** is a huge building; it should be a food truck. (Shop session)
+- [ ] 20. **Transformer box in the park** near the Feuerwehr: a nicer box with the graffiti.
+- [ ] 21. **Trampoline** near the Stadthalle (square between the car park and the hall, near a tree): a working trampoline.
+
+## F. Places that matter to Oskar: extra detailed, accurate to reality and good-looking
+- [ ] 22. **Vordere Halde 18**
+- [ ] 23. **Brucknerstraße 20**
+- [ ] 24. **Gottlieb-Daimler-Schule 2**
+- [ ] 25. **Realschule am Goldberg**
+- [ ] 26. **Königsknoll-Grundschule**
+- [ ] 27. **Freibad** (outdoor pool)
+- (his list may continue: add more addresses here)
+- [ ] 28. **Roofs in general**: the aerial-photo roof texture and our own walls sometimes don't go together. Where it looks bad, build our own roof instead.
+
+## G. Last item, but important
+- [ ] 29. **The player's car** still looks like the first version (coloured blocks stuck together). It needs a lot more attention: it should look cool and good, since you see it all the time. (Check first whether the "realistic cars" work from the other chat already exists somewhere.)
+
+## Already with the shop session (2026-12-06)
+- Wettbachplatz: bushes in the wrong places.
+- Erdinger on Wettbachplatz: the roof comes down too far and the storefront is sunk.
+- Physics for chairs, tables and parasols (parasols heavier, stone base): a general system for all props.
+
+## Done
+- Faster loading: far buildings and facades are built after the start (`1543034`).

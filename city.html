@@ -294,6 +294,7 @@ async function setupLGL() {
   TH = new Float32Array(tu.length);
   for (let k = 0; k < tu.length; k++) TH[k] = tu[k] / 100 + 380 - meta.HBASE;
   setupWater(CITY.areas.filter((a) => a.k === 'water').map((a) => a.pts), TH, meta);   // lake beds carved below the real water level (water.js)
+  setupTunnels(meta);                                                                    // underpasses: carve the passage, lid on top
   LT('water beds');
   LGL = { meta, list, trees: new Float32Array(tr) };
   const aniso = renderer.capabilities.getMaxAnisotropy();
@@ -308,6 +309,7 @@ async function setupLGL() {
   for (const pm of photoMats) groundDetail(pm, vegTex, vegRect);
   const quadOf = (x, z) => clamp(Math.floor((x - X0) / QW), 0, P.TX - 1) + clamp(Math.floor((z - Z0) / QH), 0, P.TY - 1) * P.TX;
   const photoUV = (q, x, z) => [(x - X0 - (q % P.TX) * QW) / QW, 1 - (z - Z0 - Math.floor(q / P.TX) * QH) / QH];
+  LGL.photoTop = { mats: photoMats, quadOf, photoUV };                                  // tunnel lids reuse the ground photo
   // the city is split into CELL-sized blocks, so the GPU skips blocks outside the view (and the shadow pass only draws near the car)
   const CELL = 160, cellOf = (x, z) => clamp(Math.floor((x - X0) / CELL), 0, 99) + clamp(Math.floor((z - Z0) / CELL), 0, 99) * 100;
   const rangeSphere = (pos, from, to) => {            // bounding sphere of vertices [from, to)
@@ -445,6 +447,7 @@ async function setupLGL() {
   }
   LGL.waterMeshes = buildWaterMeshes(scene);
   WX.ready = buildStreamsLilies(); LT('water');
+  setupBridges(); LT('bridges');
   buildLGLRoads();
   $('attrib').textContent = 'Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Karte © OpenStreetMap-Mitwirkende';
 }
@@ -554,6 +557,186 @@ async function buildStreamsLilies() {
 }
 function streamTick(t) { for (const U of WX.mats) U.uT.value = t / 1000; }
 // crisp asphalt, kerbs and lane markings draped over the terrain (the aerial photo is too soft at street level)
+// ---------------------------------------------------------------- underpasses (OSM tunnel roads)
+// The DGM keeps the ground over short tunnels (e.g. the junction south of IKEA, where Rudolf-Diesel-Straße dips under
+// the crossing), so the lower road ran into a 6 m earth wall. For each drivable OSM tunnel whose approach cuttings are
+// at least 4 m below the ground above it: the terrain along it is carved down to the cutting floor (even slope between
+// the two portals), and a lid at the old ground height covers it (photo on top, concrete below). The lid is a deck, so
+// the roads crossing over it and everything on top stay where they were; the tunnel road joins the road network.
+const LIDS = [];
+function polyLen(P) { const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return s; }
+function densePoly(P, step) { const s = polyLen(P), L = s[s.length - 1], n = Math.max(1, Math.ceil(L / step)), o = []; for (let k = 0; k <= n; k++) o.push(alongPts(P, s, L * k / n)); return o; }
+// nearest point of polyline P (lengths s) to (x, z): distance, station, and whether it falls between the two ends
+function projPoly(P, s, x, z) {
+  let best = { d: 1e9, at: 0, inside: false };
+  for (let i = 0; i < P.length - 1; i++) {
+    const [ax, az] = P[i], [bx, bz] = P[i + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+    const tr = ((x - ax) * dx + (z - az) * dz) / l2, t = Math.max(0, Math.min(1, tr)), d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (d < best.d) best = { d, at: s[i] + (s[i + 1] - s[i]) * t, inside: (i > 0 || tr >= 0) && (i < P.length - 2 || tr <= 1) };
+  }
+  return best;
+}
+function setupTunnels(meta) {
+  if (QS.has('nobridges')) return;
+  const W = meta.W, H = meta.H, ox = meta.E0 - meta.EMIN - 0.5, oz = meta.NMAX - meta.N0 - 0.5;
+  for (const r of CITY.tunnels || []) {
+    const P0 = toPts(r.p); if (P0.length < 2) continue;
+    const P = densePoly(P0, 2), s = polyLen(P), L = s[s.length - 1]; if (L < 6) continue;
+    const hw = r.w / 2 + 1.5, n = P.length;
+    const dirAt = (i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+    // lid: the highest ground across the passage at each station (before carving)
+    const lid = P.map(([x, z], i) => { const [ux, uz] = dirAt(i); let m = -1e9; for (let o = -hw - 4; o <= hw + 4; o += 1.5) m = Math.max(m, terrH(x - uz * o, z + ux * o)); return m; });
+    // floor: the lowest ground within 10 m beyond each portal (the approach cutting)
+    const floorEnd = (i, sg) => { const [ux, uz] = dirAt(i), [x, z] = P[i]; let m = terrH(x, z); for (let k = 1; k <= 10; k++) m = Math.min(m, terrH(x + ux * sg * k, z + uz * sg * k)); return m; };
+    const fA = floorEnd(0, -1), fB = floorEnd(n - 1, 1), floorAt = (at) => fA + (fB - fA) * at / L;
+    let clear = 1e9; for (let i = 0; i < n; i++) clear = Math.min(clear, lid[i] - floorAt(s[i]));
+    if (clear < 4) continue;                     // no real underpass in the terrain here
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    let cells = 0;
+    for (let j = Math.max(0, Math.floor(z0 - hw + oz)); j <= Math.min(H - 1, Math.ceil(z1 + hw + oz)); j++)
+      for (let i = Math.max(0, Math.floor(x0 - hw + ox)); i <= Math.min(W - 1, Math.ceil(x1 + hw + ox)); i++) {
+        const q = projPoly(P, s, i - ox, j - oz); if (q.d > hw || !q.inside) continue;
+        const k = j * W + i; TH[k] = Math.min(TH[k], floorAt(q.at) - 0.05); cells++;
+      }
+    const B = { r, P, s, y: lid, L, hw: hw + 1, lid: true, floor: [fA, fB], clear, box: [x0 - hw - 1, x1 + hw + 1, z0 - hw - 1, z1 + hw + 1] };   // lid 1 m wider than the cut: covers the seam
+    LIDS.push(B);
+    r.tu = 1; r.pts = P0; CITY.roads.push(r);     // drivable, on the map and in the traffic graph
+  }
+}
+// lid height over (x, z) if it lies inside an underpass strip (for road decals crossing on top), else -Infinity
+function lidAt(x, z) {
+  let best = -Infinity;
+  for (const B of LIDS) { const bx = B.box; if (x < bx[0] || x > bx[1] || z < bx[2] || z > bx[3]) continue; const q = projPoly(B.P, B.s, x, z); if (q.inside && q.d <= B.hw && q.at > 0.3 && q.at < B.L - 0.3) best = Math.max(best, lerpY(B.y, B.s, q.at)); }
+  return best;
+}
+function addDeckToGrid(B) {
+  const C = BRIDGES.C, P = B.P;
+  for (let i = 0; i < P.length - 1; i++) {
+    const x0 = Math.min(P[i][0], P[i + 1][0]) - B.hw, x1 = Math.max(P[i][0], P[i + 1][0]) + B.hw, z0 = Math.min(P[i][1], P[i + 1][1]) - B.hw, z1 = Math.max(P[i][1], P[i + 1][1]) + B.hw;
+    for (let gx = Math.floor(x0 / C); gx <= Math.floor(x1 / C); gx++) for (let gz = Math.floor(z0 / C); gz <= Math.floor(z1 / C); gz++) {
+      const k = gx * 100003 + gz; if (!BRIDGES.grid.has(k)) BRIDGES.grid.set(k, []); BRIDGES.grid.get(k).push([B, i]); }
+  }
+}
+// lid slab: ground photo on top, concrete underneath, sides and portal headwalls
+function buildLidMeshes() {
+  const PT = LGL.photoTop; if (!LIDS.length || !PT) return;
+  for (const B of LIDS) {
+    const top = [], uv = [], P = [], N = [], C = [], CON = lin('#8f8c85'), D = 0.9;
+    const q = PT.quadOf(B.P[0][0], B.P[0][1]);
+    const tri = (a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+      for (const v of [a, b, c]) { P.push(v[0], v[1], v[2]); N.push(nx / l, ny / l, nz / l); C.push(CON[0], CON[1], CON[2]); } };
+    const quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
+    const topTri = (a, b, c) => { for (const v of [a, b, c]) { top.push(v[0], v[1], v[2]); uv.push(...PT.photoUV(q, v[0], v[2])); } };
+    const n = B.P.length, E = (i, sd, dy) => { const a = B.P[Math.max(0, i - 1)], b = B.P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+      return [B.P[i][0] - uz * B.hw * sd, B.y[i] + dy, B.P[i][1] + ux * B.hw * sd]; };
+    for (let i = 0; i < n - 1; i++) {
+      const a = E(i, -1, 0.02), b = E(i + 1, -1, 0.02), c = E(i + 1, 1, 0.02), d = E(i, 1, 0.02);
+      topTri(a, c, b); topTri(a, d, c);                                        // top, facing up
+      quad(E(i, -1, -D), E(i, 1, -D), E(i + 1, 1, -D), E(i + 1, -1, -D));     // underside
+      for (const sd of [-1, 1]) quad(E(i, sd, 0.02), E(i + 1, sd, 0.02), E(i + 1, sd, -D), E(i, sd, -D));
+    }
+    for (const i of [0, n - 1]) quad(E(i, -1, 0.02), E(i, 1, 0.02), E(i, 1, -D), E(i, -1, -D));   // portal headwalls
+    const gt = new THREE.BufferGeometry(); gt.setAttribute('position', new THREE.Float32BufferAttribute(top, 3)); gt.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gt.computeVertexNormals();
+    const mt = new THREE.Mesh(gt, PT.mats[q]); mt.receiveShadow = true; mt.name = 'tunnel lid'; scene.add(mt);
+    const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gc.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); gc.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    const mc = new THREE.Mesh(gc, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); mc.castShadow = true; mc.receiveShadow = true; mc.name = 'tunnel'; scene.add(mc);
+  }
+}
+// ---------------------------------------------------------------- bridges
+// The DGM is bare earth: bridge decks are cut out of it, so roads draped on the terrain dipped into stream beds and
+// trenches under every bridge (cars got stuck, the terrain showed through the asphalt, up to 10 m deep). Every OSM bridge
+// way now gets a deck: its height runs evenly between the two ends (never below the ground), with a concrete slab,
+// kerbs, railings and piers on long spans. groundAt() rides on a deck when coming from above it; whatever is below
+// (stream, road in an underpass) keeps the terrain. ?nobridges = old behaviour.
+const BRIDGES = { list: [], grid: new Map(), C: 20, on: !QS.has('nobridges') };
+function setupBridges() {
+  if (!BRIDGES.on || !REAL) return;
+  for (const r of CITY.roads) {
+    if (!r.b || r.tu || r.pts.length < 2 || r.w < 1.5) continue;
+    const P = r.pts, s = [0];
+    for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const L = s[s.length - 1]; if (L < 2) continue;
+    const hA = terrH(P[0][0], P[0][1]), hB = terrH(P[P.length - 1][0], P[P.length - 1][1]);
+    const y = s.map((si, i) => Math.max(hA + (hB - hA) * si / L, terrH(P[i][0], P[i][1])));
+    let dip = 0; for (let k = 1; k < 24; k++) { const q = alongPts(P, s, L * k / 24); dip = Math.max(dip, lerpY(y, s, L * k / 24) - terrH(q[0], q[1])); }
+    const B = { r, P, s, y, L, dip, hw: r.w / 2 + (r.d ? 1.2 : 0.35) };
+    r._br = B; BRIDGES.list.push(B); addDeckToGrid(B);
+  }
+  buildBridgeMeshes();
+  for (const B of LIDS) { BRIDGES.list.push(B); addDeckToGrid(B); }
+  buildLidMeshes();
+}
+function alongPts(P, s, t) { let i = 1; while (i < P.length - 1 && s[i] < t) i++; const f = (t - s[i - 1]) / ((s[i] - s[i - 1]) || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f]; }
+function lerpY(y, s, t) { let i = 1; while (i < s.length - 1 && s[i] < t) i++; const f = Math.max(0, Math.min(1, (t - s[i - 1]) / ((s[i] - s[i - 1]) || 1))); return y[i - 1] + (y[i] - y[i - 1]) * f; }
+// deck height of bridge B at the point of its centre line nearest to (x, z); d = distance to it
+function deckOf(B, x, z, i0 = 0, i1 = B.P.length - 1) {
+  let best = { d: 1e9, y: 0 };
+  for (let i = i0; i < i1; i++) {
+    const [ax, az] = B.P[i], [bx, bz] = B.P[i + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (d < best.d) best = { d, y: B.y[i] + (B.y[i + 1] - B.y[i]) * t };
+  }
+  return best;
+}
+// highest deck under (x, z) that is not above `from` (-Infinity if none)
+function deckAt(x, z, from) {
+  if (!BRIDGES.list.length) return -Infinity;
+  const cell = BRIDGES.grid.get(Math.floor(x / BRIDGES.C) * 100003 + Math.floor(z / BRIDGES.C)); if (!cell) return -Infinity;
+  let best = -Infinity;
+  for (const [B, i] of cell) { const q = deckOf(B, x, z, i, i + 1); if (q.d <= B.hw && q.y <= from + 0.05 && q.y > best) best = q.y; }
+  return best;
+}
+// slab, kerbs, railings and piers for bridges that stand clear of the ground
+function buildBridgeMeshes() {
+  const P = [], N = [], Cc = [], CON = lin('#a7a49c'), CON2 = lin('#8f8c85'), RAIL = lin('#4c5157');
+  const tri = (a, b, c, col) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    for (const v of [a, b, c]) { P.push(v[0], v[1], v[2]); N.push(nx, ny, nz); Cc.push(col[0], col[1], col[2]); } };
+  const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
+  const box = (cx, cy, cz, ux, uz, hl, hw, h, col) => {          // box standing on (cx, cy, cz), long axis (ux, uz)
+    const vx = -uz, vz = ux, c = [];
+    for (const [a, b, yy] of [[-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0], [-1, -1, h], [1, -1, h], [1, 1, h], [-1, 1, h]]) c.push([cx + ux * hl * a + vx * hw * b, cy + yy, cz + uz * hl * a + vz * hw * b]);
+    for (const [i, j, k, l] of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]]) quad(c[i], c[j], c[k], c[l], col);
+  };
+  let n = 0;
+  for (const B of BRIDGES.list) {
+    if (B.lid || B.dip < 0.5) continue; n++;
+    const steps = Math.max(2, Math.ceil(B.L / 2)), ed = B.r.w / 2 + (B.r.d ? 1.4 : 0.45), TH2 = B.r.d ? 0.9 : 0.5;
+    const pt = (k) => { const t = B.L * k / steps, q = alongPts(B.P, B.s, Math.min(B.L, t + 0.01)), q0 = alongPts(B.P, B.s, Math.max(0, t - 0.01));
+      let ux = q[0] - q0[0], uz = q[1] - q0[1]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
+      const c = alongPts(B.P, B.s, t); return { x: c[0], z: c[1], y: lerpY(B.y, B.s, t), ux, uz }; };
+    let prev = pt(0);
+    for (let k = 1; k <= steps; k++) {
+      const cur = pt(k);
+      // underside
+      const E = (o, sd, dy) => [o.x - o.uz * ed * sd, o.y + dy, o.z + o.ux * ed * sd];
+      quad(E(prev, -1, -TH2), E(cur, -1, -TH2), E(cur, 1, -TH2), E(prev, 1, -TH2), CON2);
+      // footbridges: the slab top is the walking surface
+      if (!B.r.d) quad(E(prev, 1, -0.03), E(cur, 1, -0.03), E(cur, -1, -0.03), E(prev, -1, -0.03), CON);
+      for (const side of [-1, 1]) {
+        quad(E(prev, side, -0.03), E(cur, side, -0.03), E(cur, side, -TH2), E(prev, side, -TH2), CON2);   // slab edge
+        const mx = (prev.x + cur.x) / 2, mz = (prev.z + cur.z) / 2, my = (prev.y + cur.y) / 2, sl = Math.hypot(cur.x - prev.x, cur.z - prev.z) / 2 + 0.02;
+        const kx = mx - cur.uz * (ed - 0.15) * side, kz = mz + cur.ux * (ed - 0.15) * side;
+        box(kx, my - 0.03, kz, cur.ux, cur.uz, sl, 0.15, 0.3, CON);              // kerb
+        box(kx, my + 1.0, kz, cur.ux, cur.uz, sl, 0.04, 0.06, RAIL);             // hand rail
+        box(kx, my + 0.62, kz, cur.ux, cur.uz, sl, 0.02, 0.03, RAIL);            // middle rail
+        box(prev.x - prev.uz * (ed - 0.15) * side, prev.y + 0.27, prev.z + prev.ux * (ed - 0.15) * side, prev.ux, prev.uz, 0.04, 0.04, 0.76, RAIL);   // post
+      }
+      // piers under long, high spans
+      if (B.dip > 3 && B.L > 30 && k % 12 === 6 && k < steps - 3) {
+        const g = terrH(cur.x, cur.z); if (cur.y - TH2 - g > 2) box(cur.x, g - 0.5, cur.z, cur.uz, -cur.ux, ed * 0.75, 0.6, cur.y - TH2 - g + 0.5, CON2);
+      }
+      prev = cur;
+    }
+  }
+  BRIDGES.built = n;
+  if (!P.length) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  m.castShadow = true; m.receiveShadow = true; m.name = 'bridges'; scene.add(m); BRIDGES.mesh = m;
+}
 function buildLGLRoads() {
   const dense = (pts, step = 3) => {
     const o = [pts[0]];
@@ -571,14 +754,19 @@ function buildLGLRoads() {
     const tris = THREE.ShapeUtils.triangulateShape(a.pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
     for (const [i, j, k] of tris) fineTri(paved, a.pts[i], a.pts[j], a.pts[k], 0.06, PAVE.pedestrian);
   }
-  for (const r of CITY.roads) if (!r.d && PAVE[r.t]) ribbon(paved, dense(r.pts), Math.max(r.w, r.t === 'pedestrian' ? 4 : 1.8), 0.08, PAVE[r.t], true);
+  // bridge roads: their vertices get the deck height instead of the terrain (the loop below adds terrH to everything)
+  const lift = (acc, r, fn) => { const st = acc.p.length; fn(); const B = r._br;
+    if (B) { for (let k = st; k < acc.p.length; k += 3) { const x = acc.p[k], z = acc.p[k + 2]; acc.p[k + 1] += Math.max(0, deckOf(B, x, z).y - terrH(x, z)); } return; }
+    if (!LIDS.length || r.tu) return;
+    for (let k = st; k < acc.p.length; k += 3) { const x = acc.p[k], z = acc.p[k + 2], l = lidAt(x, z); if (l > -1e9) acc.p[k + 1] += Math.max(0, l - terrH(x, z)); } };
+  for (const r of CITY.roads) if (!r.d && PAVE[r.t]) lift(paved, r, () => ribbon(paved, dense(r.pts), Math.max(r.w, r.t === 'pedestrian' ? 4 : 1.8), 0.08, PAVE[r.t], true));
   const roads = CITY.roads.filter((r) => r.d && r.t !== 'service');
-  for (const r of roads) ribbon(kerb, dense(r.pts), r.w + 2.4, 0.1, side, true);
+  for (const r of roads) lift(kerb, r, () => ribbon(kerb, dense(r.pts), r.w + 2.4, 0.1, side, true));
   for (const r of roads) {
-    ribbon(road, dense(r.pts), r.w, 0.14, r.w >= 9 ? asphaltBig : asphalt, true);
-    if (!r.o && (r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary')) dashes(marks, dense(r.pts, 1.5), 0.17, line);
+    lift(road, r, () => ribbon(road, dense(r.pts), r.w, 0.14, r.w >= 9 ? asphaltBig : asphalt, true));
+    if (!r.o && (r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary')) lift(marks, r, () => dashes(marks, dense(r.pts, 1.5), 0.17, line));
   }
-  for (const r of CITY.roads.filter((r) => r.d && r.t === 'service')) ribbon(road, dense(r.pts), r.w, 0.12, asphalt, true);
+  for (const r of CITY.roads.filter((r) => r.d && r.t === 'service')) lift(road, r, () => ribbon(road, dense(r.pts), r.w, 0.12, asphalt, true));
   const asphaltTex = surfaceTexture('asphalt'), paveTex = surfaceTexture('paving');
   for (const [acc, f, tex, S] of [[paved, -0.5, paveTex, 2], [kerb, -1, paveTex, 2], [road, -2, asphaltTex, 4], [marks, -3, null, 1]]) {
     const p = acc.p; acc.uv = [];
@@ -683,7 +871,8 @@ function lglTreeCollision() {
 const groundRay = new THREE.Raycaster(); groundRay.firstHitOnly = true;
 const DOWN = new THREE.Vector3(0, -1, 0), _gv = new THREE.Vector3();
 // ground height comes straight from the terrain model: no raycasts, never "not loaded yet"
-function groundAt(x, z) { return REAL ? terrH(x, z) : 0; }
+// ground under (x, z) for something coming from height `from`: a bridge deck at or below `from` wins over the terrain
+function groundAt(x, z, from) { if (!REAL) return 0; const t = terrH(x, z); if (from === undefined) return t; const d = deckAt(x, z, from); return d > t ? d : t; }
 function followGround(obj, x, z, dt, rate = 12) {
   if (!REAL) { obj.y = 0; return 0; }
   const g = terrH(x, z);
@@ -4891,7 +5080,7 @@ function update(dt) {
     const by = P.y ?? 0;
     let cy = by + hgt;
     if (REAL) {
-      const g = groundAt(cx, cz, cy + 20); if (g !== null && g + 1.4 > cy) cy = g + 1.4;
+      const g = groundAt(cx, cz, by + 1.5); if (g !== null && g + 1.4 > cy) cy = g + 1.4;   // decks only from the player's level (not when under a bridge)
       const wc = waterLevel(cx, cz); if (wc !== null && wc + 0.6 > cy) cy = wc + 0.6;
     }
     camPos.set(cx, cy, cz);
@@ -5044,7 +5233,7 @@ async function init(real, token) {
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); } LT('shaders');
   { const seen = new Set(); scene.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'alphaMap']) if (m[k] && !seen.has(m[k])) { seen.add(m[k]); renderer.initTexture(m[k]); } }); } LT('textures');
   $('loading').style.display = 'none';
-  window.__game = { WATER, WX, waterLevel, FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { BRIDGES, LIDS, deckAt, WATER, WX, waterLevel, FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(() => requestAnimationFrame(() => { LT('first frame'); console.log('load times', JSON.stringify(LOADT)); }));
   requestAnimationFrame(frame);
 }
