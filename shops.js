@@ -407,6 +407,9 @@ const CUSTOM = {
     const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
     const len = Math.min(6, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
     const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    // red kanji roundel (大阪) on the left of the sign box
+    { const p = at(0.65, 0.2), r = new THREE.Mesh(new THREE.CircleGeometry(0.32, 28), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, 1, 1, 128, (g) => { g.beginPath(); g.arc(0.5, 0.5, 0.5, 0, 7); g.fillStyle = '#c5283a'; g.fill(); g.beginPath(); g.arc(0.5, 0.5, 0.42, 0, 7); g.strokeStyle = '#f4ece0'; g.lineWidth = 0.025; g.stroke(); g.save(); g.scale(1, -1); g.fillStyle = '#f4ece0'; g.font = 'bold 0.34px "Yu Gothic", "MS Gothic", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('大阪', 0.5, -0.5); g.restore(); }) }));
+      r.position.set(p[0], terrH(p[0], p[1]) + 2.93, p[1]); r.rotation.y = Math.atan2(nx, nz); grp.add(r); }
     // A-frame chalkboards
     for (const u of [len + 0.4, len + 1.3]) { const p = at(u, 0.7), b = new THREE.Group();
       for (const sd of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.95, 0.03), M('#1d1d1f')); f.position.set(0, 0.5, sd * 0.2); f.rotation.x = -sd * 0.18; b.add(f); }
