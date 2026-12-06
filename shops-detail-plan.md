@@ -205,3 +205,5 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 
 - Weinhaus Bacchus (Mercedes lane): custom bacchus at Maps pin (-98.7,-18.4); half-timbered gable front, red lattice bottle window, red arched double door, red blade sign (two single-sided planes), vertical lettering, crates. Auto entry removed. Maps photo 11/2018.
 - Skipped: Roehm (custom already existed, duplicate reverted), Deichmann (inside Stern Center), Pops Burger (interior-only photos).
+
+- Bierhaeusle: custom bierhaeusle at Maps pin (-108,-128.5) (auto entry was 30 m off, removed); sandstone brick front, grey roller door, barred windows, green boards, cream parasols + lime chairs (erdinger terrace options). Maps photos 2025. Wall at the pin is short, facade panel only ~4 m wide.

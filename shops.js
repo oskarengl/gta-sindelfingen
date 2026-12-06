@@ -1338,9 +1338,30 @@ const CUSTOM = {
     for (let i = 0; i < 4; i++) { const p = at(len * 0.52 + 3.7 + (i % 2) * 0.5, 1.4 + D); const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.35), M('#d9d3c4')); c.position.set(p[0], terrH(p[0], p[1]) + 0.15 + (i > 1 ? 0.3 : 0), p[1]); c.rotation.y = ry; grp.add(c); }
     return grp;
   },
+  // Bierhaeusle (Maps photos 09-10/2025, viewed only): sandstone-yellow brick front, grey roller door, small white-framed barred windows, dark-green
+  // "Bierhaeusle" signboards with cream letters, cream Stuttgarter Hofbraeu parasols over lime-green plastic chairs and dark tables on cobbles.
+  bierhaeusle(env, spec) {
+    const { THREE, terrH } = env, grp = CUSTOM.erdinger(env, { ...spec, terr: { paraCols: ['#efe3c8', '#efe3c8', '#efe3c8'], plainPara: true, chair: '#9cc83c', back: '#9cc83c', top: '#4a4d50', cloth: '#5a5e62', rows: 1, pots: 1, noSign: true } });
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl || !grp) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const H = 3.2, ft = canvasTex(THREE, len, H, 50, (g) => { R(g, 0, 0, len, H, '#d3b98a'); for (let j = 0; j < H / 0.2; j++) for (let i = 0; i < len / 0.4 + 1; i++) R(g, i * 0.4 + (j % 2) * 0.2, j * 0.2, i * 0.4 + (j % 2) * 0.2 + 0.38, j * 0.2 + 0.18, (i * 7 + j * 3) % 5 ? '#d8c092' : '#c9ac78');
+      R(g, 0, H - 0.25, len, H, '#e7e0cf');
+      const win = (x) => { R(g, x - 0.06, 0.88, x + 1.26, 2.22, '#f2efe6'); R(g, x, 0.94, x + 1.2, 2.16, '#2b3033'); for (let k = 1; k < 4; k++) R(g, x + k * 0.3 - 0.015, 0.94, x + k * 0.3 + 0.015, 2.16, '#8a8f93'); R(g, x, 1.5, x + 1.2, 1.53, '#8a8f93'); };
+      win(len - 3.6); win(len - 1.9); win(1.0);
+      R(g, len * 0.3 - 1.4, 0.0, len * 0.3 + 1.4, 2.6, '#6b7076'); for (let k = 0; k < 13; k++) R(g, len * 0.3 - 1.4, k * 0.2, len * 0.3 + 1.4, k * 0.2 + 0.02, '#575c61');
+      R(g, len * 0.55 - 0.05, 0.0, len * 0.55 + 0.95, 2.3, '#2c2a28'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: ft })), len / 2, 0.15, H / 2);
+    const sg = canvasTex(THREE, 2.0, 0.55, 90, (g) => { R(g, 0, 0, 2.0, 0.55, '#d8d0b8'); R(g, 0.05, 0.05, 1.95, 0.5, '#2f4a35'); g.save(); g.scale(1, -1); g.fillStyle = '#f0e7cc'; g.font = 'bold 0.34px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Bierhäusle', 1.0, -0.28); g.restore(); });
+    for (const u of [len - 2.0, 1.8]) put(new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.55), new THREE.MeshBasicMaterial({ map: sg })), u, 0.24, 2.8);
+    return grp;
+  },
 };
 
 export const SHOPS = [
+  { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
   { name: 'NKD', custom: 'nkd', hand: true, at: [-167.5, 123.0], len: 9, h: 3.6 },
@@ -1448,7 +1469,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=11';
+import AUTO from './shops_auto.js?v=12';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
