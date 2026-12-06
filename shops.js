@@ -680,7 +680,8 @@ export const SHOPS = [
   { name: 'Bei Schwejk', custom: 'schwejk', at: [-517.9, -252.5], len: 12 },
   { name: 'Paulaner Sindelfingen', custom: 'paulaner', at: [-173.2, 334.5], len: 12 },
   { name: 'Come Sempre', custom: 'comesempre', at: [-234.6, 53.3], len: 9 },
-  {"name": "The House of Döner", "sign": "The House of Döner", "sub": "", "at": [-119.0, 194.1], "len": 6, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
+  // The House of Doener (Maps photos 01/2026, interior + terrace only): orange interior, black counter, outdoor dark-wood tables with orange plastic chairs.
+  { name: 'The House of Döner', sign: 'The House of Döner', sub: '', at: [-119.0, 194.1], len: 6, h: 3.4, frame: '#1c1c1e', glassFrame: '#1c1c1e', glow: 0.9, signH: 0.75, bayW: 2.8, door: 0.5, rows: 1, weight: 'bold', fontFamily: 'Arial, sans-serif', fascia: '#e8561c', text: '#fff6e0', glass: ['#ff9a4a', '#d9661c', '#5a2a0c'], tableCol: '#3a2e26', chairCol: '#e8541a', tables: 2, hand: true },
   {"name": "Café Bar Mojo", "sign": "Café Bar Mojo", "sub": "", "at": [-220.6, -230.1], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#1f4a40", "text": "#f4ecd8", "glass": ["#d9a868", "#a47a48", "#3e2c1c"], "tableCol": "#4a3626", "chairCol": "#b8864e", "tables": 0, "rows": 1, "bayW": 4.2, "frame": "#15181a", "glassFrame": "#15181a"},
   // Mr. Eis, Mercedesstraße 1 (Maps photo 07/2019, viewed only): white sign box with purple "MR. EIS" and a purple band, dark canopy over a
   // glass front, dark stone piers, warm lit ice-cream counter.

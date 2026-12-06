@@ -84,3 +84,6 @@ Findings so far
 - Ami Friseursalon (Ziegelstr. 4): only interior photos in the gallery, exterior from Street View 09/2023 (cream corner house, dark awning, small sign). Hand spec + custom `ami` adds a cream plaster plane over the dark ground floor of its wall. The big dark windows on the adjacent walls belong to the model / neighbouring shops and were left alone.
 
 - Mode Klein: original pin (-61.6,55.4) was inside a big flat-roof building; storefront moved to its west wall on Planiestr. (-76.4,55.4). Custom `modeklein`: concrete pillars, three white sign boards (MODE klein with red square, MAENNERMODE), stone plinth, 4 mannequins. The Maps photo shows a pedestrian zone with a P sign; here it faces the street with a tree row. Not sure it is the exact wall, but it is the one facing a public street.
+
+- Cafe Bar Mojo: gallery has only interior photos (green walls, wood tables), no Street View exterior -> kept the existing hand-tuned spec, no new build.
+- The House of Doener: only interior/terrace photos (orange interior, dark-wood tables with orange chairs) -> spec recoloured (orange fascia, orange chairs, 2 tables), no custom builder.
