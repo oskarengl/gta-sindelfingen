@@ -43,3 +43,5 @@ Findings so far
 
 - Kramer's Stüble (Hanns-Martin-Schleyer-Str. 8): restaurant inside the Erikson hotel, Maps photos are interior only -> skipped (no exterior to build).
 - Bistro Planie: terrace on west wall of building spBHG facing Untere Burggasse; green Jever parasols, black wicker chairs, dark tables (Maps 05/2026). Orange Schöfferhofer parasols not modelled (single umbrella colour). Second auto entry at (-92.5,51.5) is a duplicate left as is.
+- Boso's Imbiss (Marktplatz 11): Maps photos interior only (black ceiling, dark tiles, wood tables, menu boards); Street View lands in Café Holanka-Bar interior -> skipped.
+- Ciao Giulia (Untere Vorstadt 19): exterior known (Maps 05/2025: grey corner house, navy sign boards with cream lettering + ice-cream logo, glass corner, white planters with red mandevilla, grey chairs, yellow parasol, olive tree) but the pin sits in a block of buildings and no wall that clearly faces the real corner could be confirmed in game (tried alley wall at (-222.2,83) and plaza wall at (-221,91): sign hidden / no storefront visible). Reverted, left for a round-2 look.
