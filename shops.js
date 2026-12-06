@@ -1326,6 +1326,33 @@ const CUSTOM = {
     put(aw, wx(2), 0.7, 2.95); aw.rotation.x = 0.0;
     return grp;
   },
+  // Coiffeur Erdal, Poststrasse (Maps photos 01/2018, 01/2024, viewed only): modern concrete-grey front, tall dark glass front with round mint-grey pillars,
+  // dark band with metal "COIFFEUR ERDAL" letters, white strips "Haarverlaengerung" and "Nagelmodellage" with red dots either side, grey planters with shrubs.
+  erdal(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const BAND = '#3d3b3c', MINT = '#9fb8b2';
+    const gw = len - 0.6, gl = canvasTex(THREE, gw, 2.7, 60, (g) => { R(g, 0, 0, gw, 2.7, '#25292d'); const gr = g.createLinearGradient(0, 2.6, 0, 0); gr.addColorStop(0, '#6f7f8a'); gr.addColorStop(0.5, '#4d5a63'); gr.addColorStop(1, '#2c353b'); R(g, 0.05, 0.05, gw - 0.05, 2.65, gr);
+      R(g, 0.05, 0.05, gw - 0.05, 1.0, 'rgba(240,215,170,0.35)');                                                          // lit salon interior behind the glass
+      for (const x of [gw * 0.38, gw * 0.62]) { g.fillStyle = '#c9a85a'; g.beginPath(); g.ellipse(x, 1.3, 0.14, 0.4, 0, 0, 7); g.fill(); R(g, x - 0.18, 0.1, x + 0.18, 0.9, '#8f2d8a'); }   // mannequins and gift boxes
+      g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(1.0, 0.1); g.lineTo(0.3, 2.6); g.lineTo(0.1, 2.6); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(gw, 2.7), new THREE.MeshBasicMaterial({ map: gl })), len / 2, 0.2, 1.7);
+    for (const f of [0.0, 0.33, 0.66, 1.0]) put(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 3.1, 14), M(MINT)), 0.3 + f * gw, 0.3, 1.55);   // round mint-grey pillars
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.22), new THREE.MeshLambertMaterial({ color: BAND })), len / 2, 0.12, 3.5);              // dark sign band
+    const lg = canvasTex(THREE, len - 0.2, 0.9, 90, (g) => { const W = len - 0.2; R(g, 0, 0, W, 0.9, BAND); g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = '#dedcd8'; g.font = 'bold 0.3px Georgia, serif'; g.fillText('COIFFEUR', W / 2, -0.64); g.fillText('ERDAL', W / 2 - 0.15, -0.28);
+      for (const [x, t] of [[W * 0.2, 'Haarverlängerung'], [W * 0.8, 'Nagelmodellage']]) { g.fillStyle = '#f3f2ee'; g.fillRect(x - 1.15, -0.62, 2.3, 0.3); g.fillStyle = '#c4231e'; g.beginPath(); g.arc(x - 1.0, -0.47, 0.045, 0, 7); g.fill(); g.fillStyle = '#26282b'; g.font = 'bold 0.15px Arial'; g.textAlign = 'left'; g.fillText(t, x - 0.88, -0.47); g.textAlign = 'center'; }
+      g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len - 0.2, 0.9), new THREE.MeshBasicMaterial({ map: lg })), len / 2, 0.24, 3.5);
+    for (const u of [len * 0.22, len * 0.5, len * 0.8]) {                                                                       // grey planters with shrubs
+      put(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.45), M('#4a4c4e')), u, 1.2, 0.25);
+      const sh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), M('#3c5a3a')); put(sh, u, 1.2, 0.8); sh.scale.set(1.2, 0.9, 0.8);
+    }
+    return grp;
+  },
   // Valentino Haircompany, Untere Vorstadt 4 (Maps photo 12/2023, viewed only): white plaster front on a black stone plinth, light-grey sign panel with black
   // "VALENTINO HAIRCOMPANY" and a round VH monogram, big white-mullioned windows (left one with a portrait poster, frosted stripes on the lower panes),
   // glass door at the right with a black step.
@@ -1530,6 +1557,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, at: [-157.5, 158.5], len: 9, h: 3.6 },
   { name: 'Valentino Haircompany', custom: 'valentino', hand: true, at: [-151.0, 115.5], len: 7.5, h: 3.6 },
   { name: 'Final Cut Barbershop', custom: 'finalcut', hand: true, at: [-111.0, 147.3], len: 7.5, h: 3.6 },
   { name: 'Mieder Müller', custom: 'mieder', hand: true, at: [-91.8, 38.5], len: 9.6, h: 3.6 },
