@@ -217,3 +217,4 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Skipped (no usable exterior photos in the Maps gallery, 2026-12-06): Golden Cut Gentlemen (no Sindelfingen listing found), Pizza boy Untere Torgasse 7 (food photos only), Fielmann (inside Stern Center), Corners Wettbachstrasse 2 (terrace photos only: green chairs, white umbrellas, no facade).
 - Done: Friseur Giuseppe Untere Torgasse 10 (254fa00).
 - Done: Paul's (cd549ff), Pieksfein Piercing & Tattoo Wettbachstrasse 15 (position only approximate: Maps pin converted to game coords is about 6 m off, wall is a short stub next to the Schweppelesgaesschen alley; move the at point if the real corner wall is found).
+- Done: Sehne Untere Vorstadt 5 upgraded from generic spec to custom builder sehnefront (mesh cladding, balcony, open entrance, paved forecourt). Skipped: Devran Kebap (food/interior photos), Bubble it (no photos), Weltladen (not in old town).

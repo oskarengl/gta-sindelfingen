@@ -1450,6 +1450,52 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.6, 8), M('#6a4a36')), len - 0.12, 0.2, 1.8);                        // brown downpipe
     return grp;
   },
+  // Sehne Ihr Familienbaecker, Untere Vorstadt 5 (Maps photos 05/2025, 06/2025, viewed only): modern building with dark anthracite expanded-metal cladding,
+  // concrete-block wall and slatted balcony railing above, glass shop front with a wide open entrance and warm lit bread counter, posters on the glass,
+  // golden-beige 3D lettering "sehne" with "Ihr Familienbaecker" below on the mesh, paved forecourt with wicker bistro chairs.
+  sehnefront(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const mesh = canvasTex(THREE, 4, 4, 40, (g) => { R(g, 0, 0, 4, 4, '#2c2e31'); g.strokeStyle = '#4a4d52'; g.lineWidth = 0.025; for (let i = -20; i < 24; i++) { g.beginPath(); g.moveTo(i * 0.2, 0); g.lineTo(i * 0.2 + 4, 4); g.stroke(); g.beginPath(); g.moveTo(i * 0.2 + 4, 0); g.lineTo(i * 0.2, 4); g.stroke(); } });
+    mesh.wrapS = mesh.wrapT = THREE.RepeatWrapping; mesh.repeat.set(len / 4, 1);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 4.0), new THREE.MeshLambertMaterial({ map: mesh })), len / 2, 0.08, 2.0);                // expanded-metal cladding
+    const bw = [1.3, 2.1, 2.6, 2.1, len - 1.3 - 2.1 - 2.6 - 2.1 - 0.5], kinds = ['pier', 'glass', 'open', 'glass', 'pier'];
+    let u = 0.25;
+    bw.forEach((w, i) => {
+      const cx = u + w / 2, k = kinds[i];
+      if (k === 'glass') {
+        const t = canvasTex(THREE, w, 2.6, 60, (g) => { R(g, 0, 0, w, 2.6, '#1d1f22'); const gr = g.createLinearGradient(0, 2.5, 0, 0); gr.addColorStop(0, '#ffd9a0'); gr.addColorStop(0.5, '#c88f55'); gr.addColorStop(1, '#4a3320'); R(g, 0.06, 0.06, w - 0.06, 2.54, gr);
+          R(g, 0.06, 0.06, w - 0.06, 0.9, 'rgba(40,28,20,0.5)'); R(g, w * 0.25, 1.3, w * 0.25 + 0.45, 1.85, '#f1efe8'); R(g, w * 0.6, 1.5, w * 0.6 + 0.4, 1.95, '#2f6fb3');   // posters
+          g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.8, 0.1); g.lineTo(0.3, 2.5); g.lineTo(0.1, 2.5); g.fill(); });
+        put(new THREE.Mesh(new THREE.PlaneGeometry(w, 2.6), new THREE.MeshBasicMaterial({ map: t })), cx, 0.2, 1.4);
+      } else if (k === 'open') {
+        const t = canvasTex(THREE, w, 2.6, 60, (g) => { R(g, 0, 0, w, 2.6, '#1a1612'); R(g, 0.1, 0.1, w - 0.1, 0.95, '#6a4a2a');                    // counter
+          for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) R(g, 0.2 + c * (w - 0.4) / 6, 1.15 + r * 0.38, 0.2 + c * (w - 0.4) / 6 + (w - 0.4) / 6 - 0.08, 1.15 + r * 0.38 + 0.28, ['#c98a4a', '#e0b070', '#a86a32'][(r + c) % 3]);   // bread shelves
+          R(g, 0.1, 2.3, w - 0.1, 2.5, '#ffe2b0'); });
+        put(new THREE.Mesh(new THREE.PlaneGeometry(w, 2.6), new THREE.MeshBasicMaterial({ map: t })), cx, 0.4, 1.4);
+        put(new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.5), M('#9a9892')), cx, 0.35, 0.05);                                               // threshold
+      } else {
+        put(new THREE.Mesh(new THREE.BoxGeometry(w, 2.8, 0.25), new THREE.MeshLambertMaterial({ map: mesh })), cx, 0.14, 1.4);            // mesh-clad pier
+      }
+      u += w;
+    });
+    const pw = len + 1, pave = canvasTex(THREE, pw, 4, 40, (g) => { R(g, 0, 0, pw, 4, '#8e8d89'); for (let r = 0; r < 16; r++) for (let c = 0; c < Math.ceil(pw / 0.5); c++) { const v = 128 + ((r * 5 + c * 11) % 4) * 6; R(g, c * 0.5 + (r % 2) * 0.25, r * 0.25, c * 0.5 + (r % 2) * 0.25 + 0.47, r * 0.25 + 0.22, 'rgb(' + v + ',' + (v - 1) + ',' + (v - 4) + ')'); } });
+    const pv = new THREE.Mesh(new THREE.PlaneGeometry(pw, 4), new THREE.MeshLambertMaterial({ map: pave })); put(pv, len / 2, 2.0, 0.16); pv.rotation.order = 'YXZ'; pv.rotation.x = -Math.PI / 2;   // paved forecourt
+    for (const x of [0.25, len - 0.25]) put(new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.0, 0.3), M('#1f2124')), x, 0.16, 1.5);
+    const sg = canvasTex(THREE, 4.6, 1.3, 90, (g) => { g.save(); g.scale(1, -1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#b57e45'; g.fillText('', 0, 0); g.font = 'bold 0.78px "Arial Rounded MT Bold", Arial, sans-serif'; g.fillStyle = '#7c522a'; g.fillText('sehne', 2.33, -0.62); g.fillStyle = '#e1b070'; g.fillText('sehne', 2.3, -0.65);
+      g.font = 'italic bold 0.3px Georgia, serif'; g.fillStyle = '#7c522a'; g.fillText('Ihr Familienbäcker', 2.33, -1.02); g.fillStyle = '#e1b070'; g.fillText('Ihr Familienbäcker', 2.3, -1.05); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.3), new THREE.MeshBasicMaterial({ map: sg, transparent: true })), len * 0.52, 0.22, 3.4);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.5, 0.35), M('#b4b2ac')), len / 2, 0.2, 4.25);                                          // concrete band / balcony slab
+    for (let k = 0; k < Math.floor(len / 0.18); k++) put(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.9, 0.03), M('#3a3d40')), 0.2 + k * 0.18, 0.4, 4.9);   // slatted railing
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.06), M('#3a3d40')), len / 2, 0.4, 5.35);
+    for (const [x, d] of [[len * 0.3, 1.8], [len * 0.7, 2.0]]) { put(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 10), M('#2e2f31')), x, d, 0.72); put(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), M('#2e2f31')), x, d, 0.36);
+      for (const a of [0.8, 2.4, 4.0, 5.6]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.4), M('#8a7864')), x + Math.cos(a) * 0.55, d + Math.sin(a) * 0.55, 0.45); put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.04), M('#8a7864')), x + Math.cos(a) * 0.7, d + Math.sin(a) * 0.7, 0.68); } }
+    return grp;
+  },
   // Coiffeur Erdal, Poststrasse (Maps photos 01/2018, 01/2024, viewed only): modern concrete-grey front, tall dark glass front with round mint-grey pillars,
   // dark band with metal "COIFFEUR ERDAL" letters, white strips "Haarverlaengerung" and "Nagelmodellage" with red dots either side, grey planters with shrubs.
   erdal(env, spec) {
@@ -1763,7 +1809,7 @@ export const SHOPS = [
   {"name": "Salva's Curry-Truck", "sign": "Salva's Curry-Truck", "sub": "", "at": [-147.5, 195.3], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
   {"name": "'s Café", "sign": "'s Café", "sub": "", "at": [-143.1, -7.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2d3b34", "text": "#f4ecd8", "glass": ["#e0b980", "#b98f58", "#6a4e32"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
   { name: 'Ōsaka Ramen & Sushi', custom: 'osaka', cover: true, at: [-220.7, 105.0], len: 6 },
-  { name: 'Sehne Familienbäcker (Untere Vorstadt)', sign: 'sehne', sub: 'Ihr Familienbäcker', at: [-133.6, 149.4], len: 8, h: 3.6, fascia: '#3a3d40', text: '#c98a4a', textLit: '#f0b070', frame: '#2a2c2f', glassFrame: '#1f2124', pil2: '#4a4d50', stallriser: '#46494c', glass: ['#ffe2a8', '#d8a860', '#6a4a24'], glow: 0.9, signH: 1.35, bayW: 4.0, door: 0.55, weight: 'bold', fontFamily: 'Arial Rounded MT Bold, Arial, sans-serif', fontSize: 0.85, rows: 1, tables: 2, tableCol: '#2e2f31', chairCol: '#8a7864', hand: true },
+  { name: 'Sehne Familienbäcker (Untere Vorstadt)', custom: 'sehnefront', hand: true, at: [-133.6, 149.4], len: 9, h: 3.6 },
   { name: "Alpi's Bowl", sign: "ALPI'S BOWL", sub: 'Wrap it. Bowl it. Waffle it.', at: [-325.8, 148.0], len: 9, h: 3.6, fascia: '#141416', text: '#f2a024', textLit: '#ffc860', frame: '#1a1b1e', glassFrame: '#111214', glass: ['#ffe0a0', '#e8a850', '#5a3a18'], glow: 0.95, signH: 1.05, bayW: 4.5, door: 0.85, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.38, rows: 1, tables: 0, awning: '#1c1d20', awningSolid: true, awningY: 3.1, awningD: 1.0, hand: true },
   {"name": "Friends Cafe-Bar", "sign": "Friends Cafe-Bar", "sub": "", "at": [-568.3, 172.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2d3b34", "text": "#f4ecd8", "glass": ["#e0b980", "#b98f58", "#6a4e32"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
   {"name": "KOA - Café & Bar", "sign": "KOA - Café & Bar", "sub": "", "at": [-66.6, -85.9], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2d3b34", "text": "#f4ecd8", "glass": ["#e0b980", "#b98f58", "#6a4e32"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
