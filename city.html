@@ -648,6 +648,40 @@ function buildCemeteries() {
   const cm = inst(candles, box, new THREE.MeshBasicMaterial()); if (cm) cm.castShadow = false;
   CEM.stones = stones.length; CEM.candles = candles.length;
 }
+// ---- Kaman Autohaus (Mahdentalstraße, next to the car wash): Oskar - "real cars on the lot, not the flat photo; usable
+// later". The yard north of the showroom gets double rows of parked cars (aisles between), a row faces the street in
+// front of it. They are ordinary game cars without a driver: they stand until someone steals one (F).
+const DEALER = (window.__DEALER = { cars: [] });
+function dealerCars() {
+  if (!MODELS.cars.sedan || !ROADMASK) return;
+  const W = CM.W, ox = CM.E0 - CM.EMIN - 0.5, oz = CM.NMAX - CM.N0 - 0.5;
+  const road = (x, z) => { const i = Math.round(x + ox), j = Math.round(z + oz); return i >= 0 && j >= 0 && i < W && j < CM.H && ROADMASK[j * W + i]; };
+  const inTri = (x, z, [a, b, c]) => { const s1 = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]), s2 = (c[0] - b[0]) * (z - b[1]) - (c[1] - b[1]) * (x - b[0]), s3 = (a[0] - c[0]) * (z - c[1]) - (a[1] - c[1]) * (x - c[0]); return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0); };
+  const B = LGL.list.filter((b) => Math.hypot(b.c[0] - 256, b.c[1] - 680) < 70);
+  const T = LGL.trees2, TR = []; for (let i = 0; i < T.length; i += 9) if (Math.hypot(T[i] - 256, T[i + 2] - 680) < 50) TR.push([T[i], T[i + 2], Math.max(1.2, T[i + 4] * 0.35)]);
+  const free = (x, z, ux, uz, L, Wd) => {   // footprint of a car (length L along (ux, uz)) clear of buildings, trees, roads
+    for (const a of [-0.5, 0, 0.5]) for (const b of [-0.5, 0.5]) {
+      const px = x + ux * a * L - uz * b * Wd, pz = z + uz * a * L + ux * b * Wd;
+      if (road(px, pz) || B.some((bb) => bb.fp.some((t) => inTri(px, pz, t))) || TR.some(([tx, tz, r]) => Math.hypot(tx - px, tz - pz) < r)) return false;
+      if (Math.abs(terrH(px, pz) - terrH(x, z)) > 0.6) return false;
+    }
+    for (const c of cars) if (Math.hypot(c.x - x, c.z - z) < 2.2) return false;
+    return true;
+  };
+  const ang = -20 * Math.PI / 180, ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux;   // the street's direction
+  const TYPES = ['sedan', 'suv', 'suv-luxury', 'sedan-sports', 'hatchback-sports', 'sedan', 'suv', 'van'];
+  let k = 0;
+  const put = (x, z, fx, fz) => { const c = makeCar(x, z, Math.atan2(fx, fz), TYPES[k++ % TYPES.length]); c.dealer = true; DEALER.cars.push(c); };
+  // the yard: double rows, cars lying along u, back to back; a 6 m aisle after every pair
+  const C0 = [257, 668];
+  for (let cu = -14; cu <= 18; cu += 10.4) for (const du of [0, 3.7]) for (let v = -10; v <= 10; v += 2.5) {   // west of u=-14 is the lawn
+    const u = cu + du, x = C0[0] + ux * u + vx * v, z = C0[1] + uz * u + vz * v, s = du ? 1 : -1;   // noses point into the aisles
+    if (free(x, z, ux, uz, 3.6, 1.9)) put(x, z, ux * s, uz * s);
+  }
+  // in front of the showroom: one row nose to the street
+  const C1 = [257, 697.5];
+  for (let u = -13; u <= 13; u += 2.5) { const x = C1[0] + ux * u, z = C1[1] + uz * u; if (free(x, z, vx, vz, 3.6, 1.9)) put(x, z, vx, vz); }
+}
 function zobClear(T) {
   const Z = (CITY.infra?.zob || []).filter((z) => /ZOB/.test(z.n)).map((z) => toPts(z.p)); if (!Z.length) return T;
   const inP = (x, z, P) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) ins = !ins; } return ins; };
@@ -5819,6 +5853,7 @@ async function init(real, token) {
   camYaw = sp.h;
   camera.position.set(sp.x - Math.sin(sp.h) * 9, 4, sp.z - Math.cos(sp.h) * 9);
   LT('graphs+map');
+  if (LGL && !QS.has('nodealer')) dealerCars();
   spawnTraffic(); spawnPeds(); LT('traffic+peds');
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); } LT('shaders');
   { const seen = new Set(); scene.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'alphaMap']) if (m[k] && !seen.has(m[k])) { seen.add(m[k]); renderer.initTexture(m[k]); } }); } LT('textures');

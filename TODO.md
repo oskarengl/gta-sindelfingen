@@ -29,7 +29,7 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 - [ ] 15. **Stern-Center**: the sign says only "Stern" ("Center" is missing), the logo doesn't match the real one, and the lettering floats detached from the building. The Cinemaxx logo should be visible like in reality. (Shop session or here)
 - [x] 16. (SB-Waschpark: the two LGL canopies spJad/spJag become 4 open bays - slab, posts, roof with blue SB-WASCHPARK fascia, frosted partitions, coin machine and swivelling hose boom; plant room spDox restyled. On foot at a machine: E = coin (1 $, first wash free) and SCHAUM/SPÜLEN, hold Space = spray; foam sticks to the car, rinsing it off -> "Blitzsauber!". window.__WASH) **Car wash** opposite Gottlieb-Daimler-Schule 2 (IKEA side): currently a grey block. Make it a self-service car wash where you get out, put in a coin and spray your car.
 - [ ] 17. **KFC** nearby: true to the original. (Shop session)
-- [ ] 18. **Car dealer** nearby: real 3D cars on the lot instead of the flat photo. (Later usable)
+- [x] 18. (Kaman Autohaus next to the car wash: ~64 parked game cars in double rows with aisles on the yard and a row facing the street; real cars without a driver, so F steals them. Uses the game car models, so they will look better once item 29 improves the cars. ?nodealer skips) **Car dealer** nearby: real 3D cars on the lot instead of the flat photo. (Later usable)
 - [ ] 19. **Salva's Curry-Truck** is a huge building; it should be a food truck. (Shop session)
 - [ ] 20. **Transformer box in the park** near the Feuerwehr: a nicer box with the graffiti.
 - [ ] 21. **Trampoline** near the Stadthalle (square between the car park and the hall, near a tree): a working trampoline.
