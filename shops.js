@@ -2686,8 +2686,10 @@ export function shopCovers(x, z) {
 }
 export function planShops(env) {
   if (planned) return; planned = true;
-  // two sessions built Hohl Optik and Mieder Müller separately: A = shop-facades branch, B = clever-lamarr branch (?shopalt=B)
-  const ALT = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('shopalt')) || 'A';
+  // two sessions built Hohl Optik and Mieder Müller separately: A = shop-facades branch, B = clever-lamarr branch.
+  // 2026-12-07: B is the default - A (miedermueller / hohl) rendered nothing in the merged build, B is a full shopfront.
+  // ?shopalt=A still shows the A entries.
+  const ALT = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('shopalt')) || 'B';
   const all = SHOPS.filter((s) => !s.alt || s.alt === ALT).map((s) => ({ ...s, hand: true }));
   for (const [name, kind, x, z] of AUTO) {
     if (SHOPS.some((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < 14)) continue;
