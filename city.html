@@ -196,9 +196,9 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=13';
+import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=15';
 import { buildInfra } from './infra.js?v=6';
-import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=246';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=247';
 import { propsTick } from './props.js?v=3';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 
@@ -291,7 +291,7 @@ async function setupLGL() {
     t.needsUpdate = true; res(t);
   }, undefined, rej));
   LT('fetch data');
-  const [vegTex, vegColTex] = await Promise.all([loadTex('veg.png', true), loadTex('vegcol.jpg', false)]);
+  const [vegTex, vegColTex, surfTex] = await Promise.all([loadTex('veg.png', true), loadTex('vegcol.jpg', false), loadTex('surf.png', true)]);
   LT('veg textures');
   CM = meta;
   const tu = new Uint16Array(ter);
@@ -313,7 +313,8 @@ async function setupLGL() {
   LT('photos');
   const photoMats = photos.map((t) => new THREE.MeshLambertMaterial({ map: t }));
   const vegRect = [X0, Z0, meta.W, meta.H];
-  for (const pm of photoMats) groundDetail(pm, vegTex, vegRect);
+  GROUND_VEG = { tex: vegTex, rect: vegRect };
+  for (const pm of photoMats) groundDetail(pm, vegTex, vegRect, surfTex);
   const quadOf = (x, z) => clamp(Math.floor((x - X0) / QW), 0, P.TX - 1) + clamp(Math.floor((z - Z0) / QH), 0, P.TY - 1) * P.TX;
   const photoUV = (q, x, z) => [(x - X0 - (q % P.TX) * QW) / QW, 1 - (z - Z0 - Math.floor(q / P.TX) * QH) / QH];
   LGL.photoTop = { mats: photoMats, quadOf, photoUV };                                  // tunnel lids reuse the ground photo
@@ -1147,6 +1148,7 @@ function buildBridgeMeshes() {
   const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   m.castShadow = true; m.receiveShadow = true; m.name = 'bridges'; scene.add(m); BRIDGES.mesh = m;
 }
+let GROUND_VEG = null;      // class map + rect, so ground decals can step aside where the green map says lawn or trees
 function buildLGLRoads() {
   const dense = (pts, step = 3) => {
     const o = [pts[0]];
@@ -1159,7 +1161,7 @@ function buildLGLRoads() {
   const kerb = new Acc(), road = new Acc(), marks = new Acc(), paved = new Acc();
   const asphalt = lin('#5c5e62'), asphaltBig = lin('#535559'), side = lin('#9a958c'), line = lin('#ecebe4');
   // footways, pedestrian streets, steps and squares: paving stones; park paths and tracks: gravel
-  const PAVE = { footway: lin('#b3aa9c'), pedestrian: lin('#bdb3a3'), steps: lin('#a9a397'), cycleway: lin('#9d8f88'), path: lin('#a8997f'), track: lin('#9c8c72') };
+  const PAVE = { footway: lin('#a9a7a1'), pedestrian: lin('#9c9a95'), steps: lin('#a09e98'), cycleway: lin('#9d8f88'), path: lin('#a8997f'), track: lin('#9c8c72') };
   for (const a of CITY.areas) if (a.k === 'plaza' && a.pts.length >= 3) {
     const tris = THREE.ShapeUtils.triangulateShape(a.pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
     for (const [i, j, k] of tris) fineTri(paved, a.pts[i], a.pts[j], a.pts[k], 0.06, PAVE.pedestrian);
@@ -1171,7 +1173,7 @@ function buildLGLRoads() {
     for (let k = st; k < acc.p.length; k += 3) { const x = acc.p[k], z = acc.p[k + 2], l = lidAt(x, z); if (l > -1e9) acc.p[k + 1] += Math.max(0, l - terrH(x, z)); } };
   for (const r of CITY.roads) if (!r.d && PAVE[r.t]) lift(paved, r, () => ribbon(paved, dense(r.pts), Math.max(r.w, r.t === 'pedestrian' ? 4 : 1.8), 0.08, PAVE[r.t], true));
   const roads = CITY.roads.filter((r) => r.d && r.t !== 'service');
-  for (const r of roads) lift(kerb, r, () => ribbon(kerb, dense(r.pts), r.w + 2.4, 0.1, side, true));
+  for (const r of roads) lift(kerb, r, () => ribbon(kerb, dense(r.pts), r.w + (r.w >= 7 ? 6 : 5), 0.1, side, true));   // 2.5-3 m pavement each side; hidden again over lawn and trees below
   for (const r of roads) {
     lift(road, r, () => ribbon(road, dense(r.pts), r.w, 0.14, r.w >= 9 ? asphaltBig : asphalt, true));
     if (!r.o && (r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary')) lift(marks, r, () => dashes(marks, dense(r.pts, 1.5), 0.17, line));
@@ -1184,7 +1186,17 @@ function buildLGLRoads() {
     if (!p.length) continue;
     // ground decals don't write depth: overlaps (junctions, footway next to kerb) resolve by draw order, so nothing flickers.
     // They still test depth, so cars, people and buildings in front cover them.
-    const m = acc.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), { receive: true });
+    const dm = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    if (acc === kerb && GROUND_VEG) {       // the wide pavement band only stays on hard ground: lawn, bushes and tree shade cells (green map class > 0) cut it away
+      dm.onBeforeCompile = (sh) => {
+        sh.uniforms.uVegK = { value: GROUND_VEG.tex }; sh.uniforms.uRectK = { value: new THREE.Vector4(...GROUND_VEG.rect) };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvKW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uVegK; uniform vec4 uRectK; varying vec3 vKW;')
+          .replace('#include <map_fragment>', '#include <map_fragment>\n{ float kc = floor(texture2D(uVegK, (vKW.xz - uRectK.xy) / uRectK.zw).r * 255.0 + 0.5); if (kc == 1.0 || kc == 2.0 || kc == 3.0 || kc == 4.0 || kc == 9.0 || kc == 11.0 || kc == 7.0) discard; }');
+      };
+      dm.customProgramCacheKey = () => 'kerbveg';
+    }
+    const m = acc.mesh(dm, { receive: true });
     m.castShadow = false; m.renderOrder = 10 - f;
   }
 }
@@ -5549,7 +5561,7 @@ function buildCity() {
 
   // areas
   const AREA = { grass: ['#7fae5c', 0.02], wood: ['#55803d', 0.025], scrub: ['#6f9248', 0.022], pitch: ['#5f9e4c', 0.03], cemetery: ['#78a060', 0.02],
-                 garden: ['#86a95e', 0.02], water: ['#4b84b8', 0.035], plaza: ['#cbc2b2', 0.05] };
+                 garden: ['#86a95e', 0.02], water: ['#4b84b8', 0.035], plaza: ['#9c9a95', 0.05] };
   for (const a of CITY.areas) {
     if (a.pts.length < 3) continue;
     const [hex, y] = AREA[a.k] || AREA.grass;

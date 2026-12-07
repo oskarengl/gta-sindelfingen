@@ -257,3 +257,17 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Gert Held: built (held): grey fascia GERT HELD Cityfriseur + WELLA, hair-model posters, Z1 sign, Hairdreams blade, A-board. Maps Street View 2024.
 - Körber Optik (koerber, Ziegelstr. 6): granite cladding, stone-framed window, black KÖRBER box sign + Augenoptik board, cream shutter door, steps, grating. Maps Street View 2022.
 - Ami Friseursalon: already built, skip.
+
+- (branch clever-lamarr) Hohl Optik (Planiestr. 19) built as `hohl` from Maps photos 2016/2022 (commit d05a4ad). Eiscafe Venedig was already built (OSM name "Gelateria Stadtcafé" is the same place). Pop's Burger & Sportsbar (-117,177): photos are food/interior only and Street View at the pin is an upper-floor office -> skipped.
+- (branch clever-lamarr, bottom-up from the OSM list, separate from the shop-facades branch) built as custom functions in shops.js, each from Maps exterior photos: Hohl Optik `hohl`, Mieder Müller `mieder` (east wall of building 8014), Final Cut Barbershop `finalcut`, Valentino Haircompany `valentino` (the OSM "Vince Haircompany" point is this shop; Maps pin was 10 m away), Coiffeur Erdal `erdal` (Poststraße), Enrique's SchnittRaum `enrique`. Method that worked: Maps place -> photos -> "Exterior" category, pin -> xz with pyproj, `fetch('city/buildings.json')` in the game tab to list walls near the pin, pick the one facing the street, overhead `__dev.shots` to confirm. Merge note: these entries and the shop-facades branch both edit shops.js (SHOPS list and the custom table), expect a trivial conflict.
+
+- Skipped (no usable exterior photos in the Maps gallery, 2026-12-06): Golden Cut Gentlemen (no Sindelfingen listing found), Pizza boy Untere Torgasse 7 (food photos only), Fielmann (inside Stern Center), Corners Wettbachstrasse 2 (terrace photos only: green chairs, white umbrellas, no facade).
+- Done: Friseur Giuseppe Untere Torgasse 10 (254fa00).
+- Done: Paul's (cd549ff), Pieksfein Piercing & Tattoo Wettbachstrasse 15 (position only approximate: Maps pin converted to game coords is about 6 m off, wall is a short stub next to the Schweppelesgaesschen alley; move the at point if the real corner wall is found).
+- Done: Sehne Untere Vorstadt 5 upgraded from generic spec to custom builder sehnefront (mesh cladding, balcony, open entrance, paved forecourt). Skipped: Devran Kebap (food/interior photos), Bubble it (no photos), Weltladen (not in old town).
+- Done: Caffista Wettbachstrasse 13 (OSM point -294.6,134.8; facade faces west to the street). Skipped: Einfach Brot (stand inside the Markthalle); Wirtshaus Zum Erdinger already has a custom builder.
+- Done: City Elsaesser Untere Vorstadt 13-15 (OSM point -188.6,111.1, facade faces east).
+
+- Ana Nails & Kosmetik (Lange Str. 5): built as custom builder `ananails` (Maps photo 10/2024). Time for Beauty: skipped, only interior photos.
+
+- Weinkult (Untere Vorstadt 10): custom builder `weinkult` (Maps photo 11/2023); placed beside Funzel from the pin, position approximate. Haar Cos: skipped (street-view only). Tooling note: when the in-app browser hangs, headless Chrome via global playwright works (scratchpad shoot.js idea: channel chrome, swiftshader args, __dev.cam + __dev.grab).
