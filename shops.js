@@ -2263,22 +2263,86 @@ const CUSTOM = {
     // flip: the wall it was placed against (a demolished block, see GONE in city.html) is gone, so the hatch faces the open square
     const fl = spec.flip ? -1 : 1, nx = wl.nx * fl, nz = wl.nz * fl, tx = nz, tz = -nx, M = (c) => new THREE.MeshLambertMaterial({ color: c });
     const c0 = [spec.at[0] + nx * 2.2, spec.at[1] + nz * 2.2], y = terrH(c0[0], c0[1]), ry = Math.atan2(nx, nz);
-    const t = new THREE.Group(); t.position.set(c0[0], y, c0[1]); t.rotation.y = ry;   // local +z = facing away from wall
-    const body = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.0, 2.2), M('#1c1d1f')); body.position.y = 1.35; t.add(body);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.08, 2.3), M('#2b2c2e')); roof.position.y = 2.38; t.add(roof);
-    for (const x of [-1.6, 1.6]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.25, 14), M('#111')); w.rotation.z = Math.PI / 2; w.position.set(x + (x > 0 ? 0.6 : -0.6) * 0 , 0.4, 1.0); t.add(w); const w2 = w.clone(); w2.position.z = -1.0; t.add(w2); }
-    const frm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.95, 0.05), M('#8c8f93')); frm.position.set(-0.6, 1.55, 1.11); t.add(frm);
-    const hatch = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.78, 0.05), M('#5a3d22')); hatch.position.set(-0.6, 1.55, 1.14); t.add(hatch);
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: '#ffd9a0' })); lamp.position.set(-0.6, 1.88, 1.16); t.add(lamp);
-    const ledge = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.05, 0.3), M('#9a9da1')); ledge.position.set(-0.6, 1.05, 1.25); t.add(ledge);
-    const hitch = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.2), M('#2b2c2e')); hitch.position.set(0, 0.5, -1.8); hitch.rotation.y = Math.PI / 2; t.add(hitch);
-    const aw = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.7), M('#2f3033')); aw.position.set(-0.6, 2.1, 1.4); aw.rotation.x = 0.25; t.add(aw);
-    const logo = canvasTex(THREE, 2.2, 1.0, 100, (g) => { R(g, 0, 0, 2.2, 1.0, '#1c1d1f'); g.save(); g.scale(1, -1); g.textAlign = 'center'; g.fillStyle = '#f4f1ea'; g.font = 'italic bold 0.3px Georgia'; g.fillText("Salva's", 1.1, -0.72); g.font = 'bold 0.24px Arial'; g.fillText('CURRY TRUCK', 1.1, -0.38); g.restore(); });
-    const lm = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.0), new THREE.MeshLambertMaterial({ map: logo })); lm.position.set(1.4, 1.5, 1.12); t.add(lm);
-    const menu = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.1, 0.05), M('#3a3b3e')); const mp = new THREE.Group(); menu.position.y = 0.9; mp.add(menu); mp.position.set(-2.2, 0, 1.9); mp.rotation.y = 0.3; t.add(mp);
+    const P = (u, d) => [c0[0] + tx * u + nx * d, c0[1] + tz * u + nz * d];          // u along the trailer, d out of the hatch side
+    const place = (o, u, d, yy = 0, rot = 0) => { const p = P(u, d); o.position.set(p[0], terrH(p[0], p[1]) + yy, p[1]); o.rotation.y = ry + rot; grp.add(o); return o; };
+    const box = (w, h, d, c, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || M(c)); m.castShadow = true; return m; };
+    // dusty gravel pitch (reviews: "gravel, a bit dusty"; aerial: compacted grey ground) with tyre tracks
+    const GW = 20, GD = 17, gv = canvasTex(THREE, GW, GD, 12, (g) => { R(g, 0, 0, GW, GD, '#aca699');
+      const rnd = (k) => { const a = Math.sin(k * 12.9898) * 43758.5453; return a - Math.floor(a); };
+      for (let i = 0; i < 1400; i++) { g.fillStyle = i % 3 ? '#a09a8e' : '#bcb6aa'; g.fillRect(rnd(i) * GW, rnd(i + 0.5) * GD, 0.25, 0.25); }
+      for (const x of [13.0, 14.8]) R(g, x, 0, x + 0.5, 9.0, 'rgba(130,124,112,0.5)');          // tyre tracks to the van
+      // soft, ragged edge: keep an irregular blob, fade it out over ~2 m
+      g.globalCompositeOperation = 'destination-in'; const gr = g.createRadialGradient(GW / 2, GD / 2, 0, GW / 2, GD / 2, GD / 2);
+      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.72, 'rgba(0,0,0,0.95)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.save(); g.translate(GW / 2, GD / 2); g.scale(GW / GD, 1); g.translate(-GW / 2, -GD / 2); g.fillStyle = gr; g.beginPath();
+      for (let k = 0; k <= 48; k++) { const a = k / 48 * Math.PI * 2, r = GD / 2 * (0.9 + 0.1 * rnd(k + 7)); g.lineTo(GW / 2 + Math.cos(a) * r, GD / 2 + Math.sin(a) * r); } g.fill(); g.restore(); });
+    const gm = new THREE.MeshLambertMaterial({ map: gv, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+    const gp = new THREE.Mesh(new THREE.PlaneGeometry(GW, GD, 20, 17), gm); gp.receiveShadow = true; gp.renderOrder = 11;
+    { const pa = gp.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const lx = pa.getX(i), ly = pa.getY(i), p = P(lx + 1, -ly + 4); pa.setXYZ(i, p[0], terrH(p[0], p[1]) + 0.1, p[1]); }
+      gp.geometry.computeVertexNormals(); gm.side = THREE.DoubleSide; grp.add(gp); }
+    // trailer
+    const t = new THREE.Group(); t.position.set(c0[0], y, c0[1]); t.rotation.y = ry;   // local +z = hatch side, +x = along the trailer
+    const BLK = '#1c1d1f', body = box(5.2, 2.0, 2.2, BLK); body.position.y = 1.35; t.add(body);
+    const roof = box(5.3, 0.08, 2.3, '#2b2c2e'); roof.position.y = 2.38; t.add(roof);
+    const vent = box(0.6, 0.3, 0.4, '#2a2a2a'); vent.position.set(1.2, 2.57, -0.2); t.add(vent);
+    const chim = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 10), M('#8e9296')); chim.position.set(-1.2, 2.67, -0.5); t.add(chim);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 10), M('#8e9296')); cap.position.set(-1.2, 2.95, -0.5); t.add(cap);
+    for (const x of [-1.6, 1.6]) for (const z of [-1.0, 1.0]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.25, 14), M('#111')); w.rotation.x = Math.PI / 2; w.position.set(x, 0.4, z * 1.02); t.add(w);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.27, 10), M('#9a9da1')); hub.rotation.x = Math.PI / 2; hub.position.copy(w.position); t.add(hub); }
+    // warm accent stripe all round, 0.12 m at 0.9 m
+    const stripe = new THREE.MeshLambertMaterial({ color: '#e8a21a' });
+    for (const z of [-1.11, 1.11]) { const s = box(5.21, 0.12, 0.02, 0, stripe); s.position.set(0, 0.9, z); t.add(s); }
+    for (const x of [-2.61, 2.61]) { const s = box(0.02, 0.12, 2.21, 0, stripe); s.position.set(x, 0.9, 0); t.add(s); }
+    // serving opening: dark lit interior, grey frame, steel counter, red/white awning
+    const frm = box(2.6, 1.2, 0.04, '#8c8f93'); frm.position.set(-0.7, 1.6, 1.11); t.add(frm);
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.0, 0.05), new THREE.MeshLambertMaterial({ color: '#1b1410', emissive: '#ffc46b', emissiveIntensity: 0.18 })); inner.position.set(-0.7, 1.6, 1.12); t.add(inner);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.07, 0.04), new THREE.MeshBasicMaterial({ color: '#ffd9a0' })); lamp.position.set(-0.7, 2.05, 1.15); t.add(lamp);
+    const ledge = box(2.7, 0.06, 0.38, '#b4b7bb'); ledge.position.set(-0.7, 1.08, 1.3); t.add(ledge);
+    const awc = canvasTex(THREE, 3.0, 0.9, 40, (g) => { for (let i = 0; i < 10; i++) R(g, i * 0.3, 0, i * 0.3 + 0.3, 0.9, i % 2 ? '#f4f1ea' : '#c8321e'); });
+    const red = M('#c8321e'), awm = new THREE.MeshLambertMaterial({ map: awc });
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.05, 0.9), [red, red, awm, awm, red, red]);
+    aw.castShadow = true; aw.position.set(-0.7, 2.28, 1.53); aw.rotation.x = 0.26; t.add(aw);
+    const val = box(3.0, 0.22, 0.03, 0, red); val.position.set(-0.7, 2.08, 1.97); t.add(val);
+    // logos: one on the hatch side, a big one on the back, small ones on both ends
+    const logoTex = (w, h) => canvasTex(THREE, w, h, 110, (g) => { R(g, 0, 0, w, h, BLK); g.save(); g.scale(1, -1); g.textAlign = 'center'; g.fillStyle = '#f4f1ea';
+      g.font = `italic bold ${h * 0.34}px Georgia`; g.fillText("Salva's", w / 2, -h * 0.5); g.font = `bold ${h * 0.2}px Arial`; g.fillStyle = '#e8a21a'; g.fillText('CURRY TRUCK', w / 2, -h * 0.18); g.restore(); });
+    const logo = (w, h, x, yy, z, r) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: logoTex(w, h) })); m.position.set(x, yy, z); m.rotation.y = r; t.add(m); };
+    logo(2.0, 1.0, 1.45, 1.6, 1.115, 0); logo(3.4, 1.2, 0, 1.6, -1.115, Math.PI); logo(1.6, 0.8, 2.615, 1.55, 0, Math.PI / 2); logo(1.6, 0.8, -2.615, 1.55, 0, -Math.PI / 2);
+    const hitch = box(1.2, 0.12, 0.12, '#2b2c2e'); hitch.position.set(-3.2, 0.5, 0); t.add(hitch);
+    const jack = box(0.1, 0.5, 0.1, '#8e9296'); jack.position.set(-3.6, 0.25, 0); t.add(jack);
     grp.add(t);
-    for (const k of [0, 1]) { const p = [c0[0] + tx * (-1.2 + k * 1.2) + nx * 1.6, c0[1] + tz * (-1.2 + k * 1.2) + nz * 1.6], tb = new THREE.Group(); const top = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 14), M('#d9d6cc')), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 8), M('#555')); top.position.y = 1.05; pole.position.y = 0.5; tb.add(top, pole); tb.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(tb); }
-    addCircle(c0[0], c0[1], 2.6);
+    // chalkboard menu on a stand, angled to the approach
+    const cb = canvasTex(THREE, 0.9, 1.2, 120, (g) => { R(g, 0, 0, 0.9, 1.2, '#8b5a2b'); R(g, 0.05, 0.05, 0.85, 1.15, '#1e3a2e'); g.save(); g.scale(1, -1); g.fillStyle = '#f2f2ea'; g.textAlign = 'center';
+      g.font = 'bold 0.11px Arial'; g.fillText('MENÜ', 0.45, -1.0); g.font = '0.065px Arial'; ['Currywurst', 'Pommes', 'Curry-Bowl', 'Chili Cheese', 'Getränke'].forEach((s, i) => g.fillText(s, 0.45, -0.82 + i * 0.14)); g.restore(); });
+    const brown = M('#8b5a2b'), board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.04), [brown, brown, brown, brown, new THREE.MeshLambertMaterial({ map: cb }), brown]);
+    board.position.y = 0.7; board.rotation.x = -0.18; board.castShadow = true; const af = new THREE.Group(); af.add(board); place(af, -3.0, 2.1, 0, 0.5);
+    // bistro tables with stools in front of the hatch
+    const WOOD = brown, STEEL = M('#55585c');
+    for (const [u, d] of [[-1.6, 2.4], [0.5, 2.6]]) {
+      const tb = new THREE.Group(), top = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 16), WOOD), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 8), STEEL), foot = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 12), STEEL);
+      top.position.y = 1.1; pole.position.y = 0.55; foot.position.y = 0.015; top.castShadow = pole.castShadow = true; tb.add(top, pole, foot); place(tb, u, d);
+      for (const s of [-1, 1]) { const st = new THREE.Group(), seat = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 10), WOOD), leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 6), STEEL);
+        seat.position.y = 0.76; leg.position.y = 0.375; st.add(seat, leg); place(st, u + s * 0.65, d + 0.1); }
+    }
+    // string lights over the seating
+    { const pa = P(-2.9, 3.4), pb = P(1.9, 3.6), pole = (p) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6), STEEL); m.position.set(p[0], terrH(p[0], p[1]) + 1.3, p[1]); grp.add(m); };
+      pole(pa); pole(pb); const bulb = new THREE.MeshBasicMaterial({ color: '#ffe2a8' }), wp = [];
+      for (let i = 0; i <= 12; i++) { const f = i / 12, x = pa[0] + (pb[0] - pa[0]) * f, z = pa[1] + (pb[1] - pa[1]) * f, yy = terrH(x, z) + 2.55 - Math.sin(f * Math.PI) * 0.35;
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), bulb); b.position.set(x, yy - 0.06, z); grp.add(b); wp.push(new THREE.Vector3(x, yy, z)); }
+      grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(wp), new THREE.LineBasicMaterial({ color: '#222' }))); }
+    // bins
+    for (const [u, c] of [[3.2, '#3a5f3a'], [3.8, '#3a3d41']]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.27, 0.9, 12), M(c)); b.castShadow = true; place(b, u, 1.4, 0.45); }
+    // the other vehicles of the pitch (aerial: a cluster of trailers/vans): a white van beside the trailer
+    { const v = new THREE.Group(), vb = box(4.5, 1.9, 2.0, '#d9d9d9'); vb.position.set(0, 1.25, 0); v.add(vb);
+      const cab = box(1.0, 0.8, 1.96, '#2a3440'); cab.position.set(1.8, 1.55, 0); v.add(cab);
+      for (const x of [-1.5, 1.4]) for (const z of [-0.95, 0.95]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 12), M('#111')); w.rotation.x = Math.PI / 2; w.position.set(x, 0.36, z); v.add(w); }
+      place(v, 6.6, -0.8, 0, 0.12); }
+    // white pop-up tents further onto the square (aerial)
+    for (const [u, d] of [[-4.0, 7.5], [-0.6, 8.2]]) { const tn = new THREE.Group(), tm = M('#f5f5f5'), roof2 = new THREE.Mesh(new THREE.ConeGeometry(2.15, 0.7, 4, 1), tm);
+      roof2.rotation.y = Math.PI / 4; roof2.position.y = 2.45; roof2.castShadow = true; tn.add(roof2);
+      for (const a of [-1.45, 1.45]) for (const b of [-1.45, 1.45]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.1, 0.05), M('#d0d0d0')); l.position.set(a, 1.05, b); tn.add(l); }
+      const vl = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.2, 3.0), tm); vl.position.y = 2.0; tn.add(vl); place(tn, u, d); }
+    addCircle(c0[0], c0[1], 2.6); { const p = P(6.6, -0.8); addCircle(p[0], p[1], 2.2); }
     return grp;
   },
   // KFC, Neckarstrasse (Maps photo 04/2024, viewed only): white/light-grey upper facade with big red "KFC" letters, lower wall of grey

@@ -200,7 +200,7 @@ import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=16';
 import { buildInfra } from './infra.js?v=6';
-import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=248';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=253';
 import { propsTick } from './props.js?v=3';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 
@@ -6821,6 +6821,7 @@ async function init(real, token) {
 // heights in p/t are relative to the terrain: [x, dy, z]. Screenshots go to __dev.sink (a tiny local receiver), name -> file.
 const DEV_CLASSES = ['none', 'lawn', 'meadow', 'green crop', 'stubble', 'bush', 'hedge', 'flowerbed', 'forest floor', 'garden', 'under tree', 'sports turf', 'maize', 'water lilies'];
 const __dev = (window.__dev = {
+  get scene() { return scene; },
   segsNear(x, z, r = 5) { return segs.filter((g) => Math.hypot((g[0] + g[2]) / 2 - x, (g[1] + g[3]) / 2 - z) < r).length; },   // collision walls near a point
   lglId(id) { const i = LGL.list.findIndex((o) => o.id === id); return i < 0 ? null : { i, c: LGL.list[i].c, custom: CUSTOM.has(i), h: LGL.list[i].t - LGL.list[i].g }; },
   get restyleTimes() { return RST.slice().sort((a, b) => b[1] - a[1]); },
