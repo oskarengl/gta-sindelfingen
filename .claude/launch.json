@@ -6,6 +6,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["helper scripts/serve.js", "8690"],
       "port": 8690
+    },
+    {
+      "name": "gta-todo-merge",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["helper scripts/serve.js", "8693"],
+      "port": 8693
     }
   ]
 }
