@@ -5494,11 +5494,12 @@ function kfcSindelfingen() {
       const RED = '#e4002b', TH = top + 1.6;
       A.box(T, 0, 4.8, -0.6, TH, 0, 4.8, RED);
       A.box(T, -0.05, 4.85, TH - 0.25, TH, -0.05, 4.85, '#c8001f');                          // coping
-      A.box(T, 1.8, 3.0, 3.5, 6.0, 4.78, 4.85, '#2a3038');                                   // narrow window strip, north face
+      A.box(T, 1.75, 3.05, 3.55, 5.85, 4.78, 4.84, '#e9e9e6'); A.box(T, 1.85, 2.95, 3.65, 5.75, 4.8, 4.86, '#3a4452');   // window, white frame, north face
       A.box(T, 1.2, 3.6, 0, 2.6, 4.78, 4.85, '#33414d'); A.box(T, 2.35, 2.45, 0, 2.6, 4.8, 4.88, '#1b1f24');         // entrance doors at the base
       A.box(T, 0.4, 3.6, 2.75, 3.05, 4.8, 6.0, '#c8001f');                                  // small canopy over the door
       { const E = { o: at(c, 2.4, 2.4), ux: [-nN[0], -nN[1]], n: ux, L: 4.8 };             // east face of the tower
-        A.box(E, 1.8, 3.0, 0.6, 6.0, -0.05, 0.02, '#2a3038'); }
+        A.box(E, 1.75, 3.05, 1.0, 3.3, -0.06, 0.02, '#e9e9e6'); A.box(E, 1.85, 2.95, 1.1, 3.2, -0.08, 0.03, '#3a4452');
+        A.box(E, 1.75, 3.05, 3.9, 6.0, -0.06, 0.02, '#e9e9e6'); A.box(E, 1.85, 2.95, 4.0, 5.9, -0.08, 0.03, '#3a4452'); }
       A.box(T, -0.12, 4.92, TH - 0.02, TH + 0.18, -0.12, 4.92, '#f4f4f2');                   // thin white cornice
       // Colonel panels on the tower's top corner (north and east faces)
       const cm = new THREE.MeshBasicMaterial({ map: colonelTex(2.6, 2.9) });
@@ -5528,11 +5529,11 @@ function kfcSindelfingen() {
       const fcv = document.createElement('canvas'); fcv.width = 90; fcv.height = 300; { const g = fcv.getContext('2d'); g.fillStyle = RED; g.fillRect(0, 0, 90, 300);
         g.fillStyle = '#fff'; g.font = 'italic 900 62px Arial Black, Arial'; g.textAlign = 'center'; g.save(); g.translate(45, 150); g.rotate(-Math.PI / 2); g.fillText('KFC', 0, 22); g.restore(); }
       const ft = new THREE.CanvasTexture(fcv); ft.colorSpace = THREE.SRGBColorSpace;
-      const fl = new THREE.MeshLambertMaterial({ map: ft, side: THREE.DoubleSide });
+      const fl = new THREE.MeshLambertMaterial({ map: ft });                                // one-sided: a second plane shows the back, so the text never reads mirrored
       for (const [x, z] of [[281, 612.5], [284.5, 612.5]]) { const y = terrH(x, z), p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 7, 6), pole); p.position.set(x, y + 3.5, z); ctx.grp.add(p);
-        const f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 3.0), fl); f.position.set(x + 0.5, y + 5.2, z); ctx.grp.add(f); }
+        for (const r of [0, Math.PI]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 3.0), fl); f.position.set(x + 0.5, y + 5.2, z); f.rotation.y = r; ctx.grp.add(f); } }
       signFont().then((font) => {
-        const away = ctx.b.c, red = { front: RED, side: '#8a0012', glow: '#5a0010', shear: 0.22, depth: 0.3 }, white = { front: '#ffffff', side: '#d8d8d8', glow: '#606060', shear: 0.22, depth: 0.15 };
+        const away = ctx.b.c, red = { front: RED, side: '#8a0012', glow: '#5a0010', shear: 0.22, depth: 0.3 }, white = { front: '#ffffff', side: '#d8d8d8', glow: '#b0b0b0', shear: 0.22, depth: 0.15 };
         channelText(font, ctx.grp, [at([275.4, 623.3], -1.4), at([275.4, 623.3], -10.4)], away, 'KFC', { ...red, y: ctx.g0 + 4.6, h: 2.0, gap: 0.05, track: 0.12 });   // north wall beside the tower
         channelText(font, ctx.grp, [[280.3, 626.6], [282.4, 634.0]], away, 'KFC', { ...red, y: ctx.g0 + 4.7, h: 1.6, gap: 0.05, track: 0.1 });                  // east wall to Böblinger Straße
         for (const sg of [-1, 1]) {                                                            // pylon: both faces
