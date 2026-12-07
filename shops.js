@@ -2333,10 +2333,13 @@ const CUSTOM = {
     // bins
     for (const [u, c] of [[3.2, '#3a5f3a'], [3.8, '#3a3d41']]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.27, 0.9, 12), M(c)); b.castShadow = true; place(b, u, 1.4, 0.45); }
     // the other vehicles of the pitch (aerial: a cluster of trailers/vans): a white van beside the trailer
-    { const v = new THREE.Group(), vb = box(4.5, 1.9, 2.0, '#d9d9d9'); vb.position.set(0, 1.25, 0); v.add(vb);
-      const cab = box(1.0, 0.8, 1.96, '#2a3440'); cab.position.set(1.8, 1.55, 0); v.add(cab);
+    { const v = new THREE.Group(), vb = box(3.3, 1.75, 1.9, '#cfcfcf'); vb.position.set(-0.45, 1.2, 0); v.add(vb);
+      const nose = box(0.9, 1.0, 1.9, '#cfcfcf'); nose.position.set(1.65, 0.85, 0); v.add(nose);
+      const ws = box(0.05, 0.6, 1.7, '#1f2a36'); ws.position.set(1.22, 1.62, 0); ws.rotation.z = -0.35; v.add(ws);
+      for (const z of [-0.96, 0.96]) { const sw = box(0.7, 0.45, 0.02, '#1f2a36'); sw.position.set(0.8, 1.6, z); v.add(sw); const st = box(3.4, 0.06, 0.02, '#8a8f96'); st.position.set(-0.4, 1.0, z); v.add(st); }
+      for (const x of [-2.1, 2.1]) { const bp = box(0.1, 0.2, 1.92, '#555555'); bp.position.set(x, 0.45, 0); v.add(bp); }
       for (const x of [-1.5, 1.4]) for (const z of [-0.95, 0.95]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 12), M('#111')); w.rotation.x = Math.PI / 2; w.position.set(x, 0.36, z); v.add(w); }
-      place(v, 6.6, -0.8, 0, 0.12); }
+      place(v, 6.4, -0.9, 0, 0.14); }
     // white pop-up tents further onto the square (aerial)
     for (const [u, d] of [[-4.0, 7.5], [-0.6, 8.2]]) { const tn = new THREE.Group(), tm = M('#f5f5f5'), roof2 = new THREE.Mesh(new THREE.ConeGeometry(2.15, 0.7, 4, 1), tm);
       roof2.rotation.y = Math.PI / 4; roof2.position.y = 2.45; roof2.castShadow = true; tn.add(roof2);
@@ -2620,7 +2623,7 @@ export const SHOPS = [
   { name: 'Action', custom: 'action', cover: true, sign: 'ACTION', sub: '', hand: true, at: [217.0, 47.0], len: 9, h: 3.6, fascia: '#f3f3f1', text: '#1d3fa6', textLit: '#3a62d4', frame: '#1b3a9a', glassFrame: '#1b3a9a', pil2: '#8a8074', stallriser: '#7c7268', glass: ['#e9ecee', '#c9ced2', '#7d8388'], glow: 0.9, signH: 1.0, bayW: 2.6, door: 0.5, weight: 'italic bold', fontFamily: 'Arial, sans-serif', fontSize: 0.7, tables: 0 },
   { name: 'Apotheke am Marktplatz', custom: 'apotheke', cover: true, sign: 'APOTHEKE am Marktplatz', sub: '', hand: true, at: [-13.6, 122.7], len: 9, h: 3.4, fascia: '#fbf4e2', text: '#d3202a', textLit: '#ff4a52', frame: '#f0efe9', glassFrame: '#f0efe9', pil2: '#3f4042', glass: ['#fff3dc', '#e8d6b4', '#8a7a62'], glow: 0.85, signH: 0.8, bayW: 3.4, door: 0.12, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.36, tables: 0 },
   { name: 'Kreissparkasse Böblingen', custom: 'sparkasse', cover: true, sign: 'Kreissparkasse Böblingen', sub: '', hand: true, at: [-0.9, 69.2], len: 10, h: 3.6, fascia: '#e9e9e7', text: '#d6101c', textLit: '#ff3a44', frame: '#2a2e33', glassFrame: '#2a2e33', pil2: '#d8d8d4', glass: ['#9fb4c8', '#6f8aa4', '#33475c'], glow: 0.6, signH: 0.9, bayW: 3.2, door: 0.72, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.42, tables: 0 },
-  { name: 'KFC', custom: 'kfc', hand: true, cover: true, at: [269.8, 632.2], len: 12 },
+  // KFC: now a full restyle of the LGL building in city.html (kfcSindelfingen: red tower, channel letters, pylon, totem)
   { name: 'Vince & Rob Hairstyling', custom: 'vince', hand: true, cover: true, at: [-159.6, 111.0], len: 9 },
   { name: 'Röhm Buch und Büro', custom: 'roehm', hand: true, cover: true, at: [-61.9, 93.3], len: 12 },
   { name: 'Hotel Post', custom: 'hotelpost', hand: true, cover: true, at: [-79.5, 212.1], len: 12 },

@@ -200,7 +200,7 @@ import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=16';
 import { buildInfra } from './infra.js?v=6';
-import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=253';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=254';
 import { propsTick } from './props.js?v=3';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 
@@ -5450,7 +5450,94 @@ function buildRestyled() {
       squash(LGL.wallGeo, LGL.wallBid); for (const rg of LGL.roofGeos) squash(rg, rg.userData.bid);
     }
   }
+  kfcSindelfingen();
   highRises();             // last, so every hand-made building is already claimed
+}
+
+// ---- KFC Sindelfingen, Böblinger Straße 60 / corner Neckarstraße (Wikimedia Commons "KFC Sindelfingen 01/02", 2025, viewed
+// only): standalone drive-thru restaurant. Red two-storey corner tower (the LoD2 bump at the NE corner) with the white
+// Colonel panel at its top, white upper walls with red italic channel letters KFC beside the tower, grey-blue cladding and
+// low ribbon windows on the ground floor. By the street: a tall pylon (red KFC box over a red DRIVE bar on a grey pole)
+// and a black totem with a red edge (KFC, Colonel, Drive). Red umbrellas on the small terrace at the entrance.
+function colonelTex(w, h) {
+  const ppm = 120, cv = document.createElement('canvas'); cv.width = Math.round(w * ppm); cv.height = Math.round(h * ppm);
+  const g = cv.getContext('2d'); g.setTransform(ppm, 0, 0, ppm, 0, 0);                  // metres, y down
+  {
+    box2(g, 0, 0, w, h, '#fbfbf8'); g.strokeStyle = '#1b1b1b'; g.lineWidth = 0.04; g.strokeRect(0.03, 0.03, w - 0.06, h - 0.06);
+    box2(g, w * 0.08, h * 0.1, w * 0.2, h * 0.9, '#e4002b'); box2(g, w * 0.8, h * 0.1, w * 0.92, h * 0.9, '#e4002b');   // bucket stripes
+    const cx = w / 2, cy = h * 0.47, r = w * 0.2;
+    g.fillStyle = '#1b1b1b'; g.beginPath(); g.ellipse(cx, cy - r * 0.15, r * 1.12, r * 1.28, 0, 0, 7); g.fill();          // outline / hair
+    g.fillStyle = '#fbfbf8'; g.beginPath(); g.ellipse(cx, cy - r * 0.05, r * 0.92, r * 1.1, 0, 0, 7); g.fill();          // face
+    g.fillStyle = '#1b1b1b'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(cx + s * r * 0.38, cy - r * 0.2, r * 0.24, r * 0.17, 0, 0, 7); g.fill(); }   // glasses
+    g.fillStyle = '#fbfbf8'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(cx + s * r * 0.38, cy - r * 0.2, r * 0.15, r * 0.1, 0, 0, 7); g.fill(); }
+    g.fillStyle = '#1b1b1b'; g.fillRect(cx - r * 0.5, cy + r * 0.35, r, r * 0.09);                                       // smile line
+    g.beginPath(); g.moveTo(cx - r * 0.22, cy + r * 0.55); g.lineTo(cx + r * 0.22, cy + r * 0.55); g.lineTo(cx, cy + r * 1.1); g.fill();   // goatee
+    g.beginPath(); g.moveTo(cx - r * 0.6, cy + r * 1.25); g.lineTo(cx, cy + r * 1.45); g.lineTo(cx + r * 0.6, cy + r * 1.25); g.lineTo(cx + r * 0.6, cy + r * 1.7); g.lineTo(cx, cy + r * 1.5); g.lineTo(cx - r * 0.6, cy + r * 1.7); g.fill();   // bow tie
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function kfcSindelfingen() {
+  const ux = [0.939, -0.345], nN = [-0.345, -0.939];                  // along the long north wall (W -> E) and its outward normal
+  const at = (p, s, e = 0) => [p[0] + ux[0] * s + nN[0] * e, p[1] + ux[1] * s + nN[1] * e];
+  restyle('DEBW_001000spz0G', { name: 'KFC', seed: 1952, wall: { kind: 'plaster', col: '#f2f2f0', noise: '110,110,110' },
+    zones: [{ y0: -2, y1: 3.3, mat: { kind: 'ribbed', col: '#8f939c', pitch: 0.22 } }],
+    rows: [{ kind: 'ribbon', y: 0.6, h: 2.1, minL: 5, margin: 1.0, mull: 1.8, frame: '#3a3d45' }],
+    ledges: [{ y: 3.3, h: 0.18, d: 0.12, col: '#d9d9d6' }, { y: 'top', any: true, h: 0.35, d: 0.2, col: '#e4e4e1' }],
+    doors: [], roof: { kind: 'gravel', tint: '#b9b7b0' },
+    extras: (ctx) => {
+      const A = ctx.acc, top = ctx.eave || 8.2;
+      // red corner tower over the NE bump of the footprint, rising 1.6 m above the roof
+      const c = [277.5, 623.6], T = { o: at(c, -2.4, -2.4), ux, n: nN, L: 4.8 };
+      const RED = '#e4002b', TH = top + 1.6;
+      A.box(T, 0, 4.8, -0.6, TH, 0, 4.8, RED);
+      A.box(T, -0.05, 4.85, TH - 0.25, TH, -0.05, 4.85, '#c8001f');                          // coping
+      A.box(T, 0.5, 4.3, 3.6, 7.2, 4.78, 4.85, '#2a3038'); A.box(T, 2.35, 2.45, 3.6, 7.2, 4.8, 4.88, '#1b1f24');   // tall upper glazing, north face
+      A.box(T, 0.6, 3.4, 0, 2.7, 4.78, 4.85, '#33414d'); A.box(T, 1.9, 2.0, 0, 2.7, 4.8, 4.88, '#1b1f24');         // entrance doors at the base
+      A.box(T, 0.4, 3.6, 2.75, 3.05, 4.8, 6.0, '#c8001f');                                  // small canopy over the door
+      { const E = { o: at(c, 2.4, 2.4), ux: [-nN[0], -nN[1]], n: ux, L: 4.8 };             // east face of the tower
+        A.box(E, 0.5, 4.3, 3.6, 7.2, -0.05, 0.02, '#2a3038'); A.box(E, 0.6, 4.2, 0.4, 2.6, -0.05, 0.02, '#33414d'); }
+      // Colonel panels on the tower's top corner (north and east faces)
+      const cm = new THREE.MeshLambertMaterial({ map: colonelTex(2.6, 2.9), emissive: '#ffffff', emissiveIntensity: 0.12 });
+      for (const [p, n] of [[at(c, 0, 2.45), nN], [at(c, 2.45, 0), ux]]) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.9), cm); m.position.set(p[0] + n[0] * 0.04, ctx.g0 + TH - 1.65, p[1] + n[1] * 0.04);
+        m.rotation.y = Math.atan2(n[0], n[1]); ctx.grp.add(m); }
+      // terrace: red umbrellas and two tables east of the tower
+      const um = new THREE.MeshLambertMaterial({ color: RED }), pole = new THREE.MeshLambertMaterial({ color: '#d0d0d0' });
+      for (const s of [1.2, 4.6]) { const p = at(c, 4.6, s - 2.4), y = terrH(p[0], p[1]);
+        const cn = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.55, 8), um); cn.position.set(p[0], y + 2.45, p[1]); cn.castShadow = true; ctx.grp.add(cn);
+        const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), pole); pl.position.set(p[0], y + 1.2, p[1]); ctx.grp.add(pl);
+        const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 12), pole); tb.position.set(p[0], y + 0.75, p[1]); ctx.grp.add(tb); }
+      // pylon by the lot entrance (faces the traffic on Böblinger Straße, north and south) and the black totem at the north lot
+      const PY = [292, 628], gy = terrH(...PY), F = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); return { o: a, ux: [dx / L, dz / L], n: [-dz / L, dx / L], L }; };
+      const grey = new THREE.MeshLambertMaterial({ color: '#9ea3a8' }), pm = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 9.6, 14), grey);
+      pm.position.set(PY[0], gy + 4.8, PY[1]); pm.castShadow = true; ctx.grp.add(pm);
+            const redM = new THREE.MeshLambertMaterial({ color: RED, emissive: '#3a0008' }), frameM = new THREE.MeshLambertMaterial({ color: '#c4c8cc' });
+      const mb = (w, h, d, m, y) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(PY[0], gy + y, PY[1]); b.castShadow = true; ctx.grp.add(b); };
+      mb(3.3, 3.3, 0.6, frameM, 7.95); mb(3.2, 3.2, 0.72, redM, 7.95);                        // KFC box: grey frame, red faces
+      mb(3.5, 1.25, 0.46, frameM, 5.33); mb(3.4, 1.15, 0.56, redM, 5.33);                    // DRIVE bar
+      mb(0.8, 0.4, 1.8, frameM, 0.2);                                                        // foot
+      const TO = [276, 612], ty = terrH(...TO), Q = F([TO[0] - 0.75, TO[1]], [TO[0] + 0.75, TO[1]]), q0 = ty - ctx.g0;
+      A.box(Q, 0, 1.5, q0, q0 + 5.2, -0.25, 0.25, '#23262b'); A.box(Q, 1.5, 1.75, q0, q0 + 4.9, -0.28, 0.28, RED); A.box(Q, -0.1, 1.85, q0, q0 + 0.5, -0.34, 0.34, RED);
+      const cs = new THREE.MeshLambertMaterial({ map: colonelTex(1.0, 1.15) });
+      for (const sg of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.15), cs); m.position.set(TO[0], ty + 3.45, TO[1] + sg * 0.27); m.rotation.y = sg < 0 ? Math.PI : 0; ctx.grp.add(m); }
+      // KFC flags on poles along the lot edge
+      const fl = new THREE.MeshLambertMaterial({ color: RED, side: THREE.DoubleSide });
+      for (const [x, z] of [[281, 612.5], [284.5, 612.5]]) { const y = terrH(x, z), p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 7, 6), pole); p.position.set(x, y + 3.5, z); ctx.grp.add(p);
+        const f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 3.0), fl); f.position.set(x + 0.5, y + 5.2, z); ctx.grp.add(f); }
+      signFont().then((font) => {
+        const away = ctx.b.c, red = { front: RED, side: '#8a0012', glow: '#5a0010', shear: 0.22, depth: 0.3 }, white = { front: '#ffffff', side: '#d8d8d8', glow: '#606060', shear: 0.22, depth: 0.15 };
+        channelText(font, ctx.grp, [at([275.4, 623.3], -1.4), at([275.4, 623.3], -10.4)], away, 'KFC', { ...red, y: ctx.g0 + 4.6, h: 2.0, gap: 0.05, track: 0.12 });   // north wall beside the tower
+        channelText(font, ctx.grp, [[280.3, 626.6], [282.4, 634.0]], away, 'KFC', { ...red, y: ctx.g0 + 4.7, h: 1.6, gap: 0.05, track: 0.1 });                  // east wall to Böblinger Straße
+        for (const sg of [-1, 1]) {                                                            // pylon: both faces
+          const z = PY[1] + sg * 0.37, back = [PY[0], PY[1] - sg];
+          channelText(font, ctx.grp, [[PY[0] - 1.5, z], [PY[0] + 1.5, z]], back, 'KFC', { ...white, y: gy + 7.2, h: 1.45, gap: 0.0, maxW: 2.7 });
+          channelText(font, ctx.grp, [[PY[0] - 1.5, PY[1] + sg * 0.3], [PY[0] + 1.5, PY[1] + sg * 0.3]], back, 'DRIVE', { ...white, shear: 0, y: gy + 4.98, h: 0.78, gap: 0.0, maxW: 2.9 });
+          const tz = TO[1] + sg * 0.26, tb = [TO[0], TO[1] - sg];
+          channelText(font, ctx.grp, [[TO[0] - 0.7, tz], [TO[0] + 0.7, tz]], tb, 'KFC', { ...white, y: ty + 4.45, h: 0.5, gap: 0.0, maxW: 1.25, depth: 0.05 });
+          channelText(font, ctx.grp, [[TO[0] - 0.7, tz], [TO[0] + 0.7, tz]], tb, 'Drive', { ...white, shear: 0, y: ty + 2.45, h: 0.3, gap: 0.0, maxW: 1.1, depth: 0.03 });
+        }
+      }).catch((e) => console.warn('sign font failed', e));
+    } });
 }
 
 // ---------------------------------------------------------------- geometry helpers
@@ -6823,7 +6910,8 @@ const DEV_CLASSES = ['none', 'lawn', 'meadow', 'green crop', 'stubble', 'bush', 
 const __dev = (window.__dev = {
   get scene() { return scene; },
   segsNear(x, z, r = 5) { return segs.filter((g) => Math.hypot((g[0] + g[2]) / 2 - x, (g[1] + g[3]) / 2 - z) < r).length; },   // collision walls near a point
-  lglId(id) { const i = LGL.list.findIndex((o) => o.id === id); return i < 0 ? null : { i, c: LGL.list[i].c, custom: CUSTOM.has(i), h: LGL.list[i].t - LGL.list[i].g }; },
+  lglId(id) { const i = LGL.list.findIndex((o) => o.id === id); return i < 0 ? null : { i, c: LGL.list[i].c, custom: CUSTOM.has(i), h: LGL.list[i].t - LGL.list[i].g, fp: LGL.list[i].fp }; },
+  roadsNear(x, z, r = 40) { const o = {}; for (const rd of CITY.roads) for (const p of rd.pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < r) { const k = (rd.n || '') + '|' + rd.t; if (!(k in o) || d < o[k][0]) o[k] = [+d.toFixed(1), p.map((v) => +v.toFixed(1))]; } } return o; },
   get restyleTimes() { return RST.slice().sort((a, b) => b[1] - a[1]); },
   flushDefer() { const t = performance.now(); while (FAC.job || DEFER.q.length) { if (FAC.job) FAC.job.step(1e9); if (DEFER.q.length) deferTick(); } return Math.round(performance.now() - t); },   // build everything that is still queued (tests)
   get defer() { return { left: DEFER.q.length, done: DEFER.done, facBlocksLeft: FAC.job ? FAC.job.later.length : 0, ms: Math.round(DEFER.ms) }; },
