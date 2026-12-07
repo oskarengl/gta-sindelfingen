@@ -195,8 +195,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=15';
+import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=16';
 import { buildInfra } from './infra.js?v=6';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=247';
 import { propsTick } from './props.js?v=3';
@@ -2558,6 +2560,69 @@ function hideInnerParts(bi) {
     if (host.some((R) => inside(R, cx, cz))) CUSTOM.add(j);
   });
 }
+// ---------------------------------------------------------------- 3D channel letters for big signs (Stern-Center, Cinemaxx)
+// Real extruded glyphs (helvetiker bold), one mesh per letter, each set tangent to the wall it is mounted on, so lettering
+// follows a curved glass facade instead of floating in front of it as a flat plane.
+// path = [[x, z], ...] along the wall; away = a point inside the building (the letters face away from it).
+// o: y (bottom of the caps, absolute), h (cap height), depth, gap (standoff from the wall), at (path distance of the text
+// centre, default middle), track (extra spacing, m), maxW (shrink to fit), shear (italic), front/side colours, glow.
+let SIGN_FONT = null;
+const signFont = () => (SIGN_FONT ??= new FontLoader().loadAsync('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/fonts/helvetiker_bold.typeface.json'));
+function wallPath(path, away) {
+  const P = path.slice(), mid = Math.floor((P.length - 1) / 2), a = P[mid], b = P[mid + 1] || P[mid];
+  const tx = b[0] - a[0], tz = b[1] - a[1], cx = (a[0] + b[0]) / 2 - away[0], cz = (a[1] + b[1]) / 2 - away[1];
+  if (-tz * cx + tx * cz < 0) P.reverse();                               // outward must be (-tz, tx) of the travel direction: then a glyph's +x runs along the path
+  const S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const at = (s) => { let i = 1; while (i < P.length - 1 && S[i] < s) i++; const [ax, az] = P[i - 1], [bx, bz] = P[i], L = S[i] - S[i - 1] || 1, f = (s - S[i - 1]) / L;
+    const ux = (bx - ax) / L, uz = (bz - az) / L; return { x: ax + (bx - ax) * f, z: az + (bz - az) * f, nx: -uz, nz: ux }; };
+  return { P, S, len: S[S.length - 1], at };
+}
+function channelText(font, grp, path, away, txt, o) {
+  const WP = wallPath(path, away), res = font.data.resolution, cap = 0.72;
+  let size = o.h / cap; const adv = (ch) => (font.data.glyphs[ch] || font.data.glyphs['?']).ha / res;
+  let W = 0; for (const ch of txt) W += adv(ch) * size; W += (o.track || 0) * (txt.length - 1);
+  if (o.maxW && W > o.maxW) { const k = o.maxW / W; size *= k; W = o.maxW; o = { ...o, track: (o.track || 0) * k }; }
+  const front = new THREE.MeshLambertMaterial({ color: o.front || '#e3222b', emissive: o.glow || '#000000' });
+  const side = new THREE.MeshLambertMaterial({ color: o.side || '#8c1016' });
+  const shear = o.shear ? new THREE.Matrix4().makeShear(0, 0, o.shear, 0, 0, 0) : null;
+  let s = (o.at ?? WP.len / 2) - W / 2; const out = [];
+  for (const ch of txt) {
+    const a = adv(ch) * size;
+    if (ch !== ' ') {
+      const g = new TextGeometry(ch, { font, size, depth: o.depth ?? 0.25, curveSegments: 4, bevelEnabled: false });
+      if (shear) g.applyMatrix4(shear);
+      g.translate(-a / 2, 0, 0);
+      const p = WP.at(s + a / 2), m = new THREE.Mesh(g, [front, side]);
+      m.position.set(p.x + p.nx * (o.gap ?? 0.15), o.y, p.z + p.nz * (o.gap ?? 0.15)); m.rotation.y = Math.atan2(p.nx, p.nz);
+      m.castShadow = true; grp.add(m); out.push(m);
+    }
+    s += a + (o.track || 0);
+  }
+  return { meshes: out, s0: (o.at ?? WP.len / 2) - W / 2, s1: (o.at ?? WP.len / 2) + W / 2, WP, size };
+}
+// a box strip following the same wall path between path distances s0..s1 (sign bands, mounting rails)
+function wallStrip(grp, WP, s0, s1, y0, y1, gap, depth, mat) {
+  const n = Math.max(1, Math.ceil((s1 - s0) / 0.7)), d = (s1 - s0) / n;
+  for (let i = 0; i < n; i++) { const p = WP.at(s0 + (i + 0.5) * d), b = new THREE.Mesh(new THREE.BoxGeometry(d + 0.03, y1 - y0, depth), mat);
+    b.position.set(p.x + p.nx * (gap + depth / 2), (y0 + y1) / 2, p.z + p.nz * (gap + depth / 2)); b.rotation.y = Math.atan2(p.nx, p.nz); grp.add(b); }
+}
+function starGeo(r, depth) {
+  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.42 : r; i ? sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false });
+}
+// the Stern-Center logo: red channel letters STERN with a yellow star on the N, a green band below with white C E N T E R
+function sternLogo(font, grp, path, away, y, h, gap = 0.3) {
+  const T = channelText(font, grp, path, away, 'STERN', { y, h, depth: 0.32, gap, front: '#e01f26', side: '#7d0d12', glow: '#3a0306', track: h * 0.06 });
+  const last = T.meshes[T.meshes.length - 1], p = T.WP.at(T.s1 - h * 0.05);
+  const st = new THREE.Mesh(starGeo(h * 0.2, 0.12), new THREE.MeshLambertMaterial({ color: '#f6c614', emissive: '#3a2a00' }));
+  st.position.set(p.x + p.nx * (gap + 0.36), y + h * 1.02, p.z + p.nz * (gap + 0.36)); st.rotation.y = last.rotation.y; grp.add(st);
+  const bh = h * 0.34, by = y - bh - h * 0.12, green = new THREE.MeshLambertMaterial({ color: '#13924a', emissive: '#02240f' });
+  wallStrip(grp, T.WP, T.s0 - h * 0.05, T.s1 + h * 0.05, by, by + bh, gap, 0.14, green);
+  wallStrip(grp, T.WP, T.s0, T.s1, y - h * 0.1, y - h * 0.02, gap - 0.08, 0.12, new THREE.MeshLambertMaterial({ color: '#3b3f44' }));   // mounting rail under the letters
+  const mid = (T.s0 + T.s1) / 2, ex = T.s1 - T.s0;
+  channelText(font, grp, path, away, 'C E N T E R', { y: by + bh * 0.22, h: bh * 0.56, depth: 0.05, gap: gap + 0.14, front: '#ffffff', side: '#d9d9d9', glow: '#2a2a2a', at: mid, maxW: ex * 0.82 });
+  return T;
+}
 const RESTYLE_PIX = 1.6e6;
 // Faster loading: only restyled buildings near the spawn are built before the game starts; the others are queued and
 // built nearest-first in small slices once the game runs (deferTick). CUSTOM / hideInnerParts still run at once, so the
@@ -4744,12 +4809,12 @@ function buildRestyled() {
           for (const s of [-1, 1]) {
             const a = c + s * 5.2, b = c + s * 10.4, lo = Math.min(a, b), hi = Math.max(a, b);
             box2(g, lo, 0, hi, H - 0.6, '#d9b8a0');
-            letters(g, 'CINEMA', (lo + hi) / 2, 15.5, 0.55, '#e6325a');
+            const ox = s < 0 ? lo - 1.7 : hi + 0.5; box2(g, ox, 0.6, ox + 1.2, H - 1.6, '#6e5642');   // narrow stair window beside each pylon (warm-lit inside)
+            for (let y = 2.1; y < H - 1.6; y += 1.5) box2(g, ox, y, ox + 1.2, y + 0.07, '#cfd2d0');
             box2(g, lo + 1.4, 7.2, hi - 1.4, 11.4, '#2a3340');
           }
           curtain(g, c - 5.2, c + 5.2, 4.6, H - 0.4, 1.3, 1.6, '#2d4d72');
           box2(g, c - 5.2, 0, c + 5.2, 4.2, '#d9b979'); curtain(g, c - 4.6, c + 4.6, 0.0, 3.6, 1.15, 3.6, '#3a2f22');
-          letters(g, 'CINEMA', c, 4.95, 0.7, '#e6325a'); letters(g, 'STERN CENTER', c, H - 3.0, 0.9, '#d71920', '#ffffff');
         }
       },
       extras: (ctx) => {
@@ -4763,15 +4828,31 @@ function buildRestyled() {
           if (isZob(W)) { A.box(W, -0.05, W.L + 0.05, W.top - 1.6, W.top, 0, 1.4, '#c3c9ce'); A.box(W, -0.05, W.L + 0.05, 4.0, 4.3, 0, 1.1, '#d9dcde'); }
           if (isTip(W) && W.L > 2) { A.box(W, 0, W.L, 4.6, 10.5, 0, 0.9, '#c8cdd1'); A.box(W, 0, W.L, 4.2, 4.6, 0, 3.0, '#bfc4c8'); }
         }
-        const sign = (x, z, nx, nz, y, w, h, txt) => {      // free-standing red letters on a transparent plane
-          const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const q = c.getContext('2d');
-          q.font = 'bold 190px Arial, Helvetica, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle';
-          q.lineWidth = 16; q.strokeStyle = '#ffffff'; q.strokeText(txt, 512, 136); q.fillStyle = '#d71920'; q.fillText(txt, 512, 136);
-          const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-          const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
-          m.position.set(x, ctx.g0 + y, z); m.rotation.y = Math.atan2(nx, nz); ctx.grp.add(m); };
-        sign(-244.4, 398.2, 0.95, 0.31, 10.5, 13, 3.3, 'STERN'); { const u = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.3), new THREE.MeshBasicMaterial({ color: '#3bd16f', side: THREE.DoubleSide })); u.position.set(-244.3, ctx.g0 + 9.1, 398.25); u.rotation.y = Math.atan2(0.95, 0.31); ctx.grp.add(u); }            // bus-station corner, above the glass
-        sign(-183.8, 275.6, 0.96, 0.27, 7.6, 11, 2.8, 'STERN');                 // NE tip, on the silver band
+        // signs: real 3D channel letters on the walls (Oskar: the old flat "STERN" plane floated in front of the glass and "CENTER" was missing).
+        // Bus-station corner (Commons "Omnibusbahnhof Sindelfingen 04") and NE tip ("Stern Center Sindelfingen 01"): red STERN, yellow star,
+        // green band with white C E N T E R. Main front (Commons "Gebäude Mercedesstraße 9-11 Sindelfingen 05"): red CINEMAXX at the top of
+        // both pylons and on the entrance canopy.
+        const away = ctx.b.c, cin = [];
+        for (const W of ctx.walls) if (onMain(W) && W.L > 4 && uOf(W, SC.main) >= 0 && uOf(W, SC.main) <= W.L) cin.push(W);
+        const fpPath = (x0, z0, x1, z1) => { const out = []; for (const tri of ctx.b.fp) for (const q of tri) if ((q[0] - x0) * (q[0] - x1) <= 0 && (q[1] - z0) * (q[1] - z1) <= 0) out.push(q); return out; };
+        signFont().then((font) => {
+          const zob = fpPath(-261.5, 379.5, -246.5, 400.5);                        // the middle of the curved glass towards the bus station
+          if (zob.length > 3) sternLogo(font, ctx.grp, zob, [-272, 396], ctx.g0 + 9.6, 2.5);   // the curve is a concave notch: 'inside' is the wing to the west
+          sternLogo(font, ctx.grp, [[-184.6, 270.9], [-186.8, 278.9]], away, ctx.g0 + 6.0, 1.45, 1.0);   // NE tip, standing in front of the silver band
+          for (const W of cin) {
+            const c = uOf(W, SC.main), T = W.top, P = (u, e = 0) => [W.o[0] + W.ux[0] * u + W.n[0] * e, W.o[1] + W.ux[1] * u + W.n[1] * e];
+            const red = { front: '#e3242e', side: '#8a0f16', glow: '#4a0509', shear: 0.18 };
+            for (const sg of [-1, 1]) {                                           // each pylon on the wall plane that really carries it (the main front has a recess)
+              const q = P(c + sg * 7.8); let W2 = W, best = 1e9;
+              for (const V of ctx.walls) { if (!onMain(V)) continue; const u = uOf(V, q), e = Math.abs(eOf(V, q)); if (u > 0 && u < V.L && e < best) { best = e; W2 = V; } }
+              const u2 = uOf(W2, q), P2 = (u) => [W2.o[0] + W2.ux[0] * u, W2.o[1] + W2.ux[1] * u];
+              let path = [P2(Math.max(0.1, u2 - 2.5)), P2(Math.min(W2.L - 0.1, u2 + 2.5))];
+              if (q[1] > SC.main[1]) path = [[-257.56, 343.64], [-259.17, 348.37]];               // south pylon: the LoD2 front steps forward at a recess here, use the outer wall
+              else if (W2.L < 5.5) { const fp = []; for (const ring of ctx.b.fp) for (const r of ring) if (Math.hypot(r[0] - q[0], r[1] - q[1]) < 3.4) fp.push(r); if (fp.length > 3) path = fp; }   // pylon on the curved stretch: follow the footprint
+              channelText(font, ctx.grp, path, away, 'CINEMAXX', { ...red, y: ctx.g0 + T - 2.4, h: 1.0, depth: 0.18, gap: 0.4, maxW: 4.4 }); }
+            channelText(font, ctx.grp, [P(c - 5), P(c + 5)], away, 'CINEMAXX', { ...red, y: ctx.g0 + 4.62, h: 0.62, depth: 0.16, gap: 2.95, maxW: 6.5 });
+          }
+        }).catch((e) => console.warn('sign font failed', e));
         const F = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); return { o: a, ux: [dx / L, dz / L], n: [-dz / L, dx / L], L }; };
         for (const [a, b] of [[[-199, 276], [-238, 264]], [[-264, 300], [-287, 368]]]) {   // glass skylights over the mall streets
           const S = F(a, b);

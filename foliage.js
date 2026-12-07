@@ -532,7 +532,7 @@ export function groundDetail(mat, vegTex, rect, surfTex) {
     Object.assign(sh.uniforms, { uVeg: { value: vegTex }, uSurf: { value: surfTex }, uRect: { value: new THREE.Vector4(...rect) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uVeg; uniform vec4 uRect; varying vec3 vGW;\n' + NOISE)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uVeg; uniform sampler2D uSurf; uniform vec4 uRect; varying vec3 vGW;\n' + NOISE + SURF_GLSL)
       .replace('#include <map_fragment>', `#include <map_fragment>
         { float sc = floor(texture2D(uSurf, (vGW.xz - uRect.xy) / uRect.zw).r * 255.0 + 0.5);
           if (sc > 0.5) { float dd = length(vGW - cameraPosition); diffuseColor.rgb = surfColor(sc, vGW.xz, dd, diffuseColor.rgb); } }
