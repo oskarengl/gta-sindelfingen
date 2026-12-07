@@ -68,6 +68,8 @@ Work through these one at a time, top to bottom. Tick them off here and note the
   - neutral deck tiles; water tinted by depth (dive pool darker and more opaque)
   - swimmer lies flat, rolls side to side, back at the surface
   - the pool building next to the 50 m pool has its own gravel roof
+- [x] 33. **Freibad diving tower like the photos, and you can use it.** White concrete A-frame: an upright column with a slanted strut, 10 m, 7.5 m and 5 m platforms on the land side, two 3 m platforms with blue boards, small wedge brackets, light railings and the blue discs on the legs (`DIVE` / `towerAt` in city.html). You can climb it: steel stairs go up behind each level, railings keep you on, and you can only step off the front. Walk off an edge to jump, Space to hop, Shift while running off for a head-first dive. You fall with real gravity, land with a splash ("Platsch! 10 m") and plunge up to 2.6 m into the 4.5 m pool. The old LGL block under the deck (spz8P) is removed; its walls blocked the tower. Photo critic, 3 rounds: 8/10, VERDICT GOOD.
+- [x] 34. **Slide: light blue and open on top, and rideable.** It follows the real path down the hill (traced from the aerial photo). It starts with a short dark-blue closed tube at a steel start platform with steps, then becomes an open light-blue chute with pale rims and a film of water, on steel legs, and ends in the landing pool next to a small water mushroom. Walk into the start to ride it (`SLIDE` / `slideRide`): about 10 s, up to about 7 m/s, with spray, and you are thrown into the landing pool at the end. Photo critic, 3 rounds: 8/10, VERDICT GOOD.
 
 ## Already with the shop session (2026-12-06)
 - Wettbachplatz: bushes in the wrong places.

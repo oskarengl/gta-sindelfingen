@@ -1298,7 +1298,7 @@ const groundRay = new THREE.Raycaster(); groundRay.firstHitOnly = true;
 const DOWN = new THREE.Vector3(0, -1, 0), _gv = new THREE.Vector3();
 // ground height comes straight from the terrain model: no raycasts, never "not loaded yet"
 // ground under (x, z) for something coming from height `from`: a bridge deck at or below `from` wins over the terrain
-function groundAt(x, z, from) { if (!REAL) return 0; const t = fbGround(x, z) ?? terrH(x, z); if (from === undefined) return t; const d = deckAt(x, z, from); return d > t ? d : t; }
+function groundAt(x, z, from) { if (!REAL) return 0; const t = fbGround(x, z) ?? terrH(x, z); if (from === undefined) return t; const d = Math.max(deckAt(x, z, from), towerAt(x, z, from)); return d > t ? d : t; }
 function followGround(obj, x, z, dt, rate = 12) {
   if (!REAL) { obj.y = 0; return 0; }
   const g = terrH(x, z);
@@ -2075,7 +2075,7 @@ function facadeTick() {
 const CUSTOM = new Set();
 // LoD2 buildings that no longer exist: hidden and without collision walls.
 // DEBW_001000spJyZ: 6 m block next to Salva's curry truck, demolished - the 2025 aerial photo and OSM show an open square with food trucks there.
-const GONE = new Set(['DEBW_001000spJyZ']);
+const GONE = new Set(['DEBW_001000spJyZ', 'DEBW_001000spz8P']);   // Salva's demolished hall; the 3 m block under the Freibad deck west of the diving pool (it ran through the diving tower)
 const TIMBER = { beam: '#d4a03c', edge: '#9c7428', plaster: '#f1dd98', fills: ['#4a74b8', '#9ccae2', '#8e7cbc', '#6992cc'], stone: ['#a8957a', '#958671', '#b6a385', '#9c8b74', '#8a8174', '#b09c80'], mortar: '#bdb19c', quoin: '#c9b998' };
 function rng(seed) { let s = Math.abs(Math.round(seed)) % 2147483647 || 1; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 // canvas in metres (x right, y up from the bottom), ppm pixels per metre
@@ -4286,7 +4286,8 @@ function fbShapes() {
     return lo.slice(0, -1).concat(up.slice(0, -1)); };
   const grow = (pts, d) => { const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cz = pts.reduce((a, p) => a + p[1], 0) / pts.length; return pts.map(([x, z]) => { const L = Math.hypot(x - cx, z - cz) || 1; return [x + (x - cx) / L * d, z + (z - cz) / L * d]; }); };
   const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-  return (fbShapes.s = { FUN, KID, hull, grow, rect, clear: [rect(884, -960, 982, -925), rect(899, -970, 911, -960), grow(hull(FUN), 6), grow(hull(KID), 4.5), rect(902, -996, 908, -989)] });
+  return (fbShapes.s = { FUN, KID, hull, grow, rect, clear: [rect(875, -960, 982, -925), rect(899, -970, 911, -960), grow(hull(FUN), 6), grow(hull(KID), 4.5), ...SLIDE_PATH.slice(1).map((q, i) => { const p = SLIDE_PATH[i];   // a strip along the slide
+    return rect(Math.min(p[0], q[0]) - 1.6, Math.min(p[1], q[1]) - 1.6, Math.max(p[0], q[0]) + 1.6, Math.max(p[1], q[1]) + 1.6); }), rect(895, -1008, 901, -1001)] });
 }
 function poolClear(T, stride, zi) {
   const P = fbShapes().clear, inP = (x, z, Q) => { let ins = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const [ax, az] = Q[i], [bx, bz] = Q[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) ins = !ins; } return ins; };
@@ -4315,16 +4316,51 @@ function fbPools() {
   ];
   const box = (pts) => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
   for (const p of P) { p.water = p.top - 0.12; p.floor = p.top - p.depth; p.box = box(p.pts); }
-  fbPools.terr = [[rect(884, -960, 982, -925), T1], [grow(hull(FUN), 4.5), T2], [grow(hull(KID), 3.2), T3], [rect(899, -970, 911, -960), T4]].map(([pts, top]) => ({ pts, top, box: box(pts) }));
+  fbPools.terr = [[rect(875, -960, 982, -925), T1], [grow(hull(FUN), 4.5), T2], [grow(hull(KID), 3.2), T3], [rect(899, -970, 911, -960), T4]].map(([pts, top]) => ({ pts, top, box: box(pts) }));
   return (fbPools.p = P);
 }
+// The 10 m diving tower is walkable: its platforms and stair flights are surfaces in the tower's own frame (u along the
+// pool edge, northwards = -z; n towards the water = +x; y above the deck). A surface counts only up to a step (0.6 m)
+// above you, so stairs climb and you never pop up onto a higher flight. Filled by freibadSindelfingen().
+const DIVE = (window.__DIVE = { on: false, surf: [], xF: 0, zc: 0, base: 0, box: [0, 0, 0, 0], edgeX: 1e9 });
+// The long slide: walk into its start pad and you ride it lying on your back, faster on the steep bits, spat out
+// into the landing pool at the bottom.
+const SLIDE = (window.__SLIDE = { on: false });
+const SLIDE_PATH = [[898, -1004], [903, -1003.5], [909, -1001.5], [912, -998], [911.5, -994.5], [910.4, -991.8], [906.9, -989.4], [902.5, -987.1], [899.9, -984.8], [898.6, -981.5], [899.9, -977.3], [902.5, -971.7], [905, -966.3]];   // traced on the aerial photo, top to bottom
+function slideRide(dt) {
+  const S = SLIDE, R = player.slide, t = Math.min(1, R.s / S.L), p = S.curve.getPointAt(t), T = S.curve.getTangentAt(t);
+  R.v += (9.81 * -T.y - 0.3 - 0.025 * R.v * R.v) * dt; R.v = Math.max(2.5, Math.min(12, R.v)); R.s += R.v * dt;
+  player.x = p.x; player.z = p.z; player.h = Math.atan2(T.x, T.z); player.gy = p.y; player.depth = 0; player.swim = 0;
+  const a = -0.95, mdl = player.mesh.children[0], sh = player.mesh.children[1];        // leaning back, feet first, head and shoulders above the rim
+  mdl.rotation.set(a, 0, 0); mdl.position.set(0, 0.9 - 0.9 * Math.cos(a), -0.9 * Math.sin(a)); if (sh) sh.visible = false;
+  player.y = p.y + 0.12 - 0.9; player.fy = player.y; player.footF = frameNo;
+  player.mesh.position.set(player.x, 0, player.z); player.mesh.rotation.y = player.h;
+  animateWalker(player.mesh, player.phase, false, false, 0, dt, false, player.y);
+  if (R.s > S.tube && Math.random() < dt * R.v * 2) splash(p.x, p.y + 0.06, p.z, T.x * R.v, T.z * R.v, 2, 0.8, 0.25, 0.5);
+  if (R.s >= S.L) {                                                     // shot out over the landing pool
+    player.slide = null; player.x = p.x + T.x * 1.2; player.z = p.z + T.z * 1.2;
+    player.fy = p.y; player.fv = 0.6; player.fall = { h0: p.y, t: 0, head: false }; player.gyUnknown = false;
+    mdl.rotation.set(0, 0, 0); mdl.position.set(0, 0, 0);
+  }
+}
+function towerAt(x, z, from) {
+  const D = DIVE; if (!D.on || x < D.box[0] || x > D.box[2] || z < D.box[1] || z > D.box[3]) return -Infinity;
+  const u = D.zc - z, n = x - D.xF, lim = from - 1.4; let best = -Infinity;
+  for (const s of D.surf) {
+    if (n < s.n0 || n > s.n1) continue; let y;
+    if (s.ua === undefined) { if (u < s.u0 || u > s.u1) continue; y = s.y; }
+    else { const t = (u - s.ua) / (s.ub - s.ua); if (t < 0 || t > 1) continue; y = s.ya + (s.yb - s.ya) * t; }
+    y += D.base; if (y <= lim && y > best) best = y;
+  }
+  return best;
+}
 function poolAt(x, z) {
-  if (x < 880 || x > 1125 || z < -1000 || z > -850) return null;
+  if (x < 874 || x > 1125 || z < -1000 || z > -850) return null;
   for (const p of fbPools()) if (x >= p.box[0] && x <= p.box[2] && z >= p.box[1] && z <= p.box[3] && FB_IN(x, z, p.pts)) return p;
   return null;
 }
 function fbGround(x, z) {                                               // pool floor or terrace deck height, else null
-  if (x < 880 || x > 1125 || z < -1000 || z > -850) return null;
+  if (x < 874 || x > 1125 || z < -1000 || z > -850) return null;
   const p = poolAt(x, z); if (p) return p.floor;
   for (const t of fbPools.terr || []) if (x >= t.box[0] && x <= t.box[2] && z >= t.box[1] && z <= t.box[3] && FB_IN(x, z, t.pts)) return Math.max(t.top, terrH(x, z));
   return null;
@@ -4424,7 +4460,7 @@ function freibadSindelfingen() {
     const m = new THREE.Mesh(geo, [deckMat, sideMat]); m.position.y = top - D; m.receiveShadow = true; m.castShadow = false; scene.add(m);
     for (const p of pools) {
       flat(p.pts, p.floor, caustic(new THREE.MeshLambertMaterial({ map: p.tex || tileTex })), 0);
-      { const k = Math.min(1, (p.depth - 0.4) / 4), wm = waterMat.clone();          // deeper pools: darker, more opaque blue
+      { const k = Math.min(1, (p.depth - 0.4) / 4) * 0.55, wm = waterMat.clone();          // deeper pools: darker, more opaque blue
         wm.color.set(0x3aa6b4).lerp(new THREE.Color(0x14708e), k); wm.opacity = 0.32 + 0.3 * k;
         flat(p.pts, p.water, wm, 2); }
       poolWalls(p);
@@ -4451,7 +4487,7 @@ function freibadSindelfingen() {
   laneFloor.repeat.set(1 / (SP.x1 - SP.x0), 1 / (SP.z1 - SP.z0)); laneFloor.offset.set(-SP.x0 / (SP.x1 - SP.x0), SP.z1 / (SP.z1 - SP.z0));
   const diveFloor = cv(64, 64, (g, w, h) => { g.fillStyle = '#6ec0de'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fcbe6'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.fillRect(i * 16 + 1, j * 16 + 1, 14, 14); });
   const T1 = 23.49 + 0.45;
-  terrace(rect(884, -960, 982, -925), [{ name: 'sport', tex: laneFloor }, { name: 'dive', tex: diveFloor }], T1);
+  terrace(rect(875, -960, 982, -925), [{ name: 'sport', tex: laneFloor }, { name: 'dive', tex: diveFloor }], T1);
   // lane ropes: red/white floats between the lanes, blue on the outside
   const ropeTex = (a, b) => cv(4, 32, (g) => { g.fillStyle = a; g.fillRect(0, 0, 4, 16); g.fillStyle = b; g.fillRect(0, 16, 4, 16); });
   const rIn = ropeTex('#d8262c', '#f4f4f4'), rOut = ropeTex('#1d55c4', '#f4f4f4'), L = SP.x1 - SP.x0 - 0.2;
@@ -4472,24 +4508,67 @@ function freibadSindelfingen() {
   for (const [x, z, s] of [[SP.x0 + 2, SP.z0, 1], [SP.x1 - 2, SP.z0, 1], [SP.x0 + 2, SP.z1, -1], [SP.x1 - 2, SP.z1, -1], [DV.x1 - 2, DV.z1, -1], [DV.x1 - 2, DV.z0, 1]])
     for (const dx of [-0.25, 0.25]) { cyl(V(x + dx, T1 - 0.5, z + s * 0.12), V(x + dx, T1 + 0.75, z + s * 0.12), 0.025, steel); cyl(V(x + dx, T1 + 0.75, z + s * 0.12), V(x + dx, T1 + 0.75, z - s * 0.2), 0.025, steel); cyl(V(x + dx, T1 + 0.75, z - s * 0.2), V(x + dx, T1, z - s * 0.35), 0.025, steel); }
 
-  // ===== the 10 m diving tower on the west edge of the diving pool: white concrete column, stair core behind, platforms
-  // at 1, 3, 5, 7.5 and 10 m projecting over the water, steel railings
-  const concrete = new THREE.MeshLambertMaterial({ color: '#e4e3dd' }), dzc = (DV.z0 + DV.z1) / 2, xe = DV.x0;
-  box(xe - 1.2, T1 + 5.2, dzc, 2.0, 10.4, 3.2, concrete);                         // main column
-  box(xe - 3.6, T1 + 4.6, dzc, 2.8, 9.2, 3.0, concrete);                          // stair core
-  for (let y = 1.2; y < 9; y += 1.2) box(xe - 5.02, T1 + y, dzc + 0.9, 0.04, 0.5, 0.5, '#59636a', 0, false);   // stair-core slits
-  const plats = [[10, 6.2, 2.6, 0], [7.5, 5.0, 2.2, -1.1], [5, 4.6, 2.2, 1.1], [3, 3.8, 1.6, -1.0], [1, 3.4, 1.6, 1.0]];
-  for (const [h, len, wid, dz] of plats) { const z = dzc + dz, y = T1 + h;
-    box(xe + (len - 2.2) / 2, y - 0.14, z, len + 2.2, 0.28, wid, concrete);
-    box(xe + len - 0.1, y - 0.42, z, 0.2, 0.28, wid, concrete);                // nose
-    if (h >= 3) for (const s of [-1, 1]) { const zz = z + s * (wid / 2 - 0.06);
-      cyl(V(xe - 1, y + 1.0, zz), V(xe + len - 0.6, y + 1.0, zz), 0.03, steel); cyl(V(xe - 1, y + 0.5, zz), V(xe + len - 0.6, y + 0.5, zz), 0.02, steel);
-      for (let x = xe - 1; x < xe + len - 0.5; x += 1.2) cyl(V(x, y, zz), V(x, y + 1.0, zz), 0.025, steel); }
-    // thin blue anti-slip mat on the platform
-    box(xe + len / 2, y + 0.005, z, len - 0.6, 0.01, wid - 0.3, '#3f78b3', 0, false);
+  // ===== the 10 m diving tower on the west edge of the diving pool ("Badezentrum Sindelfingen 10/11", "diving tower and
+  // springboards, 2016" on Commons; its shadow on the aerial photo): a slim white A-frame in a plane along the pool edge,
+  // a vertical column and a long leaning strut meeting in a point about 17.5 m up, and platforms sticking out towards
+  // the water from both: 10 m right of the column, 7.5 m left of the strut, 5 m between them, two 3 m platforms low
+  // down left and right (blue boards), steel stair flights behind the frame, steel railings. All walkable (DIVE):
+  // walk off a front edge to jump, Space jumps, Shift for a header.
+  const concrete = new THREE.MeshLambertMaterial({ color: '#e4e3dd' }), towerWhite = new THREE.MeshLambertMaterial({ color: '#f4f6f7', emissive: '#7d8286' });   // (a little self-light: painted white concrete reads white in the shade too)
+  { const xF = DV.x0 - 2.7, zc = -943.5, W = (u, y, n) => V(xF + n, T1 + y, zc - u);
+    const boxL = (u0, u1, y0, y1, n0, n1, mat, cast = true) => box(xF + (n0 + n1) / 2, T1 + (y0 + y1) / 2, zc - (u0 + u1) / 2, n1 - n0, y1 - y0, u1 - u0, mat, 0, cast);
+    const mem = (ua, ya, ub, yb, w, d, mat) => {                         // a slanted member in the frame plane (u-y), w wide, d deep
+      const a = W(ua, ya, 0), b = W(ub, yb, 0), dir = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.BoxGeometry(d, dir.length(), w), mat);
+      m.position.copy(a).addScaledVector(dir, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); m.castShadow = true; m.receiveShadow = true; scene.add(m); };
+    const rail = (ua, na, ub, nb, ya, yb = ya) => {                       // steel railing from (ua, na) to (ub, nb), 1 m high
+      const L = Math.hypot(ub - ua, nb - na), k = Math.max(1, Math.round(L / 1.2));
+      cyl(W(ua, ya + 1.1, na), W(ub, yb + 1.1, nb), 0.04, railM); cyl(W(ua, ya + 0.55, na), W(ub, yb + 0.55, nb), 0.028, railM);
+      for (let i = 0; i <= k; i++) { const t = i / k, u = ua + (ub - ua) * t, n = na + (nb - na) * t, y = ya + (yb - ya) * t; cyl(W(u, y, n), W(u, y + 1.1, n), 0.032, railM); } };
+    const railM = new THREE.MeshLambertMaterial({ color: '#d3d8dc', emissive: '#1e2124' });
+    // frame: column, strut, the low leg under the right 3 m platform, a plinth beam along the ground
+    const H = 17.6;
+    mem(0, -0.3, 0, H, 0.75, 1.5, towerWhite);
+    mem(-6.6, -0.3, -0.25, H - 0.1, 0.55, 1.5, towerWhite);   // (narrower: slanted, it reads as wide as the column)
+    mem(0.35, 0.1, 4.6, 2.8, 0.6, 1.3, towerWhite);
+    boxL(-7.3, 4.9, -0.2, 0.35, -0.8, 0.8, towerWhite);
+    // round blue discs on the front of the column and the strut (the photos show them as blue dots)
+    const dotM = new THREE.MeshLambertMaterial({ color: '#4aa3e0', emissive: '#10283a' });
+    for (const [u, y] of [[0, 2.2], [0, 6.6], [0, 12.4], [-6.6 + 6.35 * 3.4 / 17.6, 3.4], [-6.6 + 6.35 * 8.6 / 17.6, 8.6], [-6.6 + 6.35 * 13.8 / 17.6, 13.8]]) {
+      const d = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), dotM); d.position.copy(W(u, y, 0.77)); d.rotation.y = Math.PI / 2; scene.add(d); }
+    // platforms: [height, u0, u1, front n]; all reach back to n = -2.4 (behind the frame, where the stairs arrive)
+    const NB = -2.4, PL = [[10, -2.4, 4.2, 4.2, 0.9], [7.5, -7.4, -3.6, 4.0, -4.4], [5, -4.6, 0.4, 4.0, -0.9], [3, -9.8, -5.0, 3.6, -6.0], [3, 3.0, 6.4, 3.6, 4.3]];   // [y, u0, u1, front, bracket u]
+    for (const [y, u0, u1, f, su] of PL) {
+      boxL(u0, u1, y - 0.25, y, NB, f, towerWhite);                            // thin white plate
+      // tapered bracket under the platform where it hangs on the column / strut
+      const bw = Math.min(1.0, (u1 - u0) / 3), bf = y === 10 ? 0.3 : 0.55, bd = y === 10 ? 0.7 : 1.0;
+      { const a = su - bw / 2, b = su + bw / 2, yt = y - 0.24, P = [];             // a wedge: deep at the frame, thinning out to the front
+        const q = (u, yy, n) => { const v = W(u, yy, n); return [v.x, v.y, v.z]; }, A = [q(a, yt, -0.8), q(a, yt, f * bf), q(a, yt - bd, -0.8)], B = [q(b, yt, -0.8), q(b, yt, f * bf), q(b, yt - bd, -0.8)];
+        for (const t of [[A[0], A[2], A[1]], [B[0], B[1], B[2]], [A[0], A[1], B[1]], [A[0], B[1], B[0]], [A[1], A[2], B[2]], [A[1], B[2], B[1]], [A[2], A[0], B[0]], [A[2], B[0], B[2]]]) for (const v of t) P.push(...v);
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+        const m = new THREE.Mesh(g, towerWhite); m.material.side = THREE.DoubleSide; m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+      // railings: back edge, both sides (open at the back band, where the stairs come in), none at the front
+      rail(u0 + 0.05, NB + 0.05, u1 - 0.05, NB + 0.05, y);
+      for (const u of [u0 + 0.05, u1 - 0.05]) rail(u, -1.2, u, f - 0.5, y);
+      DIVE.surf.push({ u0, u1, n0: NB, n1: f, y });
+      if (y === 3) {                                                       // blue board sticking out over the water
+        const bu = (u0 + u1) / 2 + (u0 < 0 ? -0.6 : 0.6);
+        boxL(bu - 0.3, bu + 0.3, y + 0.02, y + 0.1, f - 2.4, f + 1.4, '#2d6fb8');
+        boxL(bu - 0.3, bu + 0.3, y - 0.3, y + 0.02, f - 2.4, f - 2.0, '#9aa3a8');
+      }
+    }
+    // stair flights behind the frame: [u at the foot, height, u at the top, height]
+    const SB0 = -2.35, SB1 = -1.35, FL = [[-13.0, 0, -9.6, 3], [-7.0, 3, -4.4, 5], [-1.2, 5, -3.8, 7.5], [-6.6, 7.5, -2.2, 10], [9.6, 0, 6.2, 3]];
+    const treadM = new THREE.MeshLambertMaterial({ color: '#c3c9cd', emissive: '#15181a' });
+    for (const [ua, ya, ub, yb] of FL) {
+      const n = Math.ceil((yb - ya) / 0.21), s = Math.sign(ub - ua);
+      for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, u = ua + (ub - ua) * t, y = ya + (yb - ya) * t; boxL(u - 0.15, u + 0.15, y - 0.04, y, SB0, SB1, treadM, false); }
+      for (const nn of [SB0 - 0.03, SB1 + 0.03]) { cyl(W(ua, ya - 0.15, nn), W(ub, yb - 0.15, nn), 0.08, railM); rail(ua, nn, ub, nn, ya, yb); }
+      DIVE.surf.push({ ua: ua - s * 0.05, ya, ub: ub + s * 0.15, yb, n0: SB0, n1: SB1 });
+    }
+    DIVE.surf.push({ u0: -13.3, u1: -12.8, n0: SB0, n1: SB1, y: 0 }, { u0: 9.4, u1: 9.9, n0: SB0, n1: SB1, y: 0 });
+    Object.assign(DIVE, { on: true, xF, zc, base: T1, edgeX: DV.x0 - 0.3, box: [xF - 2.6, zc - 10, xF + 5.5, zc + 13.5], pool: DV, water: T1 - 0.12 });
+    addCircle(xF, zc, 0.6);
   }
-  for (const s of [-1, 1]) cyl(V(xe - 1.2, T1 + 10.0, dzc + s * 1.6), V(xe - 1.2, T1 + 11.0, dzc + s * 1.6), 0.03, steel);
-  addCircle(xe - 2.4, dzc, 2.6);
   // two springboards (1 m and 3 m) on the north edge, pointing south over the pool
   for (const [x, h] of [[DV.x0 + 15, 1], [DV.x0 + 20.5, 3]]) { const z = DV.z0;
     box(x, T1 + h / 2 - 0.1, z - 1.3, 0.9, h - 0.2, 1.4, concrete);
@@ -4526,23 +4605,67 @@ function freibadSindelfingen() {
     cyl(V(x, y, z), V(x, y + 2.3, z), 0.035, white);
     const c = new THREE.Mesh(new THREE.ConeGeometry(1.4, 0.55, 8, 1, true), new THREE.MeshLambertMaterial({ color: umb[k], side: THREE.DoubleSide })); c.position.set(x, y + 2.25, z); c.castShadow = true; scene.add(c); });
 
-  // ===== the tube slide down the hill north of the diving pool into a small landing pool
-  { const pts = [[905, -992], [899.5, -987], [910, -981], [899.5, -975], [909, -970], [905, -965.5]];
-    const yTop = terrH(905, -992) + 3.2, yEnd = T1 + 0.4, P = [];
-    pts.forEach(([x, z], i) => { const t = i / (pts.length - 1), y = Math.max(yTop + (yEnd - yTop) * t, terrH(x, z) + 0.9); P.push(V(x, y, z)); });
-    const curve = new THREE.CatmullRomCurve3(P, false, 'centripetal');
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, 0.55, 14, false), new THREE.MeshPhongMaterial({ color: '#f08a1c', shininess: 60, side: THREE.DoubleSide }));
-    tube.castShadow = true; scene.add(tube);
-    for (let t = 0.04; t < 0.97; t += 0.06) { const p = curve.getPoint(t), gy = terrH(p.x, p.z); if (p.y - gy > 0.7) cyl(V(p.x, gy, p.z), V(p.x, p.y - 0.5, p.z), 0.09, steel); }
-    // start tower at the top of the hill
-    const [sx, sz] = pts[0], sy = terrH(sx, sz);
-    box(sx, sy + 1.5, sz - 1.6, 3.0, 3.0, 2.2, concrete); box(sx, sy + 3.05, sz - 0.9, 3.4, 0.15, 3.6, concrete);
-    for (const s of [-1, 1]) cyl(V(sx + s * 1.6, sy + 3.1, sz - 2.6), V(sx + s * 1.6, sy + 4.1, sz - 2.6), 0.03, steel);
-    cyl(V(sx - 1.6, sy + 4.1, sz - 2.6), V(sx + 1.6, sy + 4.1, sz - 2.6), 0.03, steel);
-    addCircle(sx, sz - 1.6, 1.8);
-    // landing pool where the tube ends
+  // ===== the long slide down the hill north of the diving pool into a small landing pool ("Badezentrum Sindelfingen
+  // 14/15" on Commons, its light-blue line on the aerial photo): an open half-pipe chute in light blue, lying low on short
+  // steel legs along the grass, switching back and forth down the slope; the first metres from the start pad are a closed
+  // darker-blue tube. Walk into the start to ride it (slideRide).
+  { const C = SLIDE_PATH;
+    const Y = C.map(([x, z], i) => i === C.length - 1 ? Math.max(T1, tMinMax(rect(901, -968, 909, -962))[1] + 0.3) - 0.12 + 0.12 : terrH(x, z) + 0.3);
+    Y[0] += 1.6; Y[1] += 1.0; Y[2] += 0.45;                               // the start stands on a 1.6 m platform, so the ride gets going at once
+    for (let i = 1; i < Y.length; i++) Y[i] = Math.min(Y[i], Y[i - 1] - 0.1);
+    const curve = new THREE.CatmullRomCurve3(C.map(([x, z], i) => V(x, Y[i], z)), false, 'centripetal'), L = curve.getLength(), r = 0.55;
+    const frame = (t) => { const p = curve.getPointAt(t), T = curve.getTangentAt(t), R = new THREE.Vector3().crossVectors(T, V(0, 1, 0)).normalize(), U = new THREE.Vector3().crossVectors(R, T).normalize(); return { p, T, R, U }; };
+    // a swept surface: profile angles th0..th1 (0 = the bottom of the trough) at radius rr, from s0 to s1 metres along
+    const sweep = (s0, s1, th0, th1, rr, nTh, mat) => {
+      const nS = Math.ceil((s1 - s0) / 0.25), pos = [], idx = [];
+      for (let i = 0; i <= nS; i++) { const { p, R, U } = frame(Math.min(1, (s0 + (s1 - s0) * i / nS) / L)), c = p.clone().addScaledVector(U, r);
+        for (let j = 0; j <= nTh; j++) { const th = th0 + (th1 - th0) * j / nTh, q = c.clone().addScaledVector(R, Math.sin(th) * rr).addScaledVector(U, -Math.cos(th) * rr); pos.push(q.x, q.y, q.z); } }
+      for (let i = 0; i < nS; i++) for (let j = 0; j < nTh; j++) { const a = i * (nTh + 1) + j, b = a + nTh + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m; };
+    const lightBlue = new THREE.MeshPhongMaterial({ color: '#63bcf0', emissive: '#0f2a3c', specular: 0x6a7a84, shininess: 70, side: THREE.DoubleSide }), rimBlue = new THREE.MeshPhongMaterial({ color: '#9fd4f5', emissive: '#18303e', shininess: 60 });
+    const darkBlue = new THREE.MeshPhongMaterial({ color: '#2f6fc0', specular: 0x56606a, shininess: 60, side: THREE.DoubleSide });
+    const TH = 1.85, TUBE = 5.0;                                          // open chute: +-106 degrees from the bottom
+    sweep(0, TUBE + 0.05, -Math.PI, Math.PI, r, 28, darkBlue);            // closed start tube
+    sweep(TUBE, L, -TH, TH, r, 22, lightBlue);
+    sweep(TUBE, L, -TH, TH, r + 0.05, 22, lightBlue);                     // outer skin (wall thickness)
+    for (const sd of [-1, 1]) {                                           // rolled rims along both top edges
+      const P = []; for (let s = TUBE; s <= L; s += 0.5) { const { p, R, U } = frame(s / L); P.push(p.clone().addScaledVector(U, r).addScaledVector(R, Math.sin(TH * sd) * (r + 0.025)).addScaledVector(U, -Math.cos(TH) * (r + 0.025))); }
+      const rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), P.length * 2, 0.05, 6, false), rimBlue); rim.castShadow = true; scene.add(rim); }
+    // a film of water running down the bottom
+    const film = sweep(TUBE, L, -0.45, 0.45, r - 0.012, 6, new THREE.MeshPhongMaterial({ color: 0xdff4ff, specular: 0xffffff, shininess: 200, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }));
+    film.castShadow = false; film.renderOrder = 3;
+    // short grey steel legs with a saddle under the chute
+    const legM = new THREE.MeshLambertMaterial({ color: "#9aa0a5" });
+    for (let s = 1.2; s < L - 1.0; s += 2.2) { const { p, R } = frame(s / L), gy = Math.min(terrH(p.x, p.z), fbGround(p.x, p.z) ?? 1e9);
+      if (p.y - gy < 0.15) continue;
+      for (const sd of [-1, 1]) cyl(V(p.x + R.x * 0.3 * sd, gy - 0.1, p.z + R.z * 0.3 * sd), V(p.x + R.x * 0.3 * sd, p.y + 0.1, p.z + R.z * 0.3 * sd), 0.07, legM);
+      cyl(V(p.x - R.x * 0.42, p.y + 0.02, p.z - R.z * 0.42), V(p.x + R.x * 0.42, p.y + 0.02, p.z + R.z * 0.42), 0.06, legM); }
+    // start pad at the top of the hill, with a railing round its back
+    const f0 = frame(0), sx = f0.p.x - f0.T.x * 1.6, sz = f0.p.z - f0.T.z * 1.6, sy = terrH(sx, sz);
+    { const py = Math.max(sy, f0.p.y - 0.15);                            // start platform: a steel-framed deck on four legs
+      box(sx, py - 0.1, sz, 3.0, 0.2, 3.0, '#9aa3a8', Math.atan2(f0.T.x, f0.T.z));
+      for (const [a, b] of [[-1.35, -1.35], [-1.35, 1.35], [1.35, -1.35], [1.35, 1.35]]) { const x = sx + f0.T.x * a + f0.R.x * b, z = sz + f0.T.z * a + f0.R.z * b; cyl(V(x, terrH(x, z) - 0.1, z), V(x, py - 0.15, z), 0.07, steel); } }
+    const padY = Math.max(sy, f0.p.y - 0.15), ry = Math.atan2(f0.T.x, f0.T.z);
+    for (const [a, b] of [[[-1.4, -1.4], [-1.4, -0.5]], [[-1.4, 0.5], [-1.4, 1.4]], [[-1.4, 1.4], [0.6, 1.4]], [[-1.4, -1.4], [0.6, -1.4]]]) {
+      const P = (q) => V(sx + f0.T.x * q[0] + f0.R.x * q[1], padY + 1.0, sz + f0.T.z * q[0] + f0.R.z * q[1]);
+      cyl(P(a), P(b), 0.03, steel); for (const q of [a, b]) { const t = P(q); cyl(V(t.x, t.y - 1.0, t.z), t, 0.03, steel); } }
+    // steel steps up the back of the start platform
+    const nSt = Math.max(1, Math.round((padY - sy) / 0.2));
+    for (let k = 0; k < nSt; k++) { const d = 1.5 + (nSt - k) * 0.3; box(sx - f0.T.x * d, sy + (k + 1) * (padY - sy) / nSt - 0.03, sz - f0.T.z * d, 1.0, 0.06, 0.3, '#8d969b', ry); }
+    for (const sd of [-0.55, 0.55]) { const a = V(sx - f0.T.x * (1.5 + nSt * 0.3 + 0.15) + f0.R.x * sd, sy, sz - f0.T.z * (1.5 + nSt * 0.3 + 0.15) + f0.R.z * sd), b = V(sx - f0.T.x * 1.5 + f0.R.x * sd, padY, sz - f0.T.z * 1.5 + f0.R.z * sd);
+      cyl(a, b, 0.05, steel); cyl(V(a.x, a.y + 1.0, a.z), V(b.x, b.y + 1.0, b.z), 0.03, steel); cyl(a, V(a.x, a.y + 1.0, a.z), 0.03, steel); }
+    // the ride starts when you walk up to the foot of those steps, facing the slide
+    const foot = 1.5 + nSt * 0.3 + 0.6;
+    Object.assign(SLIDE, { on: true, curve, L, x0: sx - f0.T.x * foot, z0: sz - f0.T.z * foot, g0: sy, h0: ry, tube: TUBE });
+    // landing pool where the chute ends
     const T4 = Math.max(T1, tMinMax(rect(901, -968, 909, -962))[1] + 0.3);
     terrace(rect(899, -970, 911, -960), [{ name: 'landing' }], T4);
+    { // small water mushroom beside the landing pool (blue cap, curtain of water)
+      const x = 909.8, z = -961.5, cap = new THREE.Mesh(new THREE.SphereGeometry(1.1, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), new THREE.MeshLambertMaterial({ color: '#3d8fd6' }));
+      cap.scale.y = 0.45; cap.position.set(x, T4 + 2.0, z); scene.add(cap); cyl(V(x, T4, z), V(x, T4 + 2.0, z), 0.09, white);
+      const cur = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 2.0, 24, 1, true), new THREE.MeshPhongMaterial({ color: 0xcfeefc, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, shininess: 120 }));
+      cur.position.set(x, T4 + 1.0, z); cur.renderOrder = 3; scene.add(cur); addCircle(x, z, 0.3); }
   }
 }
 // ---- Grundschule Königsknoll (LGL spAqO + low wing spCeF), one of Oskar's places. Reference (viewed, not saved): Google
@@ -6834,14 +6957,19 @@ function update(dt) {
   carCarCollisions();
   updateFallingTrees(dt);
   // on foot
-  if (player.mode === 'foot') {
+  if (player.mode === 'foot' && player.slide) slideRide(dt);
+  else if (player.mode === 'foot') {
     const run = keys.ShiftLeft || keys.ShiftRight;
     player.h -= inp.steer * 2.8 * dt;
     const wl0 = waterLevel(player.x, player.z), pdep = wl0 === null ? 0 : Math.max(0, wl0 - (player.gy ?? 0));
     const sp = (inp.throttle > 0 ? (run ? 8 : 4.2) : inp.throttle < 0 ? -2 : 0) * (1 - Math.min(0.65, pdep * 0.6));   // wading is slow
+    const ox = player.x, oz = player.z;
     player.x += Math.sin(player.h) * sp * dt; player.z += Math.cos(player.h) * sp * dt;
     if (pdep > 0.05) { const f = streamFlow(player.x, player.z); if (f) { const k = Math.min(1, pdep / 0.6); player.x += f[0] * k * dt; player.z += f[1] * k * dt; } }   // the current carries you
     let r = collide(player.x, player.z, 0.4); player.x = r.x; player.z = r.z;
+    // diving tower railings: up on the tower you can only step off a front edge (over the water), not off the sides
+    if (DIVE.on && !player.fall && player.gy > DIVE.base + 0.5 && player.x < DIVE.edgeX && groundAt(player.x, player.z, player.gy + 2) < player.gy - 0.6) { player.x = ox; player.z = oz; }
+    if (SLIDE.on && !player.fall && sp > 0 && Math.hypot(player.x - SLIDE.x0, player.z - SLIDE.z0) < 1.3 && Math.abs(player.gy - SLIDE.g0) < 1.5 && Math.cos(player.h - SLIDE.h0) > 0.3) { player.slide = { s: 0, v: 1.5 }; showMsg('Wuuusch!', 900, '#9fd8ff'); }
     for (const c of cars) for (const o of [1.25, -1.25]) {
       const cx = c.x + Math.sin(c.h) * o, cz = c.z + Math.cos(c.h) * o;
       const dx = player.x - cx, dz = player.z - cz, d = Math.hypot(dx, dz);
@@ -6854,13 +6982,34 @@ function update(dt) {
     const deep = player.depth > 1.25;
     player.swim = (player.swim || 0) + ((deep && sp !== 0 ? 1 : 0) - (player.swim || 0)) * Math.min(1, dt * 4);
     const sw = player.swim, bob = Math.sin(performance.now() / 500) * 0.04;
-    const by = deep ? wl - 1.25 + 0.86 * sw + bob : player.gy;                // swimming: the back just at the surface
+    player.plunge = Math.max(0, (player.plunge || 0) - dt * 1.6);
+    const by = (deep ? wl - 1.25 + 0.86 * sw + bob : player.gy) - player.plunge;   // swimming: the back just at the surface
     const pj = trampolineJump(dt);
-    player.y = by + pj;
+    // falling (off the diving tower, a wall, the end of the slide): gravity instead of snapping down. Space on the tower
+    // jumps; run (Shift) off the edge for a header, otherwise feet first.
+    if (player.fy === undefined || player.gyUnknown || player.footF !== frameNo - 1) { player.fy = by; player.fv = 0; player.fall = null; }   // (fresh on foot: no stale height)
+    player.footF = frameNo;
+    if (keys.Space && !player.fall && DIVE.on && player.gy > DIVE.base + 0.5 && !deep) { player.fv = 3.4; player.fy += 0.02; }
+    if (player.fy > by + 0.3 || player.fv > 0 || player.fall) {
+      if (!player.fall) player.fall = { h0: player.fy, t: 0, head: run && sp > 0 };
+      player.fall.t += dt; player.fv -= 9.81 * dt; player.fy += player.fv * dt;
+      if (player.fy <= by) {
+        const v = -player.fv, hgt = player.fall.h0 - by;
+        if (wl !== null && player.depth > 0.3) { splash(player.x, wl + 0.02, player.z, 0, 0, Math.min(220, 30 + v * 12), 2 + v * 0.35, 0.8 + v * 0.08, 1.2); ripple(player.x, player.z, Math.min(3, 0.8 + v * 0.15)); if (deep) player.plunge = Math.min(2.6, v * 0.2);
+          if (hgt > 6) showMsg('Platsch! ' + Math.round(hgt) + ' m', 1400, '#9fd8ff'); }
+        player.fy = by - (deep ? player.plunge : 0); player.fv = 0; player.fall = null;
+      }
+    } else { player.fy = by; player.fv = 0; }
+    player.y = player.fy + pj;
     player.mesh.position.set(player.x, 0, player.z); player.mesh.rotation.y = player.h;
     { const mdl = player.mesh.children[0], sh = player.mesh.children[1]; mdl.rotation.x = sw * 1.47; mdl.rotation.y = Math.sin(player.phase * 0.7) * 0.4 * sw; mdl.position.z = -0.85 * sw; if (sh) sh.visible = player.depth < 0.3; }
-    if (deep && sp !== 0) animateWalker(player.mesh, player.phase, false, false, 0, dt, false, by);   // crawl: lying flat, legs together, the body rolls from side to side
-    else animateWalker(player.mesh, player.phase, sp !== 0 && !pj, false, pj, dt, sp > 5, by);
+    if (player.fall) {                                                          // in the air: arms up, a header tips over head first
+      const mdl = player.mesh.children[0], a = player.fall.head ? Math.min(2.9, player.fall.t * 3.2) : 0;
+      mdl.rotation.x = a; mdl.rotation.y = 0; mdl.position.y = 0.9 - 0.9 * Math.cos(a); mdl.position.z = -0.9 * Math.sin(a);
+      animateWalker(player.mesh, player.phase, false, false, 0, dt, false, player.y);
+    } else { player.mesh.children[0].position.y = 0;
+      if (deep && sp !== 0) animateWalker(player.mesh, player.phase, false, false, 0, dt, false, player.y);   // crawl: lying flat, legs together, the body rolls from side to side
+      else animateWalker(player.mesh, player.phase, sp !== 0 && !pj, false, pj, dt, sp > 5, player.fy); }
     waterFx(player, Math.abs(sp), wl, dt, true);
   }
   frameNo++;
@@ -7050,6 +7199,9 @@ async function init(real, token) {
 const DEV_CLASSES = ['none', 'lawn', 'meadow', 'green crop', 'stubble', 'bush', 'hedge', 'flowerbed', 'forest floor', 'garden', 'under tree', 'sports turf', 'maize', 'water lilies'];
 const __dev = (window.__dev = {
   get scene() { return scene; },
+  circlesNear(x, z, r = 5) { return circles.filter((c) => Math.hypot(c[0] - x, c[1] - z) < r + c[2]); },   // collision circles (trees, posts) near a point
+  collide(x, z, r = 0.4) { const q = collide(x, z, r); return { x: q.x, z: q.z, hit: q.hit, tree: q.tree }; },
+  segsAt(x, z, r = 1) { return segs.map((g, i) => [i, g]).filter(([, g]) => { const dx = g[2] - g[0], dz = g[3] - g[1], t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(g[0] + dx * t - x, g[1] + dz * t - z) < r; }).map(([i, g]) => [i, ...g.map((v) => +v.toFixed(1))]); },
   segsNear(x, z, r = 5) { return segs.filter((g) => Math.hypot((g[0] + g[2]) / 2 - x, (g[1] + g[3]) / 2 - z) < r).length; },   // collision walls near a point
   lglId(id) { const i = LGL.list.findIndex((o) => o.id === id); return i < 0 ? null : { i, c: LGL.list[i].c, custom: CUSTOM.has(i), h: LGL.list[i].t - LGL.list[i].g, fp: LGL.list[i].fp }; },
   roadsNear(x, z, r = 40) { const o = {}; for (const rd of CITY.roads) for (const p of rd.pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < r) { const k = (rd.n || '') + '|' + rd.t; if (!(k in o) || d < o[k][0]) o[k] = [+d.toFixed(1), p.map((v) => +v.toFixed(1))]; } } return o; },
