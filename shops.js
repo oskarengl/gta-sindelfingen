@@ -2260,7 +2260,8 @@ const CUSTOM = {
   salva(env, spec) {
     const { THREE, terrH, addCircle, scene } = env, grp = new THREE.Group(); scene.add(grp);
     const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
-    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    // flip: the wall it was placed against (a demolished block, see GONE in city.html) is gone, so the hatch faces the open square
+    const fl = spec.flip ? -1 : 1, nx = wl.nx * fl, nz = wl.nz * fl, tx = nz, tz = -nx, M = (c) => new THREE.MeshLambertMaterial({ color: c });
     const c0 = [spec.at[0] + nx * 2.2, spec.at[1] + nz * 2.2], y = terrH(c0[0], c0[1]), ry = Math.atan2(nx, nz);
     const t = new THREE.Group(); t.position.set(c0[0], y, c0[1]); t.rotation.y = ry;   // local +z = facing away from wall
     const body = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.0, 2.2), M('#1c1d1f')); body.position.y = 1.35; t.add(body);
@@ -2564,7 +2565,7 @@ export const SHOPS = [
   { name: 'Indian Palace', custom: 'indianpalace', at: [576.9, 4.5], len: 9, h: 3.4, hand: true },
   {"name": "klein imbiss", "sign": "klein imbiss", "sub": "", "at": [-205.1, 583.2], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#b32a1e", "text": "#fff6e0", "glass": ["#f1d49a", "#c9a060", "#6a4a2a"], "tableCol": "#d9d6cc", "chairCol": "#2a2c2f", "tables": 0},
   {"name": "CELEBRE", "sign": "CELEBRE", "sub": "", "at": [-148.1, 110.2], "len": 9, "h": 3.4, "frame": "#141516", "glassFrame": "#141516", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Arial, sans-serif", "fascia": "#1c1d1f", "text": "#f4ecd8", "glass": ["#e8c88e", "#c49a62", "#7a5a38"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
-  { name: "Salva's Curry-Truck", custom: 'salva', at: [-147.5, 195.3], len: 5 },
+  { name: "Salva's Curry-Truck", custom: 'salva', at: [-147.5, 195.3], len: 5, flip: true },
   {"name": "'s Café", "sign": "'s Café", "sub": "", "at": [-143.1, -7.7], "len": 9, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#2b2f31", "glow": 0.8, "signH": 0.7, "bayW": 2.8, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Georgia, serif", "fascia": "#2d3b34", "text": "#f4ecd8", "glass": ["#e0b980", "#b98f58", "#6a4e32"], "tableCol": "#b08a5a", "chairCol": "#2c4f4a", "tables": 0},
   { name: 'Ōsaka Ramen & Sushi', custom: 'osaka', cover: true, at: [-220.7, 105.0], len: 6 },
   { name: 'Sehne Familienbäcker (Untere Vorstadt)', custom: 'sehnefront', hand: true, at: [-133.6, 149.4], len: 9, h: 3.6 },
