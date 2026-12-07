@@ -1774,16 +1774,16 @@ const CUSTOM = {
     bays.forEach((b, i) => {
       const cx = u + b.w / 2;
       if (b.k === 'win') {
-        const tex = canvasTex(THREE, b.w, 2.5, 70, (g) => { R(g, 0, 0, b.w, 2.5, RED); const gr = g.createLinearGradient(0, 2.5, 0, 0); gr.addColorStop(0, '#efdccb'); gr.addColorStop(1, '#e2cbb8'); R(g, 0.1, 0.1, b.w - 0.1, 2.4, gr); R(g, 0.1, 1.9, b.w - 0.1, 2.4, '#e9dfcf');
-          const n = Math.max(1, Math.round(b.w / 1.3)); for (let k = 0; k < n; k++) manq(g, 0.1 + (k + 0.5) * (b.w - 0.2) / n, 0.5, 2.0, ['#e9c6c9', '#f3e3d3', '#d9a9b0'][(i + k) % 3]);
+        const tex = canvasTex(THREE, b.w, 2.5, 70, (g) => { R(g, 0, 0, b.w, 2.5, RED); const gr = g.createLinearGradient(0, 2.5, 0, 0); gr.addColorStop(0, '#d9b0a8'); gr.addColorStop(1, '#c98f94'); R(g, 0.1, 0.1, b.w - 0.1, 2.4, gr); R(g, 0.1, 1.9, b.w - 0.1, 2.4, '#e9dfcf');
+          const n = Math.max(1, Math.round(b.w / 1.3)); for (let k = 0; k < n; k++) manq(g, 0.1 + (k + 0.5) * (b.w - 0.2) / n, 0.5, 2.0, ['#f7e9e4', '#fbf3ec', '#f2dcd8'][(i + k) % 3]);
           g.fillStyle = 'rgba(255,255,255,0.15)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.8, 0.1); g.lineTo(0.2, 2.4); g.lineTo(0.1, 2.4); g.fill(); });
         put(new THREE.Mesh(new THREE.PlaneGeometry(b.w, 2.5), new THREE.MeshLambertMaterial({ map: tex })), cx, 0.2, 1.65);
         put(new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.1, 0.3, 0.2), M('#e8e5dd')), cx, 0.14, 0.3);                         // plinth
       } else {
         put(new THREE.Mesh(new THREE.BoxGeometry(b.w, 2.7, 0.16), M(RED)), cx, 0.0, 1.55);                                      // door reveal frame
         put(new THREE.Mesh(new THREE.PlaneGeometry(b.w - 0.3, 2.45), new THREE.MeshLambertMaterial({ map: canvasTex(THREE, b.w - 0.3, 2.45, 60, (g) => { const W = b.w - 0.3; R(g, 0, 0, W, 2.45, RED); const gr = g.createLinearGradient(0, 2.45, 0, 0); gr.addColorStop(0, '#6e7c86'); gr.addColorStop(1, '#2e363c'); R(g, 0.07, 0.07, W / 2 - 0.04, 2.3, gr); R(g, W / 2 + 0.04, 0.07, W - 0.07, 2.3, gr); R(g, 0.07, 2.3, W - 0.07, 2.4, RED); R(g, W / 2 - 0.2, 1.0, W / 2 - 0.15, 1.2, '#d8d8d8'); R(g, W / 2 + 0.15, 1.0, W / 2 + 0.2, 1.2, '#d8d8d8'); }) })), cx, 0.12, 1.4);
-        put(new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.6, 0.12, 1.1), M(WH)), cx, 0.65, 2.95);                               // canopy slab
-        put(new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.6, 0.05, 0.05), M(RED)), cx, 1.2, 2.88);                              // red leading edge
+        put(new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.3, 0.1, 0.4), M('#5a1626')), cx, 0.3, 2.98);                           // shallow awning under the fascia
+        put(new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.3, 0.06, 0.04), M(RED)), cx, 0.5, 2.92);                               // red leading edge
       }
       u += b.w + PIL;
       if (i < bays.length - 1) put(new THREE.Mesh(new THREE.BoxGeometry(PIL, 3.2, 0.3), M(WH)), u - PIL / 2, 0.15, 1.6);      // white pilaster
@@ -1791,10 +1791,10 @@ const CUSTOM = {
     // sign board with serif lowercase wordmark across the upper front
     put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.95, 0.22), new THREE.MeshLambertMaterial({ color: BUR, emissive: BUR, emissiveIntensity: 0.25 })), len / 2, 0.12, 3.5);   // same lift as the logo plane
     put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.25), M(RED)), len / 2, 0.14, 3.02);
-    const lg = canvasTex(THREE, 5.6, 0.9, 90, (g) => { R(g, 0, 0, 5.6, 0.9, BUR); g.save(); g.scale(1, -1); g.fillStyle = CRM; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold italic 0.66px Georgia, "Times New Roman", serif'; g.fillText('mieder müller', 3.3, -0.45); g.restore();
-      g.strokeStyle = CRM; g.lineWidth = 0.05; g.beginPath(); g.arc(0.42, 0.66, 0.07, Math.PI, 2.2 * Math.PI); g.moveTo(0.48, 0.62); g.lineTo(0.42, 0.55); g.lineTo(0.12, 0.3); g.lineTo(0.72, 0.3); g.lineTo(0.42, 0.55); g.stroke(); });
-    put(new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.9), new THREE.MeshLambertMaterial({ map: lg, emissive: '#ffffff', emissiveMap: lg, emissiveIntensity: 0.25 })), len - 3.4, 0.25, 3.5);
-    for (const uu of [0.1, len - 0.1]) put(new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.0, D + 0.3), M(WH)), uu, -D / 2 + 0.05, 2.0);   // side returns to the wall
+    const lg = canvasTex(THREE, 5.6, 0.9, 90, (g) => { R(g, 0, 0, 5.6, 0.9, BUR); g.save(); g.scale(1, -1); g.fillStyle = CRM; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold italic 0.56px Georgia, "Times New Roman", serif'; g.fillText('mieder müller', 3.05, -0.45); g.restore();
+      g.strokeStyle = CRM; g.lineWidth = 0.05; g.beginPath(); g.arc(0.72, 0.66, 0.07, Math.PI, 2.2 * Math.PI); g.moveTo(0.78, 0.62); g.lineTo(0.72, 0.55); g.lineTo(0.42, 0.3); g.lineTo(1.02, 0.3); g.lineTo(0.72, 0.55); g.stroke(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.9), new THREE.MeshLambertMaterial({ map: lg, emissive: '#ffffff', emissiveMap: lg, emissiveIntensity: 0.25 })), len / 2, 0.25, 3.5);
+    for (const uu of [0.1, len - 0.1]) put(new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.95, D + 0.3), M(WH)), uu, -D / 2 + 0.05, 1.975);   // side returns to the wall
     return grp;
   },
   // Mueller drugstore, Marktplatz (Maps photo 06/2022, viewed only): wide white-framed display windows with large posters, white fascia with orange
