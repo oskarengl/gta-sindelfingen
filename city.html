@@ -198,11 +198,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=16';
-import { buildInfra } from './infra.js?v=6';
+import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=17';
+import { buildInfra } from './infra.js?v=7';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=259';
 import { propsTick } from './props.js?v=3';
-import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
+import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=14';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
@@ -317,6 +317,8 @@ async function setupLGL() {
   const vegRect = [X0, Z0, meta.W, meta.H];
   GROUND_VEG = { tex: vegTex, rect: vegRect };
   for (const pm of photoMats) groundDetail(pm, vegTex, vegRect, surfTex);
+  terrainHoles(photoMats);                                                               // the Freibad pools (real depth)
+  lakeBanks(photoMats);                                                                  // photo-water on the dry bank -> muddy green
   const quadOf = (x, z) => clamp(Math.floor((x - X0) / QW), 0, P.TX - 1) + clamp(Math.floor((z - Z0) / QH), 0, P.TY - 1) * P.TX;
   const photoUV = (q, x, z) => [(x - X0 - (q % P.TX) * QW) / QW, 1 - (z - Z0 - Math.floor(q / P.TX) * QH) / QH];
   LGL.photoTop = { mats: photoMats, quadOf, photoUV };                                  // tunnel lids reuse the ground photo
@@ -516,7 +518,7 @@ function waterNormalTex() {
   t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
 }
 function waterMaterial(color, scale) {
-  const m = new THREE.MeshPhongMaterial({ color, specular: 0xfff4e0, shininess: 220, transparent: true, opacity: 0.9, depthWrite: true,
+  const m = new THREE.MeshPhongMaterial({ color, specular: 0x9aa4a8, shininess: 420, transparent: true, opacity: 0.9, depthWrite: true,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const U = { uT: { value: 0 }, uRip: { value: waterNormalTex() }, uSky: { value: new THREE.Color(0xc3dcf0) }, uScale: { value: scale } };
   m.onBeforeCompile = (sh) => {
@@ -531,8 +533,8 @@ function waterMaterial(color, scale) {
         vec2 slope = (n1.xy + n2.xy * 0.6) * 0.22;
         normal = normalize((viewMatrix * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);`)
       .replace('#include <fog_fragment>', `
-        float fr = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 4.0);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky, 0.1 + 0.7 * fr);
+        float fc = clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), fr = 0.02 + 0.98 * pow(1.0 - fc, 5.0);   // Schlick: little sky straight down
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uSky * mix(0.95, 0.75, fc), clamp(0.04 + 0.8 * fr, 0.0, 0.8));
         gl_FragColor.a = mix(opacity, 1.0, fr);
         #include <fog_fragment>`);
   };
@@ -582,12 +584,12 @@ async function buildStreamsLilies() {
         const x = x0 + (r() - 0.5) * 0.9, z = z0 + (r() - 0.5) * 0.9, s = 0.22 + r() * 0.26;
         if (!wet(x, z)) continue;
         e.set(0, r() * 6.283, 0); q.setFromEuler(e); m4.compose(v.set(x, y + r() * 0.004, z), q, sc.set(s, 1, s)); pads.setMatrixAt(np, m4);
-        c.setRGB(0.1 + r() * 0.06, 0.24 + r() * 0.1, 0.06 + r() * 0.04); pads.setColorAt(np++, c);
+        c.setRGB(0.024 + r() * 0.018, 0.056 + r() * 0.03, 0.016 + r() * 0.01); pads.setColorAt(np++, c);   // muted leaf green (linear)
       }
-      if (r() < 0.16) {
+      if (r() < 0.07) {
         const s = 0.08 + r() * 0.05; e.set(0, r() * 6.283, 0); q.setFromEuler(e);
         m4.compose(v.set(x0 + (r() - 0.5) * 0.6, y, z0 + (r() - 0.5) * 0.6), q, sc.set(s, s, s)); fls.setMatrixAt(nf, m4);
-        c.set(r() < 0.65 ? 0xf6f0ec : 0xf2a7c3); fls.setColorAt(nf++, c);
+        c.set(r() < 0.85 ? 0xf6f0ec : 0xf2a7c3); fls.setColorAt(nf++, c);
       }
     }
     pads.count = np; fls.count = nf; pads.receiveShadow = fls.receiveShadow = true; pads.renderOrder = fls.renderOrder = 3;
@@ -865,7 +867,7 @@ function streamVertY(x, z) {
   const k = Math.round(z + S.oz) * S.W + Math.round(x + S.ox); if (!S.near[k]) return y;
   for (const [a, b] of SV_OFF) y = Math.min(y, terrH(x + a, z + b)); return y - 0.3;   // tucked under the stream corridor mesh
 }
-function waterLevel(x, z) { const l = lakeLevel(x, z); if (l !== null) return l; const s = STREAMS.grid.size ? streamAt(x, z) : null; return s ? s.y : null; }
+function waterLevel(x, z) { const l = lakeLevel(x, z); if (l !== null) return l; const pl = poolAt(x, z); if (pl) return pl.water; const s = STREAMS.grid.size ? streamAt(x, z) : null; return s ? s.y : null; }
 function streamFlow(x, z) { const s = STREAMS.grid.size ? streamAt(x, z) : null; if (!s) return null; const k = 1 - Math.pow(s.d / (s.S.hw + 0.15), 2); return [s.fx * k, s.fz * k]; }
 // the 2.5 m terrain grid can't show a 2 m channel: a fine strip of ground (0.75 m across, 1.5 m along) follows each
 // open stream, textured with the same aerial photo; the coarse terrain under it is tucked away (streamVertY)
@@ -1296,7 +1298,7 @@ const groundRay = new THREE.Raycaster(); groundRay.firstHitOnly = true;
 const DOWN = new THREE.Vector3(0, -1, 0), _gv = new THREE.Vector3();
 // ground height comes straight from the terrain model: no raycasts, never "not loaded yet"
 // ground under (x, z) for something coming from height `from`: a bridge deck at or below `from` wins over the terrain
-function groundAt(x, z, from) { if (!REAL) return 0; const t = terrH(x, z); if (from === undefined) return t; const d = deckAt(x, z, from); return d > t ? d : t; }
+function groundAt(x, z, from) { if (!REAL) return 0; const t = fbGround(x, z) ?? terrH(x, z); if (from === undefined) return t; const d = deckAt(x, z, from); return d > t ? d : t; }
 function followGround(obj, x, z, dt, rate = 12) {
   if (!REAL) { obj.y = 0; return 0; }
   const g = terrH(x, z);
@@ -1304,7 +1306,7 @@ function followGround(obj, x, z, dt, rate = 12) {
   obj.y += (g - obj.y) * Math.min(1, dt * rate);
   return obj.y;
 }
-function spawnY(x, z) { return REAL ? terrH(x, z) : 0; }
+function spawnY(x, z) { return REAL ? fbGround(x, z) ?? terrH(x, z) : 0; }
 
 // ---------------------------------------------------------------- Google facades on the LoD2 walls (DISABLED since 2026-12-04: no token input any more)
 // The Google photoreal tiles are loaded into a separate, never-shown scene. Each LoD2 wall near the player gets
@@ -4295,33 +4297,138 @@ function poolClear(T, stride, zi) {
     out.set(T.subarray(i, i + stride), n); n += stride; }
   return out.slice(0, n);
 }
+// The pools are real water you can swim in: each has a deck height (top), a water surface 12 cm below it and a floor at
+// its real depth. The ground photo is cut away inside them (terrainHoles), so the tiled floor and walls show; the
+// paved terraces around them are walkable at deck height (fbGround, used by groundAt).
+const FB_IN = (x, z, Q) => { let ins = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const [ax, az] = Q[i], [bx, bz] = Q[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) ins = !ins; } return ins; };
+function fbPools() {
+  if (fbPools.p) return fbPools.p; if (!TH || QS.has('nofreibad')) return [];
+  const { FUN, KID, hull, grow, rect } = fbShapes();
+  const tHi = (pts) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, hi = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } for (let x = x0; x <= x1; x += 1.5) for (let z = z0; z <= z1; z += 1.5) hi = Math.max(hi, terrH(x, z)); return hi; };
+  const T1 = 23.49 + 0.45, T2 = 30.93 + 0.45, T3 = tHi(KID) + 0.3, T4 = Math.max(T1, tHi(rect(901, -968, 909, -962)) + 0.3);
+  const P = [
+    { name: 'sport', pts: rect(925.4, -954.3, 975.5, -933.1), top: T1, depth: 2.0 },
+    { name: 'dive', pts: rect(892, -952.5, 916.5, -931), top: T1, depth: 4.5 },
+    { name: 'fun', pts: FUN, top: T2, depth: 1.35 },
+    { name: 'kids', pts: KID, top: T3, depth: 0.45 },
+    { name: 'landing', pts: rect(901.5, -967.5, 908.5, -962.2), top: T4, depth: 1.3 },
+  ];
+  const box = (pts) => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
+  for (const p of P) { p.water = p.top - 0.12; p.floor = p.top - p.depth; p.box = box(p.pts); }
+  fbPools.terr = [[rect(884, -960, 982, -925), T1], [grow(hull(FUN), 4.5), T2], [grow(hull(KID), 3.2), T3], [rect(899, -970, 911, -960), T4]].map(([pts, top]) => ({ pts, top, box: box(pts) }));
+  return (fbPools.p = P);
+}
+function poolAt(x, z) {
+  if (x < 880 || x > 1125 || z < -1000 || z > -850) return null;
+  for (const p of fbPools()) if (x >= p.box[0] && x <= p.box[2] && z >= p.box[1] && z <= p.box[3] && FB_IN(x, z, p.pts)) return p;
+  return null;
+}
+function fbGround(x, z) {                                               // pool floor or terrace deck height, else null
+  if (x < 880 || x > 1125 || z < -1000 || z > -850) return null;
+  const p = poolAt(x, z); if (p) return p.floor;
+  for (const t of fbPools.terr || []) if (x >= t.box[0] && x <= t.box[2] && z >= t.box[1] && z <= t.box[3] && FB_IN(x, z, t.pts)) return Math.max(t.top, terrH(x, z));
+  return null;
+}
+// cut the ground photo away inside the pools: a 0.5 m mask over the Freibad, grown by 1.5 m (that rim lies under the deck)
+function terrainHoles(mats) {
+  const P = fbPools(); if (!P.length) return;
+  const X0 = 880, Z0 = -1000, W = 245, H = 150, S = 2, cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 3 * S; g.lineJoin = 'round';
+  for (const p of P) { g.beginPath(); p.pts.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo']((x - X0) * S, (z - Z0) * S)); g.closePath(); g.fill(); g.stroke(); }
+  const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.generateMipmaps = false; tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  for (const m of mats) {
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      prev?.(sh, r);
+      sh.uniforms.uHole = { value: tex }; sh.uniforms.uHoleR = { value: new THREE.Vector4(X0, Z0, W, H) };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uHole; uniform vec4 uHoleR;')
+        .replace('#include <map_fragment>', `{ vec2 hq = (vGW.xz - uHoleR.xy) / uHoleR.zw; if (hq.x > 0.0 && hq.y > 0.0 && hq.x < 1.0 && hq.y < 1.0 && texture2D(uHole, hq).r > 0.5) discard; }
+        #include <map_fragment>`);
+    };
+    m.needsUpdate = true;
+  }
+}
+// The aerial photo shows the lakes a little larger than the map outlines, so a rim of dark blue "photo water" lay on the
+// dry bank (read as a navy hole). Within 6 m of a lake, dark blue-tinted ground pixels become a muddy green bank.
+function lakeBanks(mats) {
+  if (!WATER.grid) return;
+  const gw = WATER.gw, gh = WATER.gh, src = WATER.grid, m = new Uint8Array(gw * gh), R = 3;
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { if (!src[j * gw + i]) continue;
+    for (let b = Math.max(0, j - R); b <= Math.min(gh - 1, j + R); b++) for (let a = Math.max(0, i - R); a <= Math.min(gw - 1, i + R); a++) m[b * gw + a] = 255; }
+  const tex = new THREE.DataTexture(m, gw, gh, THREE.RedFormat, THREE.UnsignedByteType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.unpackAlignment = 1; tex.needsUpdate = true;
+  for (const mt of mats) {
+    const prev = mt.onBeforeCompile;
+    mt.onBeforeCompile = (sh, r) => {
+      prev?.(sh, r);
+      sh.uniforms.uLake = { value: tex }; sh.uniforms.uLakeR = { value: new THREE.Vector4(WATER.gx0, WATER.gz0, gw * 2, gh * 2) };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLake; uniform vec4 uLakeR;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          { vec2 lq = (vGW.xz - uLakeR.xy) / uLakeR.zw;
+            if (lq.x > 0.0 && lq.y > 0.0 && lq.x < 1.0 && lq.y < 1.0 && texture2D(uLake, lq).r > 0.5) {
+              vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.55, 0.15));
+              if (l < 0.075 && c.b > c.g * 1.02) diffuseColor.rgb = mix(c, vec3(0.055, 0.07, 0.03) * clamp(l / 0.035, 0.65, 1.3), 0.9); } }`);
+    };
+    mt.needsUpdate = true;
+  }
+}
 const FB = (window.__FB = { pools: [] });
 function freibadSindelfingen() {
+  if (!fbPools().length) return;
   const { FUN, KID, hull, grow } = fbShapes();
   const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   // light tiled pool surround (UV = metres): 0.5 m slabs with grout
-  const deckTex = cv(128, 128, (g, w, h) => { g.fillStyle = '#d9d3c6'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = `rgb(${212 + ((i * 7 + j * 13) % 5) * 4},${206 + ((i * 3 + j * 11) % 5) * 3},${194 + ((i + j * 5) % 4) * 3})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); } });
+  const deckTex = cv(128, 128, (g, w, h) => { g.fillStyle = '#a9a59c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const v = ((i * 7 + j * 13) % 5) * 3; g.fillStyle = `rgb(${190 + v},${186 + v},${177 + v})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); } });
   const deckMat = new THREE.MeshLambertMaterial({ map: deckTex }), sideMat = new THREE.MeshLambertMaterial({ color: '#cfd7d8' });
   const tileTex = cv(64, 64, (g, w, h) => { g.fillStyle = '#8fd0e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#a6dcee'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.fillRect(i * 16 + 1, j * 16 + 1, 14, 14); });
-  const waterMat = new THREE.MeshPhongMaterial({ color: 0x1f86b8, specular: 0xe8f6ff, shininess: 160, transparent: true, opacity: 0.42, depthWrite: false });
+  const waterMat = new THREE.MeshPhongMaterial({ color: 0x3aa6b4, specular: 0xb8c4c8, shininess: 300, transparent: true, opacity: 0.36, depthWrite: false });
   const toShape = (pts) => { const s = new THREE.Shape(); pts.forEach(([x, z], i) => (i ? s.lineTo(x, -z) : s.moveTo(x, -z))); return s; };
   const flat = (pts, y, mat, ro = 0) => { const geo = new THREE.ShapeGeometry(toShape(pts)); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, mat); m.position.y = y; m.renderOrder = ro; m.receiveShadow = true; scene.add(m); return m; };
   const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const tMinMax = (pts) => { let lo = 1e9, hi = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } for (let x = x0; x <= x1; x += 1.5) for (let z = z0; z <= z1; z += 1.5) { const h = terrH(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); } return [lo, hi]; };
   // a paved terrace with pools cut into it. The pool floor sits just above the ground (the photo pool), the water a little
   // below the deck, and the hole walls of the extruded terrace are the pool walls.
+  // pool walls: tiled, from the floor up to just under the deck edge (u = metres along the edge, v = metres up)
+  const wallTex = tileTex.clone(); wallTex.needsUpdate = true; wallTex.repeat.set(1, 1);
+  // caustics: the bright, moving net of light that the rippled surface throws onto a pool's floor and walls
+  const caustic = (mat) => { mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uT = WATER.time;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW; uniform float uT;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          { vec2 q = vCW.xz * 1.15 + vec2(vCW.y * 0.3, 0.0); float t = uT * 0.7;
+            for (int i = 0; i < 3; i++) { float fi = float(i); q += 0.55 * vec2(sin(q.y * 1.1 + t + fi * 1.7), cos(q.x * 0.9 - t * 0.85 + fi * 2.3)); }
+            float c = pow(abs(sin(q.x) * sin(q.y)), 0.25); c = pow(1.0 - c, 3.0);
+            diffuseColor.rgb += vec3(0.85, 0.97, 1.0) * c * 0.32; }`);
+    }; mat.customProgramCacheKey = () => 'pool-caustic'; return mat; };
+  const wallMat = caustic(new THREE.MeshLambertMaterial({ map: wallTex, side: THREE.DoubleSide }));
+  const bandMat = new THREE.MeshLambertMaterial({ color: '#2f5d86', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const poolWalls = (p) => {
+    const strip = (y0, y1, mat) => {
+      const pos = [], uv = []; let u = 0;
+      for (let i = 0; i < p.pts.length; i++) { const [ax, az] = p.pts[i], [bx, bz] = p.pts[(i + 1) % p.pts.length], L = Math.hypot(bx - ax, bz - az);
+        pos.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az); uv.push(u, 0, u + L, 0, u + L, y1 - y0, u, 0, u + L, y1 - y0, u, y1 - y0); u += L; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m);
+    };
+    strip(p.floor, p.top - 0.02, wallMat);
+    strip(p.water - 0.1, p.top - 0.02, bandMat);                        // dark tile band at the waterline
+  };
+  const PD = Object.fromEntries(fbPools().map((p) => [p.name, p]));
   const terrace = (outline, pools, top) => {
     const [lo] = tMinMax(outline), s = toShape(outline);
+    pools = pools.map((p) => ({ ...PD[p.name], tex: p.tex }));
     for (const p of pools) s.holes.push(new THREE.Path(p.pts.map(([x, z]) => new THREE.Vector2(x, -z))));
-    const D = top - lo + 0.3, geo = new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false });
+    const D = Math.max(top - lo + 0.3, ...pools.map((p) => p.depth + 0.1)), geo = new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(geo, [deckMat, sideMat]); m.position.y = top - D; m.receiveShadow = true; m.castShadow = false; scene.add(m);
     for (const p of pools) {
-      const [, hi] = tMinMax(p.pts), fy = Math.max(hi + 0.03, top - 0.55);
-      flat(p.pts, fy, new THREE.MeshLambertMaterial({ map: p.floor || tileTex }), 0);
-      flat(p.pts, top - 0.12, waterMat, 2);
-      for (let i = 0; i < p.pts.length; i++) { const a = p.pts[i], b = p.pts[(i + 1) % p.pts.length]; addSeg(a[0], a[1], b[0], b[1]); }
-      FB.pools.push({ name: p.name, top, floor: +fy.toFixed(2) });
+      flat(p.pts, p.floor, caustic(new THREE.MeshLambertMaterial({ map: p.tex || tileTex })), 0);
+      { const k = Math.min(1, (p.depth - 0.4) / 4), wm = waterMat.clone();          // deeper pools: darker, more opaque blue
+        wm.color.set(0x3aa6b4).lerp(new THREE.Color(0x14708e), k); wm.opacity = 0.32 + 0.3 * k;
+        flat(p.pts, p.water, wm, 2); }
+      poolWalls(p);
+      FB.pools.push({ name: p.name, top, floor: +p.floor.toFixed(2), depth: p.depth });
     }
   };
   const box = (x, y, z, w, h, d, col, ry = 0, cast = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), col.isMaterial ? col : new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
@@ -4329,26 +4436,28 @@ function freibadSindelfingen() {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const steel = new THREE.MeshLambertMaterial({ color: '#b9c0c4' }), white = new THREE.MeshLambertMaterial({ color: '#eeeeea' });
 
+  { const bi = findBuilding('DEBW_001000spA5C');                       // the low pool building on the east edge: own gravel roof, white walls (its photo roof was a blurry blue smear)
+    if (bi >= 0) restyle(bi, { name: 'Freibad Beckenhaus', seed: 27, wall: { kind: 'plaster', col: '#e9e7e1', noise: '205,203,198' }, rows: [], doors: [{ u: 0.5, w: 1.2, h: 2.2, col: '#5d6a73' }], roof: { kind: 'gravel' } }); }
   // ===== the 50 m sports pool and the diving pool on one terrace
   const SP = { x0: 925.4, x1: 975.5, z0: -954.3, z1: -933.1 }, DV = { x0: 892, x1: 916.5, z0: -952.5, z1: -931 };
   const laneFloor = cv(1002, 424, (g, w, h) => {                       // 20 px per metre, 8 lanes of 2.5 m: dark lane lines with T ends
-    g.fillStyle = '#93d3e8'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1;
+    g.fillStyle = '#9ad6dc'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 1;
     for (let x = 0; x < w; x += 5) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-    g.fillStyle = '#1f3f74'; const m = (h - 400) / 2;
-    for (let k = 0; k < 8; k++) { const y = m + 25 + k * 50; g.fillRect(40, y - 5, w - 80, 10); g.fillRect(40, y - 20, 10, 40); g.fillRect(w - 50, y - 20, 10, 40); }
+    g.fillStyle = '#35648e'; const m = (h - 400) / 2;
+    for (let k = 0; k < 8; k++) { const y = m + 25 + k * 50; g.fillRect(40, y - 2.5, w - 80, 5); g.fillRect(40, y - 10, 5, 20); g.fillRect(w - 45, y - 10, 5, 20); }
   });
   laneFloor.wrapS = laneFloor.wrapT = THREE.ClampToEdgeWrapping;
   // ShapeGeometry UVs are the shape coordinates: map the 50x21 m rectangle onto the texture
   laneFloor.repeat.set(1 / (SP.x1 - SP.x0), 1 / (SP.z1 - SP.z0)); laneFloor.offset.set(-SP.x0 / (SP.x1 - SP.x0), SP.z1 / (SP.z1 - SP.z0));
   const diveFloor = cv(64, 64, (g, w, h) => { g.fillStyle = '#6ec0de'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fcbe6'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.fillRect(i * 16 + 1, j * 16 + 1, 14, 14); });
   const T1 = 23.49 + 0.45;
-  terrace(rect(884, -960, 982, -925), [{ name: 'sport', pts: rect(SP.x0, SP.z0, SP.x1, SP.z1), floor: laneFloor }, { name: 'dive', pts: rect(DV.x0, DV.z0, DV.x1, DV.z1), floor: diveFloor }], T1);
+  terrace(rect(884, -960, 982, -925), [{ name: 'sport', tex: laneFloor }, { name: 'dive', tex: diveFloor }], T1);
   // lane ropes: red/white floats between the lanes, blue on the outside
-  const ropeTex = (a, b) => cv(32, 4, (g) => { g.fillStyle = a; g.fillRect(0, 0, 16, 4); g.fillStyle = b; g.fillRect(16, 0, 16, 4); });
+  const ropeTex = (a, b) => cv(4, 32, (g) => { g.fillStyle = a; g.fillRect(0, 0, 4, 16); g.fillStyle = b; g.fillRect(0, 16, 4, 16); });
   const rIn = ropeTex('#d8262c', '#f4f4f4'), rOut = ropeTex('#1d55c4', '#f4f4f4'), L = SP.x1 - SP.x0 - 0.2;
   const zm = (SP.z0 + SP.z1) / 2 - 10;
-  for (let k = 0; k <= 8; k++) { const t = (k === 0 || k === 8 ? rOut : rIn).clone(); t.needsUpdate = true; t.repeat.set(1, L / 0.6);
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, L, 8, 1), new THREE.MeshLambertMaterial({ map: t })); r.rotation.z = Math.PI / 2; r.position.set((SP.x0 + SP.x1) / 2, T1 - 0.11, zm + k * 2.5); scene.add(r); }
+  for (let k = 0; k <= 8; k++) { const t = (k === 0 || k === 8 ? rOut : rIn).clone(); t.needsUpdate = true; t.repeat.set(1, L / 0.5);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, L, 8, 1), new THREE.MeshLambertMaterial({ map: t })); r.rotation.z = Math.PI / 2; r.position.set((SP.x0 + SP.x1) / 2, T1 - 0.11, zm + k * 2.5); scene.add(r); }
   // starting blocks at the east end, backstroke flags 5 m from both ends
   for (let k = 0; k < 8; k++) { const z = zm + 1.25 + k * 2.5;
     box(SP.x1 + 0.35, T1 + 0.36, z, 0.6, 0.72, 0.55, white); const top = box(SP.x1 + 0.3, T1 + 0.74, z, 0.72, 0.05, 0.55, '#2c62b5'); top.rotation.z = 0.17; }
@@ -4391,7 +4500,7 @@ function freibadSindelfingen() {
 
   // ===== the free-form fun pool, higher up: wide slide on the south edge, water mushroom
   const T2 = 30.93 + 0.45;
-  terrace(grow(hull(FUN), 4.5), [{ name: 'fun', pts: FUN }], T2);
+  terrace(grow(hull(FUN), 4.5), [{ name: 'fun' }], T2);
   { // wide slide: a 3-lane yellow chute from a platform south of the pool down into the water
     const x = 1036, z0 = -861.5, z1 = -869.5, hTop = 3.2, w = 3.0, yel = new THREE.MeshLambertMaterial({ color: '#f2b51c', side: THREE.DoubleSide });
     const geo = new THREE.PlaneGeometry(w, Math.hypot(z1 - z0, hTop - 0.25), 3, 1); const sl = new THREE.Mesh(geo, yel);
@@ -4411,7 +4520,7 @@ function freibadSindelfingen() {
 
   // ===== kids' pool with sun umbrellas
   const kHi = tMinMax(KID)[1], T3 = kHi + 0.3;
-  terrace(grow(hull(KID), 3.2), [{ name: 'kids', pts: KID }], T3);
+  terrace(grow(hull(KID), 3.2), [{ name: 'kids' }], T3);
   const umb = ['#e8432f', '#f2c218', '#2b7fd0', '#3aa856', '#f07b1d', '#e8432f'];
   [[1097, -874], [1098, -866], [1106, -861], [1114, -863], [1119, -872], [1110, -881]].forEach(([x, z], k) => { const y = terrH(x, z);
     cyl(V(x, y, z), V(x, y + 2.3, z), 0.035, white);
@@ -4433,7 +4542,7 @@ function freibadSindelfingen() {
     addCircle(sx, sz - 1.6, 1.8);
     // landing pool where the tube ends
     const T4 = Math.max(T1, tMinMax(rect(901, -968, 909, -962))[1] + 0.3);
-    terrace(rect(899, -970, 911, -960), [{ name: 'landing', pts: rect(901.5, -967.5, 908.5, -962.2) }], T4);
+    terrace(rect(899, -970, 911, -960), [{ name: 'landing' }], T4);
   }
 }
 // ---- Grundschule Königsknoll (LGL spAqO + low wing spCeF), one of Oskar's places. Reference (viewed, not saved): Google
@@ -6324,7 +6433,7 @@ function pedGround(p, force) {
   if (!REAL) { p.gy = 0; p.gyUnknown = false; return; }
   if (!force && !p.gyUnknown && (frameNo + p.gi) % 4) return;
   const g = p.gyUnknown ? spawnY(p.x, p.z) : groundAt(p.x, p.z, p.gy + 2, 14);
-  if (g !== null && (p.gyUnknown || g < p.gy + 1.2)) { p.gy = g; p.gyUnknown = false; p.miss = 0; }
+  if (g !== null && (p.gyUnknown || g < p.gy + 1.2 + (p.depth > 0.9 ? p.depth : 0))) { p.gy = g; p.gyUnknown = false; p.miss = 0; }   // + depth: a swimmer climbs out onto the edge
   else if (g === null && !p.gyUnknown && ++p.miss > 3) { p.gyUnknown = true; p.miss = 0; } // under the surface -> re-measure from above
 }
 
@@ -6447,6 +6556,24 @@ function aiInput(c, dt) {
   for (const o of cars) if (o !== c) look(o.x, o.z, 2.1);
   if (player.mode === 'foot') look(player.x, player.z, 1.6);
   for (const p of peds) if (!p.down) look(p.x, p.z, 1.4);
+  // traffic lights: stop ~3.5 m before the pole on red, and on yellow when there is room to stop
+  const lt = INFRA && INFRA.lightAhead ? INFRA.lightAhead(c.x, c.z, c.h) : null;
+  ai.light = lt ? lt.s : -1;
+  if (lt && lt.s < 2) { const stop = lt.d - 3.5, need = (c.vf * c.vf) / 9;
+    if (stop > -0.5 && (lt.s === 0 || stop > need + 1)) target = Math.min(target, Math.max(0, stop * 0.75)); }
+  // crossing traffic: if another car will pass within 3 m of us in the next 3 s, give way to it when it comes from the
+  // right (rechts vor links) or is the player, or when it is already moving through and we are still slow
+  ai.yieldTo = null;
+  if (target > 0) for (const o of cars) {
+    if (o === c) continue; const rx0 = o.x - c.x, rz0 = o.z - c.z; if (rx0 * rx0 + rz0 * rz0 > 900) continue;
+    const ahead = rx0 * fx + rz0 * fz; if (ahead < 1) continue;
+    const vfx = c.vf * fx, vfz = c.vf * fz, wx = o.vx - vfx, wz = o.vz - vfz, w2 = wx * wx + wz * wz; if (w2 < 1) continue;
+    const t = -(rx0 * wx + rz0 * wz) / w2; if (t <= 0 || t > 3) continue;
+    const mx = rx0 + wx * t, mz = rz0 + wz * t; if (mx * mx + mz * mz > 9) continue;
+    const ov = Math.hypot(o.vx, o.vz), side = rx0 * rx + rz0 * rz, cross = Math.abs((o.vx * fx + o.vz * fz) / (ov + 1e-6)) < 0.7;
+    if (!cross) continue;                                               // same / opposite direction: the look-ahead handles it
+    if (o.driver === 'player' || side > 0 || (ov > 4 && c.vf < 3)) { target = Math.min(target, Math.max(0, (ahead - 7) * 0.6)); ai.yieldTo = o; break; }
+  }
   if (ai.angry > 0) ai.angry -= dt;
   c.stuck = c.vf < 0.6 && target > 2 ? c.stuck + dt : 0;
   return { throttle: clamp((target - c.vf) * 0.6, -1, 1), steer: clamp(err * 2.2, -1, 1), hb: target === 0 && c.vf < 0.5 ? 1 : 0 };
@@ -6723,11 +6850,17 @@ function update(dt) {
     if (sp) player.phase += dt * Math.abs(sp) * 4.5;
     pedGround(player, true);
     const wl = waterLevel(player.x, player.z); player.depth = wl === null ? 0 : Math.max(0, wl - player.gy);
-    const by = player.depth > 1.25 ? wl - 1.25 + Math.sin(performance.now() / 500) * 0.04 : player.gy;   // deep: swim, head above water
+    // deep water: tread water upright (head above), or swim lying flat at the surface while moving
+    const deep = player.depth > 1.25;
+    player.swim = (player.swim || 0) + ((deep && sp !== 0 ? 1 : 0) - (player.swim || 0)) * Math.min(1, dt * 4);
+    const sw = player.swim, bob = Math.sin(performance.now() / 500) * 0.04;
+    const by = deep ? wl - 1.25 + 0.86 * sw + bob : player.gy;                // swimming: the back just at the surface
     const pj = trampolineJump(dt);
     player.y = by + pj;
     player.mesh.position.set(player.x, 0, player.z); player.mesh.rotation.y = player.h;
-    animateWalker(player.mesh, player.phase, sp !== 0 && !pj, false, pj, dt, sp > 5, by);
+    { const mdl = player.mesh.children[0], sh = player.mesh.children[1]; mdl.rotation.x = sw * 1.47; mdl.rotation.y = Math.sin(player.phase * 0.7) * 0.4 * sw; mdl.position.z = -0.85 * sw; if (sh) sh.visible = player.depth < 0.3; }
+    if (deep && sp !== 0) animateWalker(player.mesh, player.phase, false, false, 0, dt, false, by);   // crawl: lying flat, legs together, the body rolls from side to side
+    else animateWalker(player.mesh, player.phase, sp !== 0 && !pj, false, pj, dt, sp > 5, by);
     waterFx(player, Math.abs(sp), wl, dt, true);
   }
   frameNo++;

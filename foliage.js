@@ -506,7 +506,7 @@ export function buildGrass(scene, opts) {
             vec3 oc = base * (0.86 + 0.28 * fnoise(vec3(wp * 0.12, 4.0))) * clamp(lpc / lb, 0.85, 1.15);
             pc = mix(pc, oc, 0.85); }
           if (cls > 6.5 && cls < 7.5) pc = mix(pc, vec3(0.06, 0.14, 0.035), 0.5);
-          ${lily ? 'pc = vec3(0.055, 0.12, 0.035) * (0.85 + 0.3 * h2);' : ''}
+          ${lily ? 'pc = vec3(0.034, 0.062, 0.022) * (0.85 + 0.3 * h2);' : ''}
           vGC = pc * tc; vT = bt.y; vFl = min(bt.x, 1.0) * step(0.5, on); vCen = step(1.5, bt.x);
           vFl *= ${lily ? '1.0 + step(0.5, h2) * 3.0' : '1.0 + floor(h1 * 4.0)'};                                  // flower colour pick
         `);

@@ -327,6 +327,14 @@ export function buildInfra(env) {
     for (const L of out.lights) { if (L.ped) continue; const dx = L.x - x, dz = L.z - z, d = Math.hypot(dx, dz); if (d > bd || dx * fx + dz * fz < 0 || L.fx * fx + L.fz * fz > -0.6) continue; bd = d; best = L; }
     return best ? ['red', 'yellow', 'green'][stateAt(best.phase, out.time)] : null;
   };
+  // the light a car is driving towards: { s: 0 red | 1 yellow | 2 green, d: metres ahead to its pole }, or null.
+  // Only lights facing the car, ahead of it and beside its own road (within 9 m sideways) count.
+  out.lightAhead = (x, z, h, range = 45) => {
+    const fx = Math.sin(h), fz = Math.cos(h); let best = null, bd = range;
+    for (const L of out.lights) { if (L.ped) continue; const dx = L.x - x, dz = L.z - z; if (Math.abs(dx) > range || Math.abs(dz) > range) continue;
+      const al = dx * fx + dz * fz, lat = dx * fz - dz * fx; if (al < 0 || al > bd || Math.abs(lat) > 9 || L.fx * fx + L.fz * fz > -0.7) continue; bd = al; best = L; }
+    return best ? { s: stateAt(best.phase, out.time), d: bd } : null;
+  };
   const ON = [new THREE.Color(0xff2a1a), new THREE.Color(0xffb000), new THREE.Color(0x2cff5a), new THREE.Color(0xff2a1a), new THREE.Color(0x2cff5a)];
   const OFF = [new THREE.Color(0x2a0c0a), new THREE.Color(0x2a200a), new THREE.Color(0x0a2410), new THREE.Color(0x2a0c0a), new THREE.Color(0x0a2410)];
   let lastSt = -1;

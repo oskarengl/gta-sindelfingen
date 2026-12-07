@@ -47,6 +47,28 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 ## G. Last item, but important
 - [x] 29. **The player's car** (done 2026-12-06: no "realistic cars" work found on this PC, so `makeHeroCar()` builds a sporty coupé: curved body with wheel arches, clear-coat paint with sky reflections, dark glasshouse, 10-spoke alloys, red callipers, LED lights on the body surface, light bar, exhausts, BB plates. `?oldcar` = old Kenney car, `__HERO.paint("#hex")` recolours) still looks like the first version (coloured blocks stuck together). It needs a lot more attention: it should look cool and good, since you see it all the time. (Check first whether the "realistic cars" work from the other chat already exists somewhere.)
 
+## H. Oskar's requests, 2026-12-07 evening
+- [x] 30. **Swimming in the lake and the Freibad.** The pools are real water now: 50 m pool 2 m deep, diving pool 4.5 m, fun pool 1.35 m, kids' pool 0.45 m, slide landing pool 1.3 m. The ground photo is cut away inside them (`terrainHoles`), and their walls are tiled with a dark band at the waterline. The pool edges are no longer walls: you walk in, and when it's deep you lie flat and swim (crawl). When you stop you tread water upright, and at the edge you climb back out onto the deck. The decks themselves are walkable at their real height (`fbGround`). The Klostersee was already deep enough (up to 2.2 m, 83 % swimmable) and uses the same swimming.
+- [x] 31. **AI cars obey traffic lights and give way.** New `INFRA.lightAhead(x, z, h)` returns the light a car is driving towards and its distance. Cars stop about 3.5 m before the pole on red, and on yellow when there is room to stop. They give way to crossing cars from the right (rechts vor links), to the player, and to cars already moving through the junction. Test: 80 s of traffic at the busiest junction, with no car running a red light and cars queueing and driving off on green.
+- [x] 32. **Water looks better** (photo critic, 3 rounds: lake 8/10, pools 7.5/10, VERDICT GOOD). Lake:
+  - murky olive colour that varies with depth (the surface is subdivided and knows the depth at each point)
+  - fake mirror image of the banks: low reflected rays see a dark, ragged tree line, steeper ones dimmed sky; steep Fresnel, so looking down shows murky water, not a grey sheen
+  - small sun glints
+  - broad, slow ripples that calm with distance
+  - the surface reaches 1.5 m past the map outline and fades out over that rim (no hard edge)
+  - no navy tree shadows on the water
+  - photo-water on the dry bank is now muddy green (`lakeBanks`)
+  - dense reed clumps in runs along the banks
+  - muted lily pads with fewer flowers
+
+  Streams: Schlick reflection, no broad glare. Pools:
+  - paler water and 25 cm lane lines
+  - red/white rope floats
+  - moving caustics on the floor and walls
+  - neutral deck tiles; water tinted by depth (dive pool darker and more opaque)
+  - swimmer lies flat, rolls side to side, back at the surface
+  - the pool building next to the 50 m pool has its own gravel roof
+
 ## Already with the shop session (2026-12-06)
 - Wettbachplatz: bushes in the wrong places.
 - Erdinger on Wettbachplatz: the roof comes down too far and the storefront is sunk.
