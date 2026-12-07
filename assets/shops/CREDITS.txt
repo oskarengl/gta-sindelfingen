@@ -1,0 +1,7 @@
+Food pictures (shop signs) and chair model used by shops.js
+
+pizza.jpg  <- Wikimedia Commons File:Margherita pizza on plate.jpg  | CC BY 4.0 | by Shisma | resized to 512 px
+doner_plate.jpg  <- Wikimedia Commons File:Doenerteller.jpg  | Public domain | by Ricardo Mertsch | resized to 512 px
+doner_plate2.jpg  <- Wikimedia Commons File:Döner Kebab auf Teller.jpg  | CC BY 4.0 | by Anton Porsche | resized to 512 px
+doner_sandwich.jpg  <- Wikimedia Commons File:Döner Kebab, Berlin, 2010 (01).jpg  | CC BY 2.0 | by AleGranholm | resized to 512 px
+chair.glb <- poly.pizza "Chair" by Quaternius, CC0 (https://poly.pizza/m/iMNqRzPwwe)
