@@ -1791,7 +1791,7 @@ const CUSTOM = {
     // sign board with serif lowercase wordmark across the upper front
     put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.95, 0.22), new THREE.MeshLambertMaterial({ color: BUR, emissive: BUR, emissiveIntensity: 0.25 })), len / 2, 0.12, 3.5);   // same lift as the logo plane
     put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.25), M(RED)), len / 2, 0.14, 3.02);
-    const lg = canvasTex(THREE, 5.6, 0.9, 90, (g) => { R(g, 0, 0, 5.6, 0.9, BUR); g.save(); g.scale(1, -1); g.fillStyle = CRM; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold italic 0.56px Georgia, "Times New Roman", serif'; g.fillText('mieder müller', 3.05, -0.45); g.restore();
+    const lg = canvasTex(THREE, 5.6, 0.9, 90, (g) => { R(g, 0, 0, 5.6, 0.9, BUR); g.save(); g.scale(1, -1); g.fillStyle = CRM; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold italic 0.56px Georgia, "Times New Roman", serif'; g.fillText('mieder müller', 3.25, -0.45); g.restore();
       g.strokeStyle = CRM; g.lineWidth = 0.05; g.beginPath(); g.arc(0.72, 0.66, 0.07, Math.PI, 2.2 * Math.PI); g.moveTo(0.78, 0.62); g.lineTo(0.72, 0.55); g.lineTo(0.42, 0.3); g.lineTo(1.02, 0.3); g.lineTo(0.72, 0.55); g.stroke(); });
     put(new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.9), new THREE.MeshLambertMaterial({ map: lg, emissive: '#ffffff', emissiveMap: lg, emissiveIntensity: 0.25 })), len / 2, 0.25, 3.5);
     for (const uu of [0.1, len - 0.1]) put(new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.95, D + 0.3), M(WH)), uu, -D / 2 + 0.05, 1.975);   // side returns to the wall
