@@ -5515,7 +5515,38 @@ function koenigsknollSchool() {
     scene.add(G); addCircle(x, z, 2.4);
   }
 }
+// ---- public art (Kunst im öffentlichen Raum): Blender-made GLBs in assets/art/ (blender/art.py), each at its real spot.
+// x, z = game metres; heading = compass direction the sculpture's front faces (0 = north, 90 = east); r = collision circle;
+// water = stands in the lake, so it is lifted to the water level (WATER_Y if known).
+const ART = [
+  { f: 'meteorit', x: 19.1, z: 64.3, heading: 200, r: 1.0 },
+  { f: 'brunnenszene', x: -207.4, z: -25.9, heading: 205, r: 0.9 },
+  { f: 'martin', x: -108.6, z: -194.7, heading: 90, r: 1.3 },
+  { f: 'dorf', x: 170, z: -73, heading: 180, r: 2.4 },
+  { f: 'grosser_bug', x: 451, z: -90, heading: 180, r: 2.2 },
+  { f: 'ballspieler', x: 316, z: 363, heading: 180, r: 0.9 },
+  { f: 'ullmann', x: -221.6, z: -189, heading: 180, r: 1.5 },
+  { f: 'flamingo', x: 87, z: -237, heading: 180, r: 0.8, water: true },
+  { f: 'cuborama', x: 106, z: 321, heading: 180, r: 1.9 },
+  { f: 'harlekin', x: 133, z: 11.8, heading: 180, r: 1.0 },
+  { f: 'speakers_corner', x: 116.8, z: -0.5, heading: 180, r: 0 },
+];
+function publicArt() {
+  if (/noart/.test(location.search)) return;
+  const loader = new GLTFLoader(); window.__art = [];
+  for (const a of ART) {
+    if (a.off) continue;
+    loader.load(`assets/art/${a.f}.glb`, (gl) => {
+      const g = new THREE.Group(); g.name = 'art_' + a.f;
+      gl.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.map ? 0xffffff : m.color }); o.castShadow = true; o.receiveShadow = true; });
+      g.add(gl.scene); g.position.set(a.x, a.y ?? spawnY(a.x, a.z), a.z); g.rotation.y = Math.PI - a.heading * Math.PI / 180; scene.add(g);
+      if (a.r) addCircle(a.x, a.z, a.r);
+      window.__art.push({ f: a.f, g });
+    }, undefined, (e) => console.warn('art failed', a.f, e));
+  }
+}
 function buildRestyled() {
+  publicArt();
   powerPylons();
   supermarkets();
   fireStation();
