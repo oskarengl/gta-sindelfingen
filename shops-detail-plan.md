@@ -237,3 +237,7 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Piccolo Bar (Wettbachstr. 3): custom builder `piccolo` (Maps photo 06/2022), at OSM point (-269.6, 99); lane is narrow (<6 m), so shots from the street must be close.
 - DreamBurger Point (Untere Vorstadt 8): skipped, night photo of a small slat-clad kiosk partly hidden by a car, mostly food photos.
 - 's Café (Turmgasse 7): custom builder scafe (Maps photo 12/2025), at OSM point (-145.3, 2.9).
+
+- Gustaggio: already built by the shop-facades session (custom gustaggio); skipped.
+- Sitt Wein (Lange Str. 22): gallery only interiors/wine dispenser; Street View renders black in the in-app pane; skipped.
+- Eis Vivaldi: Maps finds no Sindelfingen place; skipped.
