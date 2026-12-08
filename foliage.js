@@ -22,10 +22,9 @@ vec3 surfColor(float sc, vec2 p, float dist, vec3 photo) {
   float fade = 1.0 - smoothstep(30.0, 140.0, dist);
   float n = fnoise(vec3(p * 0.9, 5.0)) * 0.6 + fnoise(vec3(p * 6.0, 7.0)) * 0.4;
   vec3 col; float joint = 0.0, shade = 1.0;
-  if (sc < 1.5) {                                       // 40 x 40 cm slabs in light grey concrete
-    vec2 q = p / 0.4, i = floor(q), f = fract(q); float h = fhash2(i);
-    joint = (min(f.x, f.y) < 0.045 || max(f.x, f.y) > 0.97) ? 1.0 : 0.0;
-    col = sLin(vec3(0.66, 0.65, 0.62)) * (0.88 + 0.2 * h);
+  if (sc < 1.5) {                                       // pavement: fine light asphalt (most Sindelfingen Gehwege), no slabs
+    float g = fhash2(floor(p * 50.0)), m = fnoise(vec3(p * 0.35, 9.0));
+    col = sLin(vec3(0.42, 0.42, 0.43)) * (0.88 + 0.22 * n) * (0.94 + 0.12 * g) * (0.95 + 0.1 * m);
   } else if (sc < 2.5) {                                // asphalt
     float g = fhash2(floor(p * 40.0));
     col = sLin(vec3(0.30, 0.31, 0.33)) * (0.85 + 0.3 * n) * (0.93 + 0.14 * g);
@@ -551,9 +550,10 @@ export function groundDetail(mat, vegTex, rect, surfTex) {
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uVeg; uniform sampler2D uSurf; uniform vec4 uRect; varying vec3 vGW;\n' + NOISE + SURF_GLSL)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { float sc = floor(texture2D(uSurf, (vGW.xz - uRect.xy) / uRect.zw).r * 255.0 + 0.5);
+        vec2 wq = vGW.xz + (vec2(fnoise(vec3(vGW.xz * 0.9, 11.0)), fnoise(vec3(vGW.xz * 0.9, 17.0))) - 0.5) * 1.3;   // warped lookup: no 1 m staircase edges
+        { float sc = floor(texture2D(uSurf, (wq - uRect.xy) / uRect.zw).r * 255.0 + 0.5);
           if (sc > 0.5) { float dd = length(vGW - cameraPosition); diffuseColor.rgb = surfColor(sc, vGW.xz, dd, diffuseColor.rgb); } }
-        { float c = floor(texture2D(uVeg, (vGW.xz - uRect.xy) / uRect.zw).r * 255.0 + 0.5);
+        { float c = floor(texture2D(uVeg, (wq - uRect.xy) / uRect.zw).r * 255.0 + 0.5);
           float d = length(vGW - cameraPosition), f = 1.0 - smoothstep(25.0, 120.0, d);
           vec3 lawnC = vec3(0.075, 0.13, 0.035), soilC = vec3(0.11, 0.09, 0.05);
           if (c == 10.0 || c == 8.0 || c == 5.0 || c == 6.0) {          // the photo shows the crown from above here: paint shaded ground

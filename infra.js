@@ -270,6 +270,7 @@ export function buildInfra(env) {
   const lightG = new Geo(), POLE = col('#5d6266'), HOUSE = col('#1e2124');
   const lampList = [];                                               // per lamp: x, y, z, facing angle, light index, which (0 red, 1 yellow, 2 green, 3 ped red, 4 ped green)
   const addLight = (px, pz, yy, fx, fz, phase, ped) => {
+    if (env.inCut && env.inCut(px, pz)) return;                         // would stand down in an underpass cutting
     const li = out.lights.length; out.lights.push({ x: px, z: pz, fx, fz, phase, ped });
     const a = Math.atan2(fx, fz);
     if (!ped) {
@@ -295,24 +296,25 @@ export function buildInfra(env) {
   }
   // pedestrian lights at signal crossings (both kerbs) + road markings for all marked crossings
   const marks = new Geo(), WHITEM = col('#ecebe6');
-  const mark = (cx, cz, ux, uz, hl, hw, y) => { const vx = -uz, vz = ux; const p = (a, b) => [cx + ux * hl * a + vx * hw * b, y, cz + uz * hl * a + vz * hw * b]; marks.quad(p(-1, -1), p(-1, 1), p(1, 1), p(1, -1), WHITEM); };
+  // each corner sits on the levelled road (+ the road decal), so a bar never dips under the asphalt or the pavement band
+  const mark = (cx, cz, ux, uz, hl, hw) => { const vx = -uz, vz = ux; const p = (a, b) => { const x = cx + ux * hl * a + vx * hw * b, z = cz + uz * hl * a + vz * hw * b; return [x, terrH(x, z) + 0.17, z]; }; marks.quad(p(-1, -1), p(-1, 1), p(1, 1), p(1, -1), WHITEM); };
   let nz = 0, nsig = 0;
   for (const [x, z, kind] of I.cross || []) {
     if (kind === 'plain') continue;
     const rd = roadAt(x, z, 4); if (!rd) continue;
     const w = rd.L.w, ux = rd.ux, uz = rd.uz, nx = -uz, nzz = ux, y = terrH(rd.px, rd.pz) + 0.2;
     if (kind === 'zebra' || kind === 'marked') {                     // zebra: bars along the road, 0.5 m wide, 1 m apart
-      for (let o = -w / 2 + 0.5; o <= w / 2 - 0.4; o += 1.0) mark(rd.px + nx * o, rd.pz + nzz * o, ux, uz, 1.5, 0.25, y);
+      for (let o = -w / 2 + 0.5; o <= w / 2 - 0.4; o += 1.0) mark(rd.px + nx * o, rd.pz + nzz * o, ux, uz, 1.5, 0.25);
       nz++;
     } else if (kind === 'signals') {                                 // pedestrian ford: two dashed lines across the road
-      for (const s of [-2, 2]) for (let o = -w / 2 + 0.3; o <= w / 2 - 0.3; o += 1.0) mark(rd.px + ux * s + nx * o, rd.pz + uz * s + nzz * o, nx, nzz, 0.25, 0.12, y);
+      for (const s of [-2, 2]) for (let o = -w / 2 + 0.3; o <= w / 2 - 0.3; o += 1.0) mark(rd.px + ux * s + nx * o, rd.pz + uz * s + nzz * o, nx, nzz, 0.25, 0.12);
       const ph = 1 - phaseOf(ux, uz);                                // walkers cross while the cars on this road stand
       for (const sd of [-1, 1]) { const px = rd.px + nx * sd * (w / 2 + 0.8) + ux * 2.6, pz = rd.pz + nzz * sd * (w / 2 + 0.8) + uz * 2.6; addLight(px, pz, terrH(px, pz), -nx * sd, -nzz * sd, ph, true); }
       nsig++;
     }
   }
   if (lightG.p.length) root.add(lightG.mesh(VC()));
-  if (marks.p.length) { const mm = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); const mm2 = marks.mesh(mm); mm2.castShadow = false; root.add(mm2); }
+  if (marks.p.length) { const mm = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); const mm2 = marks.mesh(mm); mm2.castShadow = false; mm2.renderOrder = 14; root.add(mm2); }   // drawn after all ground decals: never covered by paving
   let lampMesh = null;
   if (lampList.length) {
     lampMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.11, 12), new THREE.MeshBasicMaterial(), lampList.length);
