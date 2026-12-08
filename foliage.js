@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const FOL = { time: { value: 0 }, cam: { value: new THREE.Vector3() }, trees: [], bushCells: [], lodT: 0 };
+export const FOL = { time: { value: 0 }, cam: { value: new THREE.Vector3() }, see: { value: new THREE.Vector4(0, 0, 0, 0) }, trees: [], bushCells: [], lodT: 0 };
 const NOISE = /* glsl */`
 float fhash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float fnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -251,11 +251,25 @@ function treeGeo(type, A, lod, seed) {
 }
 
 // ---------------------------------------------------------------- materials
+// see-through: leaves and trunks that lie between the camera and the player (FOL.see = player point, w = radius, 0 = off)
+// are dissolved with a screen-door dither, so trees never block the view of the car or the road ahead.
+const SEE_GLSL = `uniform vec4 uSee;
+float seeKeep(vec3 p) {
+  if (uSee.w <= 0.0) return 1.0;
+  vec3 a = cameraPosition, b = uSee.xyz, ab = b - a; float L = length(ab); if (L < 0.01) return 1.0;
+  float t = dot(p - a, ab) / (L * L); if (t > 0.97) return 1.0;
+  float d = length(p - (a + ab * max(t, 0.0)));
+  float R = uSee.w * mix(0.7, 1.0, clamp(t, 0.0, 1.0));
+  return smoothstep(R * 0.55, R, d);
+}
+float seeBayer(vec2 f) { vec2 q = mod(floor(f), 4.0); float i = q.x + q.y * 4.0;
+  return mod(i * 7.0 + floor(i / 4.0) * 3.0, 16.0) / 16.0 + 0.03; }`;
+const SEE_DISCARD = 'if (seeKeep(vLP) < seeBayer(gl_FragCoord.xy)) discard;';
 function leafMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: leafAtlas(), alphaTest: 0.5, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
-    sh.uniforms.uTime = FOL.time;
+    sh.uniforms.uTime = FOL.time; sh.uniforms.uSee = FOL.see;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float leaf;\nvarying float vLeaf;\nvarying vec3 vLP;\nuniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         { vec2 ph = batchingMatrix[3].xz * 0.21;
@@ -263,7 +277,8 @@ function leafMaterial() {
           transformed.x += sw * 0.025 * leaf; transformed.z += sw * 0.015 * leaf; }`)
       .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.xyz = mix(color.xyz, vColor.xyz, leaf);\nvLeaf = leaf;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvLP = (modelMatrix * batchingMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLeaf;\nvarying vec3 vLP;\n' + NOISE)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLeaf;\nvarying vec3 vLP;\n' + NOISE + SEE_GLSL)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + SEE_DISCARD)
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float d = length(vLP - cameraPosition);
           float n1 = fnoise(vLP * 2.3), n2 = fnoise(vLP * 7.0 + 3.1);
@@ -347,10 +362,12 @@ function bushGeo(lod, hedge, seed) {
 function bushMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: leafAtlas(), alphaTest: 0.5, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSee = FOL.see;
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvLP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;\n' + NOISE)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;\n' + NOISE + SEE_GLSL)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + SEE_DISCARD)
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float n1 = fnoise(vLP * 3.0), n2 = fnoise(vLP * 9.0); diffuseColor.rgb *= 0.74 + 0.4 * n1 * (0.6 + 0.6 * n2); }`);
   };
