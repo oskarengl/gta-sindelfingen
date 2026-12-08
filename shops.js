@@ -1625,6 +1625,46 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Piano Hölzle, Bahnhofstrasse 43 (Maps photos 09/2018 + 07/2020, viewed only): red clinker-brick former factory with dark-framed tall windows, a cream stone band between the floors,
+  // arched upper windows with cream surrounds, a dark corner entrance door with a small canopy, a tall vertical grey blade sign "PIANO HÖLZLE" with a "WiPlus GmbH Steuerberatung"
+  // board above it, and a free-standing black totem pylon with piano keys and white lettering at the pavement edge.
+  piano(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).piano = { x: p[0], z: p[1], nx, nz, len }; }
+    const H = 7.4, DK = '#26272b', CR = '#d9cdb0';
+    const nW = Math.max(3, Math.round(len / 2.2)), cw = len / nW;
+    const fr = canvasTex(THREE, len, H, 50, (g) => {
+      R(g, 0, 0, len, H, '#a24a2c');
+      for (let r = 0; r < Math.ceil(H / 0.1); r++) { g.fillStyle = 'rgba(70,30,18,0.35)'; g.fillRect(0, r * 0.1, len, 0.012); for (let c = 0; c < Math.ceil(len / 0.24); c++) { g.fillStyle = 'rgba(' + (r * 5 + c * 11) % 30 + ',0,0,0.10)'; g.fillRect(c * 0.24 + (r % 2) * 0.12, r * 0.1, 0.22, 0.09); } }
+      R(g, 0, 0, len, 0.4, '#7e7a74'); R(g, 0, 3.45, len, 3.75, CR); R(g, 0, H - 0.3, len, H, CR);
+      for (let i = 0; i < nW; i++) {
+        const x0 = i * cw + cw * 0.17, x1 = (i + 1) * cw - cw * 0.17;
+        R(g, x0 - 0.08, 0.75, x1 + 0.08, 3.2, CR); R(g, x0, 0.85, x1, 3.1, DK); R(g, x0 + 0.06, 0.95, (x0 + x1) / 2 - 0.03, 3.0, '#4d6477'); R(g, (x0 + x1) / 2 + 0.03, 0.95, x1 - 0.06, 3.0, '#4d6477'); R(g, x0, 2.1, x1, 2.16, DK);
+        R(g, x0 - 0.08, 3.9, x1 + 0.08, 6.5, CR); g.fillStyle = DK; g.beginPath(); g.moveTo(x0, 4.0); g.lineTo(x0, 5.7); g.arc((x0 + x1) / 2, 5.7, (x1 - x0) / 2, Math.PI, 0, true); g.lineTo(x1, 4.0); g.fill();
+        g.fillStyle = '#5a7387'; g.beginPath(); g.moveTo(x0 + 0.06, 4.06); g.lineTo(x0 + 0.06, 5.7); g.arc((x0 + x1) / 2, 5.7, (x1 - x0) / 2 - 0.06, Math.PI, 0, true); g.lineTo(x1 - 0.06, 4.06); g.fill(); R(g, (x0 + x1) / 2 - 0.025, 4.0, (x0 + x1) / 2 + 0.025, 6.3, DK); R(g, x0, 4.85, x1, 4.9, DK);
+      }
+    });
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, H, 0.06), M('#a24a2c')), len / 2, 0.06, H / 2);                                      // backing slab
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshLambertMaterial({ map: fr })), len / 2, 0.1, H / 2);              // brick front with windows
+    const dr = canvasTex(THREE, 1.3, 2.6, 60, (g) => { R(g, 0, 0, 1.3, 2.6, DK); R(g, 0.08, 0.08, 0.62, 2.0, '#35505f'); R(g, 0.68, 0.08, 1.22, 2.0, '#35505f'); R(g, 0.08, 2.1, 1.22, 2.5, '#35505f'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.6), new THREE.MeshBasicMaterial({ map: dr })), cw * 0.5, 0.16, 1.4);             // entrance door (over first bay)
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.6), M('#e0d5ba')), cw * 0.5, 0.4, 2.95);                                     // small canopy
+    const bs = canvasTex(THREE, 0.5, 3.6, 80, (g) => { R(g, 0, 2.5, 0.5, 3.6, '#f1f1ee'); R(g, 0, 0, 0.5, 2.45, '#8b8e91'); g.save(); g.scale(1, -1); g.translate(0.27, -1.2); g.rotate(-Math.PI / 2); g.fillStyle = '#1f1f1f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 0.26px Arial, sans-serif'; g.fillText('PIANO HÖLZLE', 0, 0); g.restore();
+      g.save(); g.scale(1, -1); g.translate(0.27, -3.05); g.rotate(-Math.PI / 2); g.fillStyle = '#444'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '0.17px Arial, sans-serif'; g.fillText('WiPlus GmbH · Steuerberatung', 0, 0); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 3.6), new THREE.MeshBasicMaterial({ map: bs })), cw * 1.0 + 0.1, 0.2, 5.0);        // vertical blade-look sign on the wall
+    const tt = canvasTex(THREE, 0.6, 3.3, 70, (g) => { R(g, 0, 0, 0.6, 3.3, '#202124'); for (let i = 0; i < 6; i++) { R(g, 0.06 + i * 0.08, 2.55, 0.06 + i * 0.08 + 0.065, 3.25, '#f1f1ee'); if (i % 3 !== 2) R(g, 0.06 + i * 0.08 + 0.05, 2.9, 0.06 + i * 0.08 + 0.095, 3.25, '#111'); }
+      g.save(); g.scale(1, -1); g.translate(0.34, -1.3); g.rotate(-Math.PI / 2); g.fillStyle = '#f4f4f0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 0.28px Arial, sans-serif'; g.fillText('PIANO HÖLZLE', 0, 0); g.restore(); });
+    for (const sd of [1, -1]) { const tm = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 3.3), new THREE.MeshBasicMaterial({ map: tt })); put(tm, len - 1.1, 2.0 + sd * 0.11, 1.8); if (sd < 0) tm.rotation.y += Math.PI; }
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.3, 0.2), M('#202124')), len - 1.1, 2.0, 1.8);                                      // totem body
+    const pw = len + 2, pave = canvasTex(THREE, pw, 5, 40, (g) => { R(g, 0, 0, pw, 5, '#8f8d88'); for (let r = 0; r < 18; r++) for (let c = 0; c < Math.ceil(pw / 0.5); c++) { const v = 128 + ((r * 7 + c * 13) % 5) * 5; g.fillStyle = 'rgb(' + v + ',' + (v - 2) + ',' + (v - 6) + ')'; g.fillRect(c * 0.5 + (r % 2) * 0.25, r * 0.28, 0.48, 0.26); } });
+    const pv = new THREE.Mesh(new THREE.PlaneGeometry(pw, 5), new THREE.MeshLambertMaterial({ map: pave })); put(pv, len / 2, 2.5, 0.16); pv.rotation.order = 'YXZ'; pv.rotation.x = -Math.PI / 2;
+    return grp;
+  },
   // Palast Kebap, Mercedesstrasse 9 (Maps photo 10/2018, viewed only): white plaster ground floor under a sloping green copper-look skirt roof, a long dark-red illuminated sign
   // band "PALAST KEBAB" in gold letters with a doner-kebab emblem at each end, a row of lit menu photo boards below it, a glazed centre door between two big windows with white
   // frames and warm interior light, a blue closed parasol and a green parasol with a planter on the paving.
@@ -2159,6 +2199,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Piano Hölzle', custom: 'piano', hand: true, at: [-15.3, 624.9], len: 9, h: 7.4 },
   { name: 'Palast Kebap', custom: 'palast', hand: true, at: [-172.8, 349.1], len: 6.2, h: 3.8 },
   { name: 'Spitalscheune', custom: 'spital', hand: true, at: [-268.6, -138.5], len: 8, h: 3.8 },
   { name: 'Körber Uhren Schmuck Optik', custom: 'koerber', hand: true, at: [1.5, 12.5], len: 8, h: 3.8 },

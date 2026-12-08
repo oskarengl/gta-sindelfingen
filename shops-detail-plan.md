@@ -249,3 +249,6 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Built: Spitalscheune (half-timbered, green barn door, glowing blue sign); Leuchtturm shares the lane, not built.
 - Leuchtturm: same address as Spitalscheune (Hintere G. 35/1), same house; skipped.
 - Built: Palast Kebap (Mercedesstr. 9, notch in the Yazgülü building; len 6.2 to fit).
+- Joti's Grill (now Gyros bei Teo, Ziegelstr. 35): gallery food only; skipped.
+- Bistro Freestyle: permanently closed; Ernsting's family and the rest of the Mercedesstr. 12 shops (Deichmann, KiK, C&A, Woolworth, New Yorker, ...) are inside Stern Center; Mister Misses not found on Maps; skipped.
+- Built: Piano Hölzle (Bahnhofstr. 43, red brick factory front, totem sign).
