@@ -108,3 +108,15 @@ Buildings:
 - Hohl Optik / Mieder Müller were built twice (shop-facades branch = A, clever-lamarr = B). B is the default since 2026-12-07 (`b5a92d5`): A rendered nothing after the merge. `?shopalt=A` still shows A.
 - Bridges and underpasses (`093e234`): roads no longer dip into the bare-earth terrain.
 - Faster loading: far buildings and facades are built after the start (`1543034`).
+
+## Round 3 (Oskar, 2026-12-08) — branch claude/gta-sindelfingen-todo-7e094d
+- [x] Tiefgarage entrances at the real places (Street View), drive-through test, no artifacts (`0201d49`, `280a6b0`, `d21df2d`)
+- [x] Grass over stones / roads (`280a6b0`)
+- [x] Rathaus Glockenturm, the carillon (`280a6b0`)
+- [x] Art sculptures: separate session, branch claude/art-sculptures-5da014 (13 done)
+- [?] Bus shelters: only from OSM shelter=yes already. Which one looked wrong?
+- [x] Round asphalt spots replaced by natural noise (`0201d49`)
+- [x] Hedges with foliage detail (`0201d49`, `280a6b0`)
+- [x] IKEA crossing redo: smooth top, no invisible walls, fences off the road, concrete walls (Street View shows concrete), lid in road tone
+- [x] Invisible walls at crossings
+- [x] Performance: FPS counter, adaptive resolution, batching (9 → ~13 fps full city on UHD 630). Test with ?area=x,z,r
