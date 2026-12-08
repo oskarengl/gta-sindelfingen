@@ -372,7 +372,7 @@ function bushMaterial() {
   };
   return m;
 }
-export function buildBushes(scene, data, terrH) {
+export function buildBushes(scene, data, terrH, yOff = null) {   // yOff[i]: lift instance i (stacked hedge layers)
   const N = data.length / 7, CELL = 160, cells = new Map();
   for (let i = 0; i < N; i++) { const k = (Math.floor(data[i * 7] / CELL) + 500) * 1000 + Math.floor(data[i * 7 + 1] / CELL) + 500; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); }
   const G = [[bushGeo(0, 0, 3), bushGeo(1, 0, 4)], [bushGeo(0, 1, 5), bushGeo(1, 1, 6)]];
@@ -385,7 +385,7 @@ export function buildBushes(scene, data, terrH) {
       sub.forEach((i, j) => {
         const o = i * 7, x = data[o], z = data[o + 1], h = Math.max(0.6, data[o + 2]), hf = data[o + 3], w = hf >= 2 ? hf - 2 : hedge ? 1.25 : 0.95 + ((i * 7919) % 100) / 250;   // hedge flag 2 + w: a placed hedge (city.html hedgeFoliage) with its own width
         q.setFromAxisAngle(Y, ((i * 2654435761) % 6283) / 1000);
-        m.compose(p.set(x, terrH(x, z) - 0.15, z), q, s.set(w, h + 0.15, w));
+        m.compose(p.set(x, terrH(x, z) - 0.15 + (yOff ? yOff[i] : 0), z), q, s.set(w, h + 0.15, w));
         c.setRGB(data[o + 4] / 255, data[o + 5] / 255, data[o + 6] / 255, THREE.SRGBColorSpace); c.getHSL(hsl);
         c.setHSL(Math.min(0.3, Math.max(0.17, 0.21 + (hsl.h - 0.22) * 0.5)), Math.min(0.65, Math.max(0.35, hsl.s * 1.4)), Math.min(0.26, Math.max(0.1, hsl.l * 1.05)));
         for (const im of pair) { im.setMatrixAt(j, m); im.setColorAt(j, c); }
