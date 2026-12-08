@@ -235,3 +235,5 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Intersport Klotz (Wettbachstr. 4): large store, gallery has interiors + a plaza shot, no usable facade; skipped.
 - Ristorante Zum Rad (Wettbachstr. 6): custom builder `zumrad` (Maps photo 12/2025), placed at OSM point (-289, 99.6).
 - Piccolo Bar (Wettbachstr. 3): custom builder `piccolo` (Maps photo 06/2022), at OSM point (-269.6, 99); lane is narrow (<6 m), so shots from the street must be close.
+- DreamBurger Point (Untere Vorstadt 8): skipped, night photo of a small slat-clad kiosk partly hidden by a car, mostly food photos.
+- 's Café (Turmgasse 7): custom builder scafe (Maps photo 12/2025), at OSM point (-145.3, 2.9).

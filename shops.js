@@ -1625,6 +1625,40 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // 's Café, Turmgasse 7 (Maps photo 12/2025 at night, viewed only): grey-white rough-plaster house on a dark plinth, warm-lit wood-framed windows with white "'sCAFE" lettering
+  // and a coffee-cup logo on both sides of a glazed door with a low stone step, a blue-framed white box sign on the wall (cup logo), round wall lamp and spot lamp,
+  // upper windows with brown slatted shutters, cobbled lane, small grey bin.
+  scafe(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).scafe = { x: p[0], z: p[1], nx, nz, len }; }
+    const sc = len / 8, BR = '#3b2a1f';
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#d3d0c8')), len / 2, 0.06, 3.2);                                    // grey-white stucco
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, 0.1), M('#5d5e60')), len / 2, 0.1, 0.28);                                      // dark plinth
+    const win = (w, h, left) => canvasTex(THREE, w, h, 60, (g) => { R(g, 0, 0, w, h, BR); const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#ffd9a0'); gr.addColorStop(0.6, '#e8a05a'); gr.addColorStop(1, '#8a4f26'); R(g, 0.08, 0.08, w - 0.08, h - 0.08, gr);
+      R(g, w / 2 - 0.03, 0.08, w / 2 + 0.03, h - 0.08, BR); R(g, 0.08, h * 0.78, w - 0.08, h * 0.78 + 0.04, BR);
+      for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(70,40,25,0.55)'; g.beginPath(); g.arc(0.35 + i * (w - 0.7) / 3, 0.55 + (i % 2) * 0.12, 0.13, 0, 7); g.fill(); R(g, 0.25 + i * (w - 0.7) / 3, 0.15, 0.45 + i * (w - 0.7) / 3, 0.45, 'rgba(70,40,25,0.5)'); }
+      g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.34px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText("'sCAFÉ", w * 0.5, -h * 0.62); g.fillStyle = '#2a63b5'; g.beginPath(); g.ellipse(w * 0.5, -h * 0.35, 0.2, 0.09, 0, 0, 7); g.fill(); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.1 * sc, 1.7), new THREE.MeshBasicMaterial({ map: win(2.1 * sc, 1.7) })), 0.4 + 1.05 * sc, 0.16, 1.5);                  // left window
+    put(new THREE.Mesh(new THREE.PlaneGeometry(3.3 * sc, 1.7), new THREE.MeshBasicMaterial({ map: win(3.3 * sc, 1.7) })), 4.6 * sc + 1.65 * sc, 0.16, 1.5);               // wide right window
+    const dt = canvasTex(THREE, 1.1 * sc, 2.3, 60, (g) => { const w = 1.1 * sc; R(g, 0, 0, w, 2.3, '#2b2220'); const gr = g.createLinearGradient(0, 2.3, 0, 0); gr.addColorStop(0, '#ffe0aa'); gr.addColorStop(1, '#b5702f'); R(g, 0.1, 0.1, w - 0.1, 2.2, gr); for (const y of [0.7, 1.3, 1.9]) R(g, 0.1, y, w - 0.1, y + 0.04, '#2b2220'); R(g, w / 2 - 0.02, 0.1, w / 2 + 0.02, 2.2, '#2b2220'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.1 * sc, 2.3), new THREE.MeshBasicMaterial({ map: dt })), 3.2 * sc + 0.55 * sc, 0.2, 1.25);                              // glazed door
+    for (let s = 0; s < 2; s++) put(new THREE.Mesh(new THREE.BoxGeometry(1.8 * sc, 0.14, 0.35), M('#7d7b76')), 3.75 * sc, 0.3 + s * 0.3, 0.07 + (1 - s) * 0.14);   // stone steps
+    const bx = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, 0.14), M('#2f66b3')); put(bx, 0.5, 0.35, 3.5); put(new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.16), M('#f4f4f0')), 0.5, 0.37, 3.5);
+    const bl = canvasTex(THREE, 0.6, 1.0, 100, (g) => { R(g, 0, 0, 0.6, 1.0, '#f4f4f0'); g.save(); g.scale(1, -1); g.fillStyle = '#2f66b3'; g.font = 'bold 0.14px Arial'; g.textAlign = 'center'; g.fillText("'sCAFÉ", 0.3, -0.55); g.beginPath(); g.ellipse(0.3, -0.35, 0.16, 0.07, 0, 0, 7); g.fill(); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.0), new THREE.MeshBasicMaterial({ map: bl })), 0.5, 0.46, 3.5);                                                      // box sign face
+    put(new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff3d0' })), 3.0 * sc, 0.3, 2.9);                                      // round wall lamp
+    for (const c of [0.25, 0.7]) { const wx = len * c; put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.4, 0.07), M('#5b4a3c')), wx, 0.1, 5.1); put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.09), M('#7e919a')), wx, 0.12, 5.1);
+      for (const k of [-1, 1]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.3, 0.05), M('#6a4430')), wx + k * 0.72, 0.11, 5.1); for (let i = 1; i < 8; i++) put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.012, 0.06), M('#4a2e20')), wx + k * 0.72, 0.14, 4.45 + i * 0.16); } }
+    const pw = len + 1.5, cob = canvasTex(THREE, pw, 5, 40, (g) => { R(g, 0, 0, pw, 5, '#6f6d68'); for (let r = 0; r < 20; r++) for (let c = 0; c < Math.ceil(pw / 0.22); c++) { const v = 96 + ((r * 7 + c * 13) % 5) * 7; R(g, c * 0.22 + (r % 2) * 0.11, r * 0.25, c * 0.22 + (r % 2) * 0.11 + 0.2, r * 0.25 + 0.22, 'rgb(' + v + ',' + (v - 2) + ',' + (v - 6) + ')'); } });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(pw, 5), new THREE.MeshLambertMaterial({ map: cob })); put(cp, len / 2, 2.5, 0.16); cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2;   // cobbles
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.7, 10), M('#8d8e90')), 5.2 * sc, 0.5, 0.5);                                                                   // bin
+    return grp;
+  },
   // Piccolo Bar, Wettbachstrasse 3 (Maps photo 06/2022, viewed only): white corner house with a brick-red corner pier, dark-brown framed glass front and glazed door,
   // a long dark red retractable awning, a round "PICCOLO" plaque, a red-white projecting flag sign, black wall lanterns, white upper windows with red frames,
   // paved terrace with big planters of flowers, teal parasols and black bar tables and chairs.
@@ -2012,6 +2046,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: "'s Café", custom: 'scafe', hand: true, at: [-145.3, 2.9], len: 8, h: 3.8 },
   { name: 'Piccolo Bar', custom: 'piccolo', hand: true, at: [-269.6, 99], len: 8, h: 3.8 },
   { name: 'Ristorante Zum Rad', custom: 'zumrad', hand: true, at: [-289, 99.6], len: 9, h: 3.8 },
   { name: 'Champa Thai-Lao-Imbiss', custom: 'champa', hand: true, at: [-206, 80], len: 7.5, h: 3.8 },
