@@ -226,3 +226,11 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Weinkult (Untere Vorstadt 10): custom builder `weinkult` (Maps photo 11/2023); placed beside Funzel from the pin, position approximate. Haar Cos: skipped (street-view only). Tooling note: when the in-app browser hangs, headless Chrome via global playwright works (scratchpad shoot.js idea: channel chrome, swiftshader args, __dev.cam + __dev.grab).
 
 - Champa Thai-Lao-Imbiss (Untere Vorstadt 8): custom builder `champa` (Maps photos 2021/2026), placed south of Weinkult along the same wall; position approximate.
+- TEDi (Mercedesstr. 12): skipped, inside Stern Center mall (no street facade).
+- Restaurant am Wettbach (OSM) = Wettbachstr. 1, already built as Erdinger. La Dolce Vita: permanently closed, skipped.
+- Lakimii tattoo (Planiestr. 21): skipped, gallery has only tattoo art, no exterior.
+- SoHo Brasserie (closed, inside Markthalle), Pops Burger (interior-only photos): skipped.
+- Marktstueble (Untere Vorstadt 1): skipped, gallery has no facade photo (beer ad, interiors).
+- Gasthof Post / Post Hotel (Untere Vorstadt): a whole hotel building, not a storefront; skipped.
+- Intersport Klotz (Wettbachstr. 4): large store, gallery has interiors + a plaza shot, no usable facade; skipped.
+- Ristorante Zum Rad (Wettbachstr. 6): custom builder `zumrad` (Maps photo 12/2025), placed at OSM point (-289, 99.6).

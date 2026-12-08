@@ -1625,6 +1625,48 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Ristorante Zum Rad (Da Paolo), Wettbachstrasse 6 (Maps photo 12/2025, viewed only): white plaster house; left a tall white-framed multi-pane window bay with grey planters
+  // and a rust-red shrub, in the middle a plastered pediment with a wagon-wheel relief over a wooden menu box between two wall lanterns, right a dark double door with arched
+  // glazed panes, a round lantern and a wine barrel; dark grey awning band with white lettering above the windows; paved forecourt.
+  zumrad(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).zumrad = { x: p[0], z: p[1], nx, nz, len }; }
+    const sc = len / 9, WH = '#f4f1e8';
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M(WH)), len / 2, 0.06, 3.2);                                          // white plaster, both floors
+    // left window bay: white frames with many panes, lit warm
+    const lw = 2.9 * sc, lh = 2.2, lt = canvasTex(THREE, lw, lh, 60, (g) => { R(g, 0, 0, lw, lh, '#faf8f2'); const gr = g.createLinearGradient(0, lh, 0, 0); gr.addColorStop(0, '#6a5a44'); gr.addColorStop(1, '#2a241d'); R(g, 0.05, 0.05, lw - 0.05, lh - 0.05, gr);
+      for (let i = 1; i < 4; i++) R(g, i * lw / 4 - 0.02, 0.05, i * lw / 4 + 0.02, lh - 0.05, '#faf8f2'); for (let j = 1; j < 4; j++) R(g, 0.05, j * lh / 4 - 0.02, lw - 0.05, j * lh / 4 + 0.02, '#faf8f2'); R(g, 0.3, 1.3, 0.55, 1.5, '#d9b26a'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(lw, lh), new THREE.MeshBasicMaterial({ map: lt })), 0.35 + lw / 2, 0.16, 1.4);
+    // pediment with wagon wheel
+    const px = 0.35 + lw + 0.5 + 1.2 * sc; put(new THREE.Mesh(new THREE.BoxGeometry(2.7 * sc, 1.5, 0.22), M('#e7dfcf')), px, 0.16, 2.1);
+    const roofTri = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 1.35 * sc, 0.5, 3, 1), M('#e7dfcf')); roofTri.rotation.x = Math.PI / 2; roofTri.rotation.order = 'YXZ'; put(roofTri, px, 0.16, 2.95); roofTri.scale.set(1, 0.3, 1);
+    put(new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.045, 6, 18), M('#8a7e6a')), px, 0.3, 2.45);                                      // wagon wheel rim
+    for (let k = 0; k < 4; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.62, 0.03), M('#8a7e6a')); sp.rotation.z = k * Math.PI / 4; put(sp, px, 0.3, 2.45); }
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.8, 0.1), M('#5a3d26')), px, 0.2, 1.55); put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.65, 0.12), M('#ece9e0')), px, 0.22, 1.55);   // wooden menu box
+    for (const k of [-1, 1]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), new THREE.MeshBasicMaterial({ color: '#f6dd9a' })), px + k * 1.2 * sc, 0.2, 2.1); put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.04), M('#2a2a2c')), px + k * 1.2 * sc, 0.12, 2.4); }   // wall lanterns
+    // right: dark double door with arched glass
+    const dx = len - 0.35 - 1.1 * sc, dwid = 2.2 * sc, dt = canvasTex(THREE, dwid, 2.5, 60, (g) => { R(g, 0, 0, dwid, 2.5, '#1b1c1e'); R(g, 0.08, 0.08, dwid - 0.08, 2.2, '#2a2b2e'); for (const x of [0.2, dwid / 2 + 0.07]) { const w = dwid / 2 - 0.27; g.fillStyle = '#e4c78a'; g.beginPath(); g.moveTo(x, 0.6); g.lineTo(x, 1.7); g.arc(x + w / 2, 1.7, w / 2, Math.PI, 0); g.lineTo(x + w, 0.6); g.fill(); R(g, x + w / 2 - 0.015, 0.6, x + w / 2 + 0.015, 2.1, '#1b1c1e'); R(g, x, 1.1, x + w, 1.13, '#1b1c1e'); } });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(dwid, 2.5), new THREE.MeshBasicMaterial({ map: dt, transparent: true })), dx, 0.22, 1.3);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), new THREE.MeshBasicMaterial({ color: '#f6dd9a' })), dx - dwid / 2 - 0.35, 0.2, 2.2);
+    for (let s = 0; s < 2; s++) put(new THREE.Mesh(new THREE.BoxGeometry(dwid + 0.2, 0.16, 0.3), M('#8a7a68')), dx, 0.4 + s * 0.3, 0.08 + (1 - s) * 0.14);   // steps
+    // dark grey awning band with white lettering
+    const aw = canvasTex(THREE, len, 0.55, 80, (g) => { R(g, 0, 0, len, 0.55, '#3b3d41'); g.save(); g.scale(1, -1); g.fillStyle = '#f4f1e8'; g.font = 'italic bold 0.28px Georgia, serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText('Zum Rad  ·  Da Paolo', 0.35, -0.27); g.restore(); });
+    const am = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.55), new THREE.MeshLambertMaterial({ map: aw })); put(am, len / 2, 0.45, 3.3); am.rotation.order = 'YXZ'; am.rotation.x = -0.35;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.25, 0.7), M('#8d8e90')), len / 2, 0.3, 3.8);                                         // grey eave over the awning
+    for (const c of [0.2, 0.5, 0.8]) { put(new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 0.07), M('#faf8f2')), len * c, 0.1, 5.2); put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.3, 0.09), M('#58666f')), len * c, 0.12, 5.2); put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.3, 0.1), M('#faf8f2')), len * c, 0.13, 5.2); }   // upper windows
+    // forecourt, planters, shrub, barrel
+    const pw = len + 1.2, pave = canvasTex(THREE, pw, 4, 40, (g) => { R(g, 0, 0, pw, 4, '#8b8984'); for (let r = 0; r < 16; r++) for (let c = 0; c < Math.ceil(pw / 0.5); c++) { const v = 128 + ((r * 5 + c * 11) % 4) * 6; R(g, c * 0.5 + (r % 2) * 0.25, r * 0.25, c * 0.5 + (r % 2) * 0.25 + 0.47, r * 0.25 + 0.22, 'rgb(' + v + ',' + (v - 1) + ',' + (v - 4) + ')'); } });
+    const pv = new THREE.Mesh(new THREE.PlaneGeometry(pw, 4), new THREE.MeshLambertMaterial({ map: pave })); put(pv, len / 2, 2.0, 0.16); pv.rotation.order = 'YXZ'; pv.rotation.x = -Math.PI / 2;
+    for (const x of [0.9, 2.3]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.4), M('#9a9a98')), x, 0.65, 0.41); put(new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), M(x < 1.5 ? '#a8472f' : '#4d6e3a')), x, 0.65, 1.15); }
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.34, 0.85, 12), M('#8a6a45')), dx - dwid / 2 - 0.75, 1.0, 0.58);
+    for (const h of [0.25, 0.65]) put(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 12), M('#3a3a3c')), dx - dwid / 2 - 0.75, 1.0, h + 0.17);
+    return grp;
+  },
   // Champa Thai-Lao-Imbiss, Untere Vorstadt 8 (Maps photos 07/2021 and 05/2026, viewed only): corner house, ochre-tan ground floor under a white upper floor with grey-shuttered windows
   // and a red "CHAMPA" wall sign; a flat concrete cornice over the ground floor, a red "CHAMPA IMBISS Thai-Lao Spezialitaeten" sign band, a red-white striped awning marked ASIA,
   // glass-paned double door and window with menu board, planters with a white-flowering shrub, dark terrace tables with green parasols on cobbles.
@@ -1934,6 +1976,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Ristorante Zum Rad', custom: 'zumrad', hand: true, at: [-289, 99.6], len: 9, h: 3.8 },
   { name: 'Champa Thai-Lao-Imbiss', custom: 'champa', hand: true, at: [-206, 80], len: 7.5, h: 3.8 },
   { name: 'Weinkult', custom: 'weinkult', hand: true, at: [-209, 69], len: 10, h: 3.8 },
   { name: 'Ana Nails & Kosmetik', custom: 'ananails', hand: true, at: [-217.9, 21.3], len: 8, h: 3.8 },
