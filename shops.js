@@ -1625,6 +1625,43 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Körber Uhren Schmuck Optik, Ziegelstrasse 6 (Maps photo 06/2022, viewed only): shop front clad in grey granite, a long dark-brown overhang with white soffit slats,
+  // a big display window (green plants reflecting), a recessed glazed door with a stone step, a white-grey "KÖRBER UHREN·SCHMUCK·OPTIK" blade sign on a bracket,
+  // a white board "Augenoptik · Kontaktlinsen" under the overhang, a dark vent grille in the plinth, white upper windows, cobbled lane.
+  koerber(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).koerber = { x: p[0], z: p[1], nx, nz, len }; }
+    const sc = len / 8, BR = '#4a3426';
+    const gran = canvasTex(THREE, len, 4, 50, (g) => { R(g, 0, 0, len, 4, '#7c7a75'); for (let r = 0; r < 14; r++) for (let c = 0; c < Math.ceil(len / 0.6); c++) { const v = 108 + ((r * 5 + c * 11) % 7) * 6; g.fillStyle = 'rgb(' + v + ',' + (v - 2) + ',' + (v - 6) + ')'; g.fillRect(c * 0.6 + (r % 2) * 0.3, r * 0.3, 0.58, 0.28); } });
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#e4dfd5')), len / 2, 0.06, 3.2);                                      // plaster upper floors
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 3.5, 0.12), new THREE.MeshLambertMaterial({ map: gran })), len / 2, 0.12, 1.75);   // granite ground floor
+    const oh = new THREE.Mesh(new THREE.BoxGeometry(len, 0.35, 0.8), M(BR)); put(oh, len / 2, 0.45, 3.65);                             // dark overhang
+    const so = canvasTex(THREE, len, 0.8, 40, (g) => { R(g, 0, 0, len, 0.8, '#ece6da'); for (let i = 0; i < Math.round(len / 0.25); i++) R(g, i * 0.25, 0, i * 0.25 + 0.04, 0.8, '#b6ac98'); });
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.8), new THREE.MeshLambertMaterial({ map: so })); put(sm, len / 2, 0.45, 3.46); sm.rotation.order = 'YXZ'; sm.rotation.x = Math.PI / 2;   // soffit slats
+    const win = canvasTex(THREE, 4.2 * sc, 1.9, 60, (g) => { const w = 4.2 * sc, h = 1.9; R(g, 0, 0, w, h, '#2e2a26'); const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#d9d3c4'); gr.addColorStop(0.5, '#a9b79f'); gr.addColorStop(1, '#6e8a6a'); g.fillStyle = gr; g.fillRect(0.08, 0.08, w - 0.16, h - 0.16);
+      R(g, 0.08, 0.55, w - 0.08, 0.6, '#f3f0e8'); for (let i = 0; i < 9; i++) { g.fillStyle = '#2b2b2b'; g.fillRect(0.3 + i * 0.4, 0.62, 0.22, 0.06); } for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#e6c349' : '#d4d4d4'; g.beginPath(); g.arc(0.5 + i * 0.6, 1.1, 0.12, 0, 7); g.fill(); }
+      for (let i = 0; i < 7; i++) { const cx = 0.45 + i * (w - 0.9) / 6; g.fillStyle = '#1e1e1e'; g.beginPath(); g.arc(cx, 1.55, 0.17, 0, 7); g.fill(); g.fillStyle = '#f2efe6'; g.beginPath(); g.arc(cx, 1.55, 0.14, 0, 7); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 0.015; g.beginPath(); g.moveTo(cx, 1.55); g.lineTo(cx, 1.46); g.moveTo(cx, 1.55); g.lineTo(cx + 0.07, 1.58); g.stroke(); } for (let i = 0; i < 5; i++) { const cx = 0.7 + i * (w - 1.4) / 4; g.strokeStyle = '#2a2a2a'; g.lineWidth = 0.03; g.beginPath(); g.arc(cx - 0.12, 0.85, 0.09, 0, 7); g.arc(cx + 0.12, 0.85, 0.09, 0, 7); g.stroke(); } g.fillStyle = '#e8b83a'; g.beginPath(); g.arc(w * 0.78, 1.3, 0.18, 0, 7); g.fill(); g.fillStyle = '#c63d4a'; g.beginPath(); g.arc(w * 0.9, 1.45, 0.14, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.9, 0.1); g.lineTo(0.5, h - 0.1); g.lineTo(0.1, h - 0.1); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(4.2 * sc, 1.9), new THREE.MeshBasicMaterial({ map: win })), 3.6 * sc + 2.1 * sc, 0.19, 1.55);                        // display window
+    const dr = canvasTex(THREE, 1.1 * sc, 2.3, 60, (g) => { const w = 1.1 * sc; R(g, 0, 0, w, 2.3, '#3a2b20'); const gr = g.createLinearGradient(0, 2.3, 0, 0); gr.addColorStop(0, '#f0e6cc'); gr.addColorStop(1, '#8a7b60'); g.fillStyle = gr; g.fillRect(0.09, 0.2, w - 0.18, 1.9); R(g, w / 2 - 0.02, 0.2, w / 2 + 0.02, 2.1, '#3a2b20'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.1 * sc, 2.3), new THREE.MeshBasicMaterial({ map: dr })), 1.5 * sc + 0.55 * sc, 0.3, 1.2);                                  // recessed door
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.4 * sc, 0.12, 0.5), M('#8a8984')), 1.5 * sc + 0.55 * sc, 0.45, 0.08);                                                    // stone step
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.3, 0.18), M('#5e5c58')), 1.3 * sc, 0.2, 1.65);                                                                      // jamb
+    const fb = canvasTex(THREE, 3.4 * sc, 0.5, 80, (g) => { const w = 3.4 * sc; R(g, 0, 0, w, 0.5, '#f4f2ec'); R(g, 0, 0, w, 0.03, '#9a968c'); g.save(); g.scale(1, -1); g.fillStyle = '#1f1f1f'; g.font = 'italic 0.26px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Augenoptik · Kontaktlinsen', w / 2, -0.26); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(3.4 * sc, 0.5), new THREE.MeshBasicMaterial({ map: fb })), 3.7 * sc + 1.7 * sc, 0.2, 3.15);                                 // fascia board
+    const bs = canvasTex(THREE, 1.3, 0.8, 100, (g) => { R(g, 0, 0, 1.3, 0.8, '#ebe8e0'); R(g, 0, 0, 1.3, 0.05, '#8a867c'); R(g, 0, 0.75, 1.3, 0.8, '#8a867c'); g.save(); g.scale(1, -1); g.fillStyle = '#1d1d1d'; g.textAlign = 'center'; g.font = '0.30px Georgia, serif'; g.fillText('KÖRBER', 0.65, -0.46); g.font = '0.11px Georgia, serif'; g.fillText('UHREN · SCHMUCK · OPTIK', 0.65, -0.24); g.restore(); });
+    for (const sd of [1, -1]) { const bm = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshBasicMaterial({ map: bs })); put(bm, 7.6 * sc, 0.55 + sd * 0.012, 3.0); bm.rotation.y = sd > 0 ? Math.PI / 2 : -Math.PI / 2; }   // blade sign
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.55), M('#222')), 7.6 * sc, 0.28, 3.05);                                                                  // bracket
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.0 * sc, 0.4, 0.05), M('#2a2826')), 2.2 * sc, 0.2, 0.25);                                                                    // vent grille
+    for (const c of [0.2, 0.5, 0.8]) { const wx = len * c; put(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 0.07), M('#f6f4ee')), wx, 0.1, 5.2); put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.09), M('#6f8392')), wx, 0.1, 5.2); put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.3, 0.1), M('#f6f4ee')), wx, 0.1, 5.2); }
+    const pw = len + 1.5, cob = canvasTex(THREE, pw, 5, 40, (g) => { R(g, 0, 0, pw, 5, '#6f6d68'); for (let r = 0; r < 20; r++) for (let c = 0; c < Math.ceil(pw / 0.22); c++) { const v = 96 + ((r * 7 + c * 13) % 5) * 7; g.fillStyle = 'rgb(' + v + ',' + (v - 2) + ',' + (v - 5) + ')'; g.fillRect(c * 0.22 + (r % 2) * 0.11, r * 0.25, 0.2, 0.23); } });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(pw, 5), new THREE.MeshLambertMaterial({ map: cob })); put(cp, len / 2, 2.5, 0.16); cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2;   // cobbles
+    return grp;
+  },
   // 's Café, Turmgasse 7 (Maps photo 12/2025 at night, viewed only): grey-white rough-plaster house on a dark plinth, warm-lit wood-framed windows with white "'sCAFE" lettering
   // and a coffee-cup logo on both sides of a glazed door with a low stone step, a blue-framed white box sign on the wall (cup logo), round wall lamp and spot lamp,
   // upper windows with brown slatted shutters, cobbled lane, small grey bin.
@@ -2046,6 +2083,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Körber Uhren Schmuck Optik', custom: 'koerber', hand: true, at: [1.5, 12.5], len: 8, h: 3.8 },
   { name: "'s Café", custom: 'scafe', hand: true, at: [-145.3, 2.9], len: 8, h: 3.8 },
   { name: 'Piccolo Bar', custom: 'piccolo', hand: true, at: [-269.6, 99], len: 8, h: 3.8 },
   { name: 'Ristorante Zum Rad', custom: 'zumrad', hand: true, at: [-289, 99.6], len: 9, h: 3.8 },
