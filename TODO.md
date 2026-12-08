@@ -97,7 +97,7 @@ Marktplatz and shops:
 Buildings:
 - [ ] 53. **Church** is nice but misses walls in places.
 - [ ] 54. **Walls and fences** are missing all over (e.g. the big fence round the Mercedes-Benz plant). Add them wherever the data shows them.
-- [ ] 55. **Roofs look odd**: sort all roofs into types, design our own texture for the 10–15 biggest types and use it on every matching roof.
+- [x] 55. **Roofs look odd**: sort all roofs into types, design our own texture for the 10–15 biggest types and use it on every matching roof.
 
 ## Already with the shop session (2026-12-06)
 - Wettbachplatz: bushes in the wrong places.

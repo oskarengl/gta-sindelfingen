@@ -433,51 +433,77 @@ async function setupLGL() {
     const pos = new Float32Array(rp), bid = new Uint16Array(rb);
     const per = Array.from({ length: P.TX * P.TY }, () => ({ p: [], uv: [], b: [], o: [] }));
     LGL.roofGeos = [];
-    // TODO 28: where trees or deep shadow cover a roof in the aerial photo, the photo roof clashes with our crisp walls.
-    // Those buildings get our own roof instead (tiles on pitched faces, gravel on flat ones) in the roof's real colour,
-    // taken from the clean pixels. ?photoroofs = keep every photo roof. window.__ROOFS = counts and the list.
-    const own = new Map(), RF = (window.__ROOFS = { checked: 0, own: 0, list: [] });
+    // Roof types (Oskar 2026-12-08: the photo roofs look odd - sort them into types and draw our own texture for each).
+    // Every roof gets a type for its pitched faces and one for its flat faces, from the slope, the building's use and
+    // size and the colour of its clean pixels in the aerial photo (trees and shadows filtered out), and its real colour
+    // snapped to that type's palette. The patterns are drawn in ownRoofShader. ?photoroofs = the old photo roofs.
+    // Pitched: 1 clay plain tiles, 2 concrete pantiles, 3 anthracite slate, 4 fibre cement, 5 standing-seam metal,
+    // 10 corrugated sheet. Flat: 6 gravel, 7 bitumen, 8 light membrane, 9 green roof. window.__ROOFS: counts per type.
+    const own = new Map(), RF = (window.__ROOFS = { checked: 0, own: 0, types: {}, list: [] });
     if (!QS.has('photoroofs')) {
       const px = photos.map((t) => { const im = t.image, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const c2 = cv.getContext('2d', { willReadFrequently: true }); c2.drawImage(im, 0, 0); return { w: im.width, h: im.height, d: c2.getImageData(0, 0, im.width, im.height).data }; });
-      const samp = new Map();
+      const samp = new Map(), ar = new Map();
       for (let v = 0; v < bid.length; v += 3) {
-        const ax = pos[v * 3], az = pos[v * 3 + 2], bx = pos[v * 3 + 3], bz = pos[v * 3 + 5], cx = pos[v * 3 + 6], cz = pos[v * 3 + 8];
+        const ax = pos[v * 3], ay = pos[v * 3 + 1], az = pos[v * 3 + 2], bx = pos[v * 3 + 3], by = pos[v * 3 + 4], bz = pos[v * 3 + 5], cx = pos[v * 3 + 6], cy = pos[v * 3 + 7], cz = pos[v * 3 + 8];
+        const ux = bx - ax, uy = by - ay, uz = bz - az, wx = cx - ax, wy = cy - ay, wz = cz - az;
+        const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, A2 = Math.hypot(nx, ny, nz) || 1e-9, flat = Math.abs(ny) / A2 > 0.965;
+        const R = ar.get(bid[v]) || [0, 0, 0]; ar.set(bid[v], R); R[flat ? 0 : 1] += A2 / 2; R[2] += Math.abs(ny) / 2;
         const mx = (ax + bx + cx) / 3, mz = (az + bz + cz) / 3, S = samp.get(bid[v]) || []; samp.set(bid[v], S);
         for (const [x, z] of [[mx, mz], [(mx + ax) / 2, (mz + az) / 2], [(mx + bx) / 2, (mz + bz) / 2], [(mx + cx) / 2, (mz + cz) / 2]]) {
           const q = quadOf(x, z), [u, w] = photoUV(q, x, z), I = px[q]; if (u < 0 || u > 1 || w < 0 || w > 1) continue;
           const i = (Math.min(I.h - 1, Math.floor((1 - w) * I.h)) * I.w + Math.min(I.w - 1, Math.floor(u * I.w))) * 4; S.push([I.d[i], I.d[i + 1], I.d[i + 2]]);
         }
       }
+      const isGreen = ([R, G, B]) => (G > R + 3 && G > B) || (G >= R && G > B + 8);
+      const PAL = {
+        1: [[150, 78, 58], [138, 70, 54], [160, 92, 70], [124, 64, 50]], 2: [[116, 80, 70], [100, 68, 58], [88, 62, 54], [126, 90, 74]],
+        3: [[72, 75, 80], [60, 62, 67], [84, 86, 90]], 4: [[142, 143, 142], [124, 126, 128], [156, 154, 148]],
+        5: [[112, 116, 120], [88, 92, 97], [146, 149, 150], [120, 84, 70]], 10: [[160, 162, 162], [134, 138, 140], [118, 124, 128]],
+      };
+      const lumOf = (c) => (c[0] + c[1] + c[2]) / 3;   // the photo has a blue cast: pick the type's shade by brightness only
+      const snap = (t, col, b) => { const P = PAL[t]; if (!col) return P[b % P.length]; let best = P[0], bd = 1e9; for (const c of P) { const d = Math.abs(lumOf(c) - lumOf(col) * 0.9); if (d < bd) { bd = d; best = c; } } const k = 0.88 + 0.24 * hash(b * 2.3); return best.map((v) => v * k); };
+      // how red a roof is, ranked against all the pitched roofs (houses, shops): reddest quarter clay, next third brown
+      const reds = []; for (const [b] of ar) { const S = samp.get(b) || []; const C = S.filter((c) => !isGreen(c) && c[0] + c[1] + c[2] >= 120); if (C.length >= 4) { const m = (k) => { const a = C.map((c) => c[k]).sort((x, y) => x - y); return a[a.length >> 1]; }; reds.push(m(0) - m(2) + (m(0) - m(1)) * 0.5); } }
+      reds.sort((x, y) => x - y); const RQ1 = reds[Math.floor(reds.length * 0.72)] ?? 30, RQ2 = reds[Math.floor(reds.length * 0.38)] ?? 10;
       const c3 = new THREE.Color();
-      for (const [b, S] of samp) {
-        if (S.length < 8 || LGL.kinds?.[b] === 'shed') continue; RF.checked++;
-        const green = S.filter(([R, G, B]) => (G > R + 3 && G > B) || (G >= R && G > B + 8)).length / S.length, dark = S.filter(([R, G, B]) => R + G + B < 150).length / S.length;
-        if (green < 0.15 && dark < 0.4) continue;
-        const clean = S.filter(([R, G, B]) => !((G > R + 3 && G > B) || (G >= R && G > B + 8)) && R + G + B >= 150), med = (k) => { const a = clean.map((c) => c[k]).sort((x, y) => x - y); return a[a.length >> 1]; };
-        let col = clean.length >= 4 ? [med(0), med(1), med(2)] : null;
-        // snap to a real roof colour (tile reds and browns, anthracite, greys), keeping a quarter of the photo's tint
-        const PAL = [[150, 72, 54], [150, 86, 64], [123, 83, 73], [94, 66, 56], [77, 81, 87], [133, 135, 138], [166, 166, 160]];
-        if (col) { let best = PAL[0], bd = 1e9; for (const c of PAL) { const d = (c[0] - col[0]) ** 2 * 1.2 + (c[1] - col[1]) ** 2 + (c[2] - col[2]) ** 2; if (d < bd) { bd = d; best = c; } } col = best.map((v, k) => v * 0.75 + col[k] * 0.25); }
-        else col = PAL[b % 4];                                                                              // no clean pixels: a tile red / brown
-        c3.setRGB(col[0] / 255, col[1] / 255, col[2] / 255, THREE.SRGBColorSpace);
-        own.set(b, [Math.max(0.004, c3.r), Math.max(0.004, c3.g), Math.max(0.004, c3.b)]); RF.own++; RF.list.push([list[b].id, +green.toFixed(2), +dark.toFixed(2)]);
+      for (const [b, R] of ar) {
+        const S = samp.get(b) || [], kind = LGL.kinds?.[b] || 'house', foot = R[2]; RF.checked++;
+        const clean = S.filter((c) => !isGreen(c) && c[0] + c[1] + c[2] >= 120), green = S.length ? S.filter(isGreen).length / S.length : 0;
+        const med = (k) => { const a = clean.map((c) => c[k]).sort((x, y) => x - y); return a[a.length >> 1]; };
+        const col = clean.length >= 4 ? [med(0), med(1), med(2)] : null, L = col ? (col[0] + col[1] + col[2]) / 3 : 130;
+        let pt;
+        if (kind === 'ind' || foot > 1800) pt = col && L < 100 ? 5 : 10;
+        else if (kind === 'shed') pt = col && col[0] - col[2] + (col[0] - col[1]) * 0.5 >= RQ2 ? 2 : 10;
+        else if ((kind === 'big' || kind === 'shop') && foot > 700 && !(col && col[0] - col[2] + (col[0] - col[1]) * 0.5 >= RQ1)) pt = 5;
+        else if (!col) pt = hash(b * 1.7) < 0.6 ? 1 : 2;
+        else { const rd = col[0] - col[2] + (col[0] - col[1]) * 0.5; pt = rd >= RQ1 ? 1 : rd >= RQ2 ? 2 : L < 112 ? 3 : 4; }
+        let ft;
+        if (green > 0.4 && R[0] > R[1]) ft = 9;
+        else if (L > 168 || (foot > 1500 && L > 145)) ft = 8;
+        else if (L < 92) ft = 7;
+        else ft = 6;
+        if (col) RF.list.push([kind, Math.round(foot), col.map(Math.round), pt, ft]);
+        const pc = snap(pt, col, b);
+        c3.setRGB(pc[0] / 255, pc[1] / 255, pc[2] / 255, THREE.SRGBColorSpace);
+        own.set(b, [Math.max(0.004, c3.r), Math.max(0.004, c3.g), Math.max(0.004, c3.b), pt + 16 * ft]); RF.own++;
+        const key = (R[1] >= R[0] ? 'p' + pt : 'f' + ft); RF.types[key] = (RF.types[key] || 0) + 1;
       }
     }
     for (let v = 0; v < bid.length; v += 3) {
       const b = list[bid[v]], q = quadOf(b.c[0], b.c[1]), o = per[q];
       for (let k = 0; k < 3; k++) {
         const x = pos[(v + k) * 3], y = pos[(v + k) * 3 + 1], z = pos[(v + k) * 3 + 2];
-        o.p.push(x, y, z); o.uv.push(...photoUV(q, x, z)); o.b.push(bid[v]); o.o.push(...(own.get(bid[v]) || [0, 0, 0]));
+        o.p.push(x, y, z); o.uv.push(...photoUV(q, x, z)); o.b.push(bid[v]); o.o.push(...(own.get(bid[v]) || [0, 0, 0, 0]));
       }
     }
     per.forEach((o, q) => {
       if (!o.p.length) return;
-      const so = sortTris(new Float32Array(o.p), [[new Float32Array(o.p), 3], [new Float32Array(o.uv), 2], [new Uint16Array(o.b), 1], [new Float32Array(o.o), 3]]);
+      const so = sortTris(new Float32Array(o.p), [[new Float32Array(o.p), 3], [new Float32Array(o.uv), 2], [new Uint16Array(o.b), 1], [new Float32Array(o.o), 4]]);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(so.out[0], 3));
       g.setAttribute('uv', new THREE.BufferAttribute(so.out[1], 2));
       g.setAttribute('lm', new THREE.BufferAttribute(new Float32Array(so.out[2].length), 1));
-      g.setAttribute('own', new THREE.BufferAttribute(so.out[3], 3));
+      g.setAttribute('own', new THREE.BufferAttribute(so.out[3], 4));
       g.userData.bid = so.out[2]; LGL.roofGeos.push(g);
       g.computeVertexNormals();
       const rm = new THREE.MeshLambertMaterial({ map: photos[q], side: THREE.DoubleSide });
@@ -1926,24 +1952,62 @@ const gPlaneU = { value: new THREE.Vector4(1, 0, 0, 0) }, gRangeU = { value: 10 
 // landmark cut-outs: near the camera, landmarks show Google's own 3D model (clipped to their footprints) and our
 // generated building there is hidden. gMask = footprint raster (1 px per metre), LM_NEAR = how far this applies.
 const LM_NEAR = 250, gMaskOnU = { value: 0 }, gCamU = { value: new THREE.Vector3() }, gMaskU = { value: null }, gMaskFU = { value: new THREE.Vector4(0, 0, 1, 1) };
-// own roofs (TODO 28): vertices with a non-zero 'own' colour draw tiles (pitched) or gravel (flat) instead of the photo
+// roof patterns per type (vOwn.a = pitched type + 16 * flat type, see the roof classification in setupLGL); 0 = photo roof
 function ownRoofShader(sh) {
-  sh.vertexShader = 'attribute vec3 own;\nvarying vec3 vOwn;\nvarying vec3 vOwnN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vOwn = own; vOwnN = normal;');
-  sh.fragmentShader = 'varying vec3 vOwn;\nvarying vec3 vOwnN;\nfloat ownH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-  if (vOwn.r + vOwn.g + vOwn.b > 0.0) {
+  sh.vertexShader = 'attribute vec4 own;\nvarying vec4 vOwn;\nvarying vec3 vOwnN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vOwn = own; vOwnN = normal;');
+  sh.fragmentShader = `varying vec4 vOwn;
+varying vec3 vOwnN;
+float ownH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ownN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ownH(i), ownH(i + vec2(1.0, 0.0)), f.x), mix(ownH(i + vec2(0.0, 1.0)), ownH(i + vec2(1.0, 1.0)), f.x), f.y); }
+float ownLine(float x, float w) { float f = abs(fract(x) - 0.5) * 2.0; return smoothstep(1.0 - w, 1.0, f); }   // 1 on the joint
+` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  if (vOwn.a > 0.5) {
     vec3 n = normalize(vOwnN); if (n.y < 0.0) n = -n;
+    vec2 p = vLmW.xz; float fw = length(fwidth(p)), det = 1.0 - smoothstep(0.025, 0.22, fw);   // patterns fade out with distance (no shimmer)
+    float wide = 0.92 + 0.08 * ownN(p * 0.12) + 0.05 * (ownH(floor(vOwn.rg * 997.0)) - 0.5);
     vec3 c;
     if (n.y > 0.965) {
-      vec2 g = floor(vLmW.xz * 7.0);
-      c = vOwn * (0.82 + 0.3 * ownH(g)) * (0.93 + 0.07 * ownH(floor(vLmW.xz * 0.7)));
+      float ft = floor(vOwn.a / 16.0 + 0.01);
+      if (ft > 8.5) {                         // green roof: sedum, moss and dry patches
+        vec3 g1 = vec3(0.12, 0.19, 0.055), g2 = vec3(0.26, 0.24, 0.07), g3 = vec3(0.09, 0.13, 0.05);
+        c = mix(mix(g1, g2, smoothstep(0.35, 0.8, ownN(p * 0.6))), g3, 0.5 * ownN(p * 2.3));
+        c *= 0.85 + 0.3 * mix(0.5, ownH(floor(p * 9.0)), det);
+      } else if (ft > 7.5) {                  // light membrane: welded sheets 2 m wide, a few vents
+        c = vec3(0.56, 0.57, 0.55) * (0.95 + 0.05 * ownN(p * 1.3)) * mix(1.0, 0.86, ownLine(p.y / 2.0, 0.03) * det);
+        vec2 cell = floor(p / 7.0), q = fract(p / 7.0) * 7.0 - 3.5; if (ownH(cell) > 0.72 && max(abs(q.x), abs(q.y)) < 0.45) c *= 0.55;
+      } else if (ft > 6.5) {                  // bitumen sheets 1 m wide, lapped seams catch the light
+        c = vec3(0.058, 0.06, 0.066) * (0.88 + 0.22 * ownN(p * 1.7)) * mix(1.0, 1.5, ownLine(p.x, 0.05) * det);
+      } else {                                // gravel
+        c = mix(vec3(0.29, 0.28, 0.25), vOwn.rgb, 0.15) * (0.86 + 0.28 * mix(0.5, ownH(floor(p * 13.0)), det)) * (0.9 + 0.2 * ownN(p * 0.7));
+      }
     } else {
-      vec2 d = normalize(n.xz); float s = dot(vLmW.xz, d) / max(0.35, n.y), t = dot(vLmW.xz, vec2(-d.y, d.x));
-      float row = floor(s / 0.34), tt = t / 0.24 + row * 0.5, col = floor(tt), fr = fract(s / 0.34);
-      float h = ownH(vec2(row, col));
-      c = vOwn * (0.84 + 0.24 * h) * mix(0.62, 1.0, smoothstep(0.0, 0.16, fr)) * mix(0.85, 1.0, smoothstep(0.0, 0.06, fract(tt)));
-      c *= 0.94 + 0.06 * ownH(floor(vLmW.xz * 0.5));
+      float pt = mod(vOwn.a, 16.0);
+      vec2 d = normalize(n.xz); float s = dot(p, d) / max(0.35, n.y), t = dot(p, vec2(-d.y, d.x));
+      vec3 base = vOwn.rgb;
+      if (pt < 1.5) {                         // clay plain tiles (Biberschwanz): small, staggered, rounded tips
+        float rr = s / 0.16, row = floor(rr), fr = fract(rr), tt = t / 0.18 + row * 0.5, fu = fract(tt);
+        float fa = fract(tt + 0.5), tip = 0.34 * sqrt(max(0.0, 1.0 - pow(2.0 * fa - 1.0, 2.0)));
+        if (fr < tip) c = base * (0.84 + 0.26 * ownH(vec2(row - 1.0, floor(tt + 0.5))));
+        else c = base * (0.84 + 0.26 * ownH(vec2(row, floor(tt)))) * mix(0.6, 1.0, smoothstep(tip, tip + 0.14, fr)) * mix(0.82, 1.0, smoothstep(0.0, 0.05, min(fu, 1.0 - fu)));
+      } else if (pt < 2.5) {                  // concrete / clay pantiles: rows of waves
+        float rr = s / 0.33, row = floor(rr), fr = fract(rr), w = t / 0.3;
+        c = base * (0.86 + 0.18 * ownH(vec2(row, floor(w)))) * (0.8 + 0.2 * sin(w * 6.2832)) * mix(0.62, 1.0, smoothstep(0.0, 0.16, fr));
+      } else if (pt < 3.5) {                  // anthracite slate-look tiles, fine and slightly blue
+        float rr = s / 0.2, row = floor(rr), fr = fract(rr), tt = t / 0.3 + row * 0.5;
+        c = base * vec3(0.96, 0.98, 1.05) * (0.85 + 0.25 * ownH(vec2(row, floor(tt)))) * mix(0.7, 1.0, smoothstep(0.0, 0.12, fr)) * mix(0.8, 1.0, smoothstep(0.0, 0.04, min(fract(tt), 1.0 - fract(tt))));
+      } else if (pt < 4.5) {                  // fibre-cement slates, big and flat
+        float rr = s / 0.4, row = floor(rr), tt = t / 0.4 + row * 0.5;
+        c = base * (0.93 + 0.1 * ownH(vec2(row, floor(tt)))) * mix(0.82, 1.0, smoothstep(0.0, 0.05, fract(rr))) * mix(0.88, 1.0, smoothstep(0.0, 0.03, min(fract(tt), 1.0 - fract(tt))));
+      } else if (pt < 5.5) {                  // standing-seam metal: a raised seam every 0.55 m down the slope
+        float x = t / 0.55, f = fract(x);
+        c = base * (0.9 + 0.12 * ownN(vec2(s * 0.08, x * 0.7))) * (1.0 + 0.22 * (1.0 - smoothstep(0.0, 0.05, f)) - 0.18 * (smoothstep(0.05, 0.1, f) - smoothstep(0.1, 0.2, f)));
+      } else {                                // corrugated / trapezoid sheet: ribs every 0.2 m, panel laps every 6 m
+        float f = fract(t / 0.2), prof = f < 0.3 ? 1.08 : f < 0.4 ? 0.8 : f < 0.9 ? 0.96 : 0.86;
+        c = base * mix(0.95, prof, det) * mix(1.0, 0.85, ownLine(s / 6.0, 0.015) * det) * (0.92 + 0.1 * ownN(vec2(s * 0.05, t * 0.04)));
+      }
+      c = mix(base * 0.94, c, det);
     }
-    diffuseColor.rgb = c;
+    diffuseColor.rgb = c * wide;
   }`);
 }
 function lmHide(sh, instanced = false) {
