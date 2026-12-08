@@ -1625,6 +1625,49 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Spitalscheune, Hintere Gasse 35 (Maps photos 03/2022, viewed only): half-timbered old-town house, white plaster between dark-brown beams with diagonal braces, upper windows
+  // with white frames and green shutters, a stone plinth, a green double barn door with a wagon-wheel emblem under a big diagonal wooden strut, a small red-tiled sign roof with
+  // the glowing blue "SPITAL SCHEUNE" board, beer enamel plaques, an iron-bracket blade sign "Spital Scheune", gravel lane.
+  spital(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).spital = { x: p[0], z: p[1], nx, nz, len }; }
+    const sc = len / 8, BM = '#4a3022', GR = '#5f8a4c';
+    const fr = canvasTex(THREE, len, 6.4, 50, (g) => {
+      R(g, 0, 0, len, 6.4, '#eee8da');
+      for (let r = 0; r < 14; r++) for (let c = 0; c < Math.ceil(len / 0.5); c++) { g.fillStyle = 'rgba(120,100,70,' + (0.03 + ((r * 3 + c * 7) % 5) * 0.012) + ')'; g.fillRect(c * 0.5, 3.4 + r * 0.2, 0.5, 0.2); }
+      R(g, 0, 0, len, 0.5, '#8c8478'); for (let i = 0; i < 10; i++) R(g, 0, 0.05 + i * 0.05, len, 0.052 + i * 0.05, 'rgba(60,55,48,0.18)');
+      R(g, 0, 0, 2.3 * sc, 3.4, '#8c8478'); for (let r = 0; r < 12; r++) for (let c = 0; c < 6; c++) { const v = 128 + ((r * 5 + c * 9) % 6) * 7; g.fillStyle = 'rgb(' + v + ',' + (v - 4) + ',' + (v - 12) + ')'; g.fillRect(0.02 + c * 0.4 + (r % 2) * 0.2, r * 0.28 + 0.02, 0.38, 0.26); }
+      R(g, 0, 3.3, len, 3.5, BM); R(g, 0, 6.1, len, 6.35, BM); R(g, 0, 0, 0.22, 6.4, BM); R(g, len - 0.22, 0, len, 6.4, BM);
+      R(g, 5.4 * sc, 0.5, len, 3.3, '#5a3d28'); for (let i = 0; i < Math.round((len - 5.4 * sc) / 0.22); i++) R(g, 5.4 * sc + i * 0.22, 0.5, 5.4 * sc + i * 0.22 + 0.02, 3.3, 'rgba(25,15,8,0.6)'); for (const x of [2.3 * sc, 5.4 * sc]) R(g, x - 0.1, 0, x + 0.1, 6.4, BM);
+      for (const x of [1.3, 2.9, 4.5, 6.1].map((v) => v * sc)) R(g, x - 0.1, 3.4, x + 0.1, 6.1, BM);
+      g.strokeStyle = BM; g.lineWidth = 0.17; for (const [x0, y0, x1, y1] of [[0.2, 3.5, 1.2, 4.9], [1.4, 6.0, 2.2, 4.9], [5.5, 4.9, 6.2, 6.0], [6.4, 3.5, 7.3, 4.8]]) { g.beginPath(); g.moveTo(x0 * sc, y0); g.lineTo(x1 * sc, y1); g.stroke(); }
+      for (const x of [0.9, 3.6, 4.9, 7.2].map((v) => v * sc)) { }
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 6.4), new THREE.MeshLambertMaterial({ map: fr })), len / 2, 0.14, 3.2);          // timber-frame front
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#e4ddcd')), len / 2, 0.06, 3.2);                                      // backing slab
+    const door = canvasTex(THREE, 2.6 * sc, 2.5, 60, (g) => { const w = 2.6 * sc; R(g, 0, 0, w, 2.5, '#3d2a1c'); R(g, 0.1, 0, w - 0.1, 2.4, GR); R(g, w / 2 - 0.03, 0, w / 2 + 0.03, 2.4, '#2c4a26'); for (let i = 0; i < 8; i++) R(g, 0.1 + i * (w - 0.2) / 8, 0, 0.12 + i * (w - 0.2) / 8, 2.4, 'rgba(30,60,25,0.55)');
+      for (const cx of [w * 0.25, w * 0.75]) { g.strokeStyle = '#7a5a36'; g.lineWidth = 0.05; g.beginPath(); g.arc(cx, 1.55, 0.36, 0, 7); g.stroke(); g.beginPath(); g.arc(cx, 1.55, 0.06, 0, 7); g.stroke(); for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(cx, 1.55); g.lineTo(cx + Math.cos(k * 0.785) * 0.36, 1.55 + Math.sin(k * 0.785) * 0.36); g.moveTo(cx, 1.55); g.lineTo(cx - Math.cos(k * 0.785) * 0.36, 1.55 - Math.sin(k * 0.785) * 0.36); g.stroke(); } } });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.6 * sc, 2.5), new THREE.MeshBasicMaterial({ map: door })), 2.8 * sc + 1.3 * sc, 0.2, 1.25);   // green barn door
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.3, 0.16), M('#6b4a30')); put(st, 5.7 * sc, 0.36, 2.1); st.rotation.order = 'YXZ'; st.rotation.z = -0.62;      // diagonal strut
+    const rf = new THREE.Mesh(new THREE.BoxGeometry(2.1 * sc, 0.1, 0.55), M('#8c3a2a')); put(rf, 4.1 * sc, 0.45, 3.25); rf.rotation.order = 'YXZ'; rf.rotation.x = 0.35;       // small tiled roof
+    const sg = canvasTex(THREE, 2.0 * sc, 0.5, 80, (g) => { const w = 2.0 * sc; R(g, 0, 0, w, 0.5, '#bfe9ff'); R(g, 0, 0, w, 0.04, '#5aa8d8'); R(g, 0, 0.46, w, 0.5, '#5aa8d8'); g.save(); g.scale(1, -1); g.fillStyle = '#17508a'; g.font = 'bold 0.19px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SPITAL SCHEUNE', w / 2, -0.26); g.restore(); });
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(2.0 * sc, 0.5), new THREE.MeshBasicMaterial({ map: sg })); put(sm, 4.1 * sc, 0.72, 3.0); sm.rotation.order = 'YXZ'; sm.rotation.x = -0.25;   // glowing blue board
+    put(new THREE.Mesh(new THREE.BoxGeometry(2.0 * sc, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: '#7fd0ff' })), 4.1 * sc, 0.76, 3.28);
+    for (const [x, y, c] of [[3.0 * sc, 2.5, '#e9e9e4'], [3.0 * sc, 1.9, '#b8341e'], [5.5 * sc, 2.6, '#d9b44a']]) put(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 12), M(c)), x, 0.22, y).rotation.x = Math.PI / 2;     // beer plaques
+    const bs = canvasTex(THREE, 0.7, 0.8, 100, (g) => { R(g, 0, 0, 0.7, 0.8, '#3c3d40'); R(g, 0.04, 0.04, 0.66, 0.76, '#e9e6dc'); g.save(); g.scale(1, -1); g.fillStyle = '#222'; g.textAlign = 'center'; g.font = 'bold 0.13px Georgia, serif'; g.fillText('Spital', 0.35, -0.5); g.fillText('Scheune', 0.35, -0.34); g.restore(); });
+    for (const sd of [1, -1]) { const bm = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.8), new THREE.MeshBasicMaterial({ map: bs })); put(bm, 7.55 * sc, 0.5 + sd * 0.014, 4.2); bm.rotation.y = sd > 0 ? Math.PI / 2 : -Math.PI / 2; }
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.6), M('#222')), 7.55 * sc, 0.3, 4.7);
+    for (const x of [1.3, 2.9, 4.5, 6.1].map((v) => v * sc)) { put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.07), M('#f4f2ec')), x, 0.2, 4.85); put(new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.1, 0.09), M('#73879a')), x, 0.2, 4.85); put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.1, 0.1), M('#f4f2ec')), x, 0.2, 4.85);
+      for (const k of [-1, 1]) put(new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.2, 0.05), M(GR)), x + k * 0.66, 0.2, 4.85); }
+    const pw = len + 1.5, gv = canvasTex(THREE, pw, 5, 40, (g) => { R(g, 0, 0, pw, 5, '#8a8479'); for (let i = 0; i < 700; i++) { const v = 105 + ((i * 37) % 60); g.fillStyle = 'rgb(' + v + ',' + (v - 3) + ',' + (v - 10) + ')'; g.fillRect(((i * 53) % (pw * 100)) / 100, ((i * 29) % 500) / 100, 0.1, 0.07); } });
+    const gp = new THREE.Mesh(new THREE.PlaneGeometry(pw, 5), new THREE.MeshLambertMaterial({ map: gv })); put(gp, len / 2, 2.5, 0.16); gp.rotation.order = 'YXZ'; gp.rotation.x = -Math.PI / 2;   // gravel
+    return grp;
+  },
   // Körber Uhren Schmuck Optik, Ziegelstrasse 6 (Maps photo 06/2022, viewed only): shop front clad in grey granite, a long dark-brown overhang with white soffit slats,
   // a big display window (green plants reflecting), a recessed glazed door with a stone step, a white-grey "KÖRBER UHREN·SCHMUCK·OPTIK" blade sign on a bracket,
   // a white board "Augenoptik · Kontaktlinsen" under the overhang, a dark vent grille in the plinth, white upper windows, cobbled lane.
@@ -2083,6 +2126,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Spitalscheune', custom: 'spital', hand: true, at: [-268.6, -138.5], len: 8, h: 3.8 },
   { name: 'Körber Uhren Schmuck Optik', custom: 'koerber', hand: true, at: [1.5, 12.5], len: 8, h: 3.8 },
   { name: "'s Café", custom: 'scafe', hand: true, at: [-145.3, 2.9], len: 8, h: 3.8 },
   { name: 'Piccolo Bar', custom: 'piccolo', hand: true, at: [-269.6, 99], len: 8, h: 3.8 },

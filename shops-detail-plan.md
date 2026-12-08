@@ -246,3 +246,4 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Tawan Thai Massage: gallery interiors only; skipped.
 - Löwen-Apotheke Hirsauer Str. 8: window notice says last opening day 27.3.2024 (closed); skipped.
 - Tawan, Ichiban, Segafredo etc. see above. Note: Street View DOES work from a place gallery thumbnail (click the Street View tile).
+- Built: Spitalscheune (half-timbered, green barn door, glowing blue sign); Leuchtturm shares the lane, not built.
