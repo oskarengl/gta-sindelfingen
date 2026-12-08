@@ -1625,6 +1625,35 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Haarkultur by Klaudija, Böblinger Strasse 13 (Maps photo 06/2022, viewed only): mustard-yellow rough-plaster ground floor on a dark grey plinth under a white plastered upper floor,
+  // a white-framed yellow sign board with dark-green script "Haarkultur" above the shop, a big white-framed shop window with stickers and reflections, a glazed door at the right,
+  // small upper windows, a rain-gutter downpipe at the corner and a paved pavement with a parked e-scooter.
+  haarkultur(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).haarkultur = { x: p[0], z: p[1], nx, nz, len }; }
+    const sc = len / 7, WH = '#f1efe9';
+    const fr = canvasTex(THREE, len, 6.4, 45, (g) => { R(g, 0, 0, len, 6.4, '#ece8de'); R(g, 0, 0, len, 3.5, '#b9ae44'); const hs = (n) => { const q = Math.sin(n * 12.9898) * 43758.5453; return q - Math.floor(q); }; for (let i = 0; i < 2600; i++) { const x = hs(i) * len, y = hs(i + 7777) * 3.5, v = Math.floor(hs(i + 99) * 40); g.fillStyle = 'rgba(' + (95 + v) + ',' + (90 + v) + ',25,0.22)'; g.fillRect(x, y, 0.05 + hs(i + 5) * 0.05, 0.04 + hs(i + 9) * 0.04); } R(g, 0, 0, len, 0.7, '#59595c'); R(g, 0, 3.5, len, 3.58, '#bdb9ac'); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 6.4), new THREE.MeshLambertMaterial({ map: fr })), len / 2, 0.1, 3.2);                       // two-tone facade
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#c7b83e')), len / 2, 0.06, 3.2);
+    const win = canvasTex(THREE, 3.4 * sc, 1.7, 60, (g) => { const w = 3.4 * sc; R(g, 0, 0, w, 1.7, WH); const gr = g.createLinearGradient(0, 1.7, 0, 0); gr.addColorStop(0, '#c9d3d8'); gr.addColorStop(1, '#7e949f'); g.fillStyle = gr; g.fillRect(0.1, 0.1, w - 0.2, 1.5); g.fillStyle = 'rgba(40,70,35,0.55)'; g.beginPath(); g.ellipse(w * 0.35, 1.2, 0.5, 0.3, 0, 0, 7); g.fill(); R(g, w * 0.55, 0.9, w * 0.55 + 0.45, 1.3, '#e8cf4a'); R(g, w * 0.12, 0.5, w * 0.12 + 0.3, 0.8, '#e45b6a'); g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.moveTo(0.15, 0.1); g.lineTo(0.9, 0.1); g.lineTo(0.4, 1.6); g.lineTo(0.15, 1.6); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(3.4 * sc, 1.7), new THREE.MeshBasicMaterial({ map: win })), 0.7 * sc + 1.7 * sc, 0.17, 1.65);   // shop window
+    const dr = canvasTex(THREE, 1.2 * sc, 2.3, 60, (g) => { const w = 1.2 * sc; R(g, 0, 0, w, 2.3, WH); const gr = g.createLinearGradient(0, 2.3, 0, 0); gr.addColorStop(0, '#dbe3e6'); gr.addColorStop(1, '#6f8794'); g.fillStyle = gr; g.fillRect(0.1, 0.1, w - 0.2, 2.1); R(g, 0.1, 0.95, w - 0.1, 1.0, WH); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.2 * sc, 2.3), new THREE.MeshBasicMaterial({ map: dr })), 4.5 * sc + 0.6 * sc, 0.19, 1.25);   // glazed door
+    const sg = canvasTex(THREE, 3.6 * sc, 0.9, 70, (g) => { const w = 3.6 * sc; R(g, 0, 0, w, 0.9, WH); R(g, 0.05, 0.05, w - 0.05, 0.85, '#e6d94a'); g.save(); g.scale(1, -1); g.fillStyle = '#2f5a38'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic bold 0.52px "Brush Script MT", "Segoe Script", cursive'; g.fillText('Haarkultur', w / 2, -0.47); g.restore(); });
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(3.6 * sc, 0.9), new THREE.MeshBasicMaterial({ map: sg })); put(sm, 0.6 * sc + 1.8 * sc, 0.42, 3.95); sm.rotation.order = 'YXZ'; sm.rotation.x = -0.12;   // sign board
+    put(new THREE.Mesh(new THREE.BoxGeometry(3.6 * sc, 0.1, 0.12), M(WH)), 0.6 * sc + 1.8 * sc, 0.3, 3.45);
+    for (const c of [1.4 * sc, 5.2 * sc]) { put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.4, 0.07), M(WH)), c, 0.1, 5.2); put(new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.2, 0.09), M('#6e8392')), c, 0.1, 5.2); put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.2, 0.1), M(WH)), c, 0.1, 5.2); }
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6.2, 6), M('#7c6b58')), len - 0.12, 0.2, 3.2);                                     // downpipe
+    const pw = len + 1.5, pave = canvasTex(THREE, pw, 4, 40, (g) => { R(g, 0, 0, pw, 4, '#9b9a95'); for (let r = 0; r < 14; r++) for (let c = 0; c < Math.ceil(pw / 0.4); c++) { const v = 138 + ((r * 7 + c * 13) % 5) * 5; g.fillStyle = 'rgb(' + v + ',' + (v - 2) + ',' + (v - 6) + ')'; g.fillRect(c * 0.4 + (r % 2) * 0.2, r * 0.28, 0.38, 0.26); } });
+    const pv = new THREE.Mesh(new THREE.PlaneGeometry(pw, 4), new THREE.MeshLambertMaterial({ map: pave })); put(pv, len / 2, 2.0, 0.16); pv.rotation.order = 'YXZ'; pv.rotation.x = -Math.PI / 2;
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.12), M('#2a2c30')), 2.6 * sc, 1.2, 0.2); put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.95, 0.04), M('#2a2c30')), 2.9 * sc, 1.2, 0.65); put(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.04), M('#2a2c30')), 2.9 * sc, 1.2, 1.12);   // e-scooter
+    return grp;
+  },
   // Roberto Pianu Stylisten, Obere Vorstadt 45 (Maps photos 01/2021, 10/2022, viewed only): modern smooth-plastered corner building (light grey, blue-grey at dusk), a black sign band
   // with white "ROBERTO PIANU / STYLISTEN" and the round RP logo, a big three-pane shop window with a black-and-white hair-art poster and a plant, a white-framed glazed door with a
   // small shelf of products, a black mailbox panel, a round wall lamp, upper windows with blue-white curtains, a black corner blade sign.
@@ -2231,6 +2260,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Haarkultur by Klaudija', custom: 'haarkultur', hand: true, at: [104.6, 191.4], len: 7, h: 3.8 },
   { name: 'Roberto Pianu Stylisten', custom: 'pianu', hand: true, at: [-223.3, -433], len: 8, h: 3.8 },
   { name: 'Piano Hölzle', custom: 'piano', hand: true, at: [-15.3, 624.9], len: 9, h: 7.4 },
   { name: 'Palast Kebap', custom: 'palast', hand: true, at: [-172.8, 349.1], len: 6.2, h: 3.8 },
