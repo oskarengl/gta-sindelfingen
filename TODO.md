@@ -91,7 +91,7 @@ Marktplatz and shops:
 - [x] 47. **Apotheke am Marktplatz** shows the old and the new version at once (z-fighting). Find every such duplicate.
 - [x] 48. **Marktplatz trees** have round beds with benches around them; now there are only trees. Make the Marktplatz as good as possible (heart of the city).
 - [x] 49. **Weekly market** on the Marktplatz: nice realistic stalls, sellers and buyers; stalls can be run over.
-- [ ] 50. **Tiefgarage Marktplatz**: a real multi-storey underground car park, like the original, with its entrances (near the Marktstüble, and next to the library).
+- [x] 50. **Tiefgarage Marktplatz**: a real multi-storey underground car park, like the original, with its entrances (near the Marktstüble, and next to the library).
 - [x] 51. **Evan's kebab**: textures fight, the fixtures have a blue bar through them, the kebab spit is in an odd place. Rebuild it properly in 3D. Its chairs sink into the floor.
 - [x] 52. **Props at any speed**: chairs and tables (kebab, Eisdiele, everywhere) fly off even when you drive slowly.
 Buildings:

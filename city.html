@@ -304,6 +304,7 @@ async function setupLGL() {
   setupTunnels(meta);                                                                    // underpasses: carve the passage, lid on top
   flattenRoads(meta);                                                                    // level the ground under every road
   carveStreams(meta);                                                                    // stream beds (roads on top stay: culverts)
+  setupGarage(meta);                                                                     // Tiefgarage Marktplatz: decks + open ramps
   LT('water beds');
   LGL = { meta, list, trees: new Float32Array(tr) };
   { // exact twins in the LoD2 data (centre within 0.3 m, same height): the second copy z-fought with the first - hidden like a replaced building
@@ -379,13 +380,15 @@ async function setupLGL() {
       const idx = new Uint32Array(sx * sz * 6); k = 0;
       for (let j = 0; j < sz; j++) for (let i = 0; i < sx; i++) {
         const a = j * (sx + 1) + i, b = a + 1, c = a + sx + 1, d = c + 1;
+        if (GAR.on) { const vx = (ii) => qx + (i0 + ii) * QW / nx, vz = (jj) => qz + (j0 + jj) * QH / nz;   // open garage ramps: no quad with a corner over the cut (its edge vertices keep the natural ground)
+          if (garHole(vx(i + 0.5), vz(j + 0.5)) || garHole(vx(i), vz(j)) || garHole(vx(i + 1), vz(j)) || garHole(vx(i), vz(j + 1)) || garHole(vx(i + 1), vz(j + 1))) continue; }
         idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      g.setIndex(new THREE.BufferAttribute(k < idx.length ? idx.slice(0, k) : idx, 1));
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, photoMats[q]); m.receiveShadow = true; scene.add(m); LGL.terrainMeshes.push(m);
     }
@@ -394,7 +397,7 @@ async function setupLGL() {
   const far = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x6f7d5a }));
   // 2 m below the lowest terrain point: at a fixed -8 m it covered the low ground (e.g. the Floschenstadion) with flat green
   let tMin = Infinity; for (const m of LGL.terrainMeshes) { const a = m.geometry.attributes.position.array; for (let i = 1; i < a.length; i += 3) if (a[i] < tMin) tMin = a[i]; }
-  far.position.set(X0 + meta.W / 2, Math.min(-8, tMin - 2), Z0 + meta.H / 2); scene.add(far);
+  far.position.set(X0 + meta.W / 2, Math.min(-8, tMin - 2, GAR.on ? garF(2, GAR.A1) - 2 : 0), Z0 + meta.H / 2); scene.add(far);
 
   // per-building colours
   const kinds = list.map(buildingKind);
@@ -641,6 +644,283 @@ function buildMarktplatz() {
   }
   scene.add(g); MARKT.group = g;
   if (!QS.has('nomarket')) buildMarket(inP);
+}
+// ---- Tiefgarage Marktplatz (Oskar: a real multi-storey underground car park like the original, with its entrances near
+// the Marktstüble and next to the library). The real one has three levels (~400 bays) under the square. Here: a box
+// 84 x 32 m along the square, three decks parallel to it (the square falls ~4 m to the west, the decks too, < 4 %),
+// open ramps cut into the ground from Planiestraße (west, by the Marktstüble) and from Böblinger Straße (east, facing the
+// library), with retaining walls, railings and a concrete canopy over each portal; ramps between the decks at the west
+// end. groundAt() takes the decks for anything coming from below the square; down there collisions use the garage's own
+// walls (the city's 2D walls above are ignored) and the camera stays under the ceiling.
+const GAR = { on: false, C: [-15, 100], e: [0.946, -0.324], n: [0.324, 0.946], A0: -38, A1: 46, B: 16, s0: 0, s1: 0, H: 2.9, D1: 3.05, CL: 2.6,
+  RA: [-30, -6], ents: [], walls: [], cols: [], stats: {}, nat: new Map() };
+function garNatH(x, z) {                                                          // the ground before the ramps were cut (for the mesh edge)
+  const keep = []; for (const [k, v] of GAR.nat) { keep.push(TH[k]); TH[k] = v; }
+  const y = terrH(x, z); let i = 0; for (const k of GAR.nat.keys()) TH[k] = keep[i++]; return y;
+}
+function garLocal(x, z) { const dx = x - GAR.C[0], dz = z - GAR.C[1]; return [dx * GAR.e[0] + dz * GAR.e[1], dx * GAR.n[0] + dz * GAR.n[1]]; }
+function garWorld(a, b) { return [GAR.C[0] + GAR.e[0] * a + GAR.n[0] * b, GAR.C[1] + GAR.e[1] * a + GAR.n[1] * b]; }
+function garS(a) { return GAR.s0 + GAR.s1 * a; }                                  // lower envelope of the square above
+function garF(k, a) { return garS(a) - GAR.D1 - GAR.H * k; }                     // deck k: 0 = level -1, 1 = -2, 2 = -3
+function garHoleDeck(k, a, b) { return a > GAR.RA[0] && a < GAR.RA[1] && (k === 0 ? b > 11 : k === 1 ? b < -11 : false); }
+function garEntY(E, a) {                                                          // entrance ramp profile
+  if ((a - E.aP) * E.sd >= 0) { const t = Math.min(1, (a - E.aP) / (E.aS - E.aP)); return E.yP + (E.yS - E.yP) * t; }
+  const t = Math.min(1, (E.aP - a) / (E.aP - E.aE)); return E.yP + (garF(0, E.aE) - E.yP) * t;
+}
+function garLidY(E, a, b) { const u = (a - E.l0) / (E.l1 - E.l0), v = (b - E.bc + 6) / 12; return E.lid[0] * (1 - u) * (1 - v) + E.lid[1] * u * (1 - v) + E.lid[2] * (1 - u) * v + E.lid[3] * u * v; }
+function garHole(x, z, m = 4.7) {                                                          // terrain quads cut away over the open ramps
+  if (!GAR.on) return false; const [a, b] = garLocal(x, z);
+  for (const E of GAR.ents) if (Math.abs(b - E.bc) < m && a >= E.lo - (m - 4.7) && a <= E.hi + (m - 4.7)) return true;
+  return false;
+}
+function garFloor(a, b, from) {
+  let best = -Infinity; const take = (y) => { if (y <= from + 0.05 && y > best) best = y; };
+  for (let k = 0; k < 3; k++) if (!garHoleDeck(k, a, b)) take(garF(k, a));
+  if (a >= GAR.RA[0] && a <= GAR.RA[1]) { const t = (a - GAR.RA[0]) / (GAR.RA[1] - GAR.RA[0]);
+    if (b > 11) take(garF(0, GAR.RA[0]) + (garF(1, GAR.RA[1]) - garF(0, GAR.RA[0])) * t);
+    if (b < -11) take(garF(1, GAR.RA[0]) + (garF(2, GAR.RA[1]) - garF(1, GAR.RA[0])) * t); }
+  for (const E of GAR.ents) if (Math.abs(b - E.bc) <= 3.4 && (a - E.aE) * E.sd >= 0 && (a - E.aP) * E.sd <= 0) take(garEntY(E, a));
+  return best;
+}
+function garageAt(x, z, from) {
+  const [a, b] = garLocal(x, z);
+  for (const E of GAR.ents) if (a >= Math.min(E.l0, E.l1) && a <= Math.max(E.l0, E.l1) && Math.abs(b - E.bc) <= 6) { const ly = garLidY(E, a, b); if (from >= ly + 1) return ly; }   // on the canopy only when coming from above it (a car under it has from ~ its underside)
+  if (a < GAR.A0 || a > GAR.A1 || Math.abs(b) > GAR.B) return null;
+  if (from >= garS(a) + 0.2) return null;
+  const f = garFloor(a, b, from); return f > -1e9 ? f : garF(2, a);
+}
+function garIn(x, z, y) {
+  if (!GAR.on || y === undefined || Math.abs(x - GAR.C[0]) > 70 || Math.abs(z - GAR.C[1]) > 70) return false;
+  const [a, b] = garLocal(x, z); return a >= GAR.A0 && a <= GAR.A1 && Math.abs(b) <= GAR.B && y < garS(a) - 0.3;
+}
+const garRes = { x: 0, z: 0, nx: 0, nz: 0, hit: false, seg: true, tree: -1 };
+function garCollide(x, z, r, y) {                                                // the garage's own walls, columns and parked cars at this level
+  let [a, b] = garLocal(x, z); const u = (garF(0, a) - y) / GAR.H; let na = 0, nb = 0; garRes.hit = false;
+  for (const [a0, b0, a1, b1, u0, u1] of GAR.walls) {
+    if (u < u0 - 0.15 || u > u1 + 0.15) continue;
+    const da = a1 - a0, db = b1 - b0, L2 = da * da + db * db || 1, t = clamp(((a - a0) * da + (b - b0) * db) / L2, 0, 1);
+    let ea = a - a0 - da * t, eb = b - b0 - db * t; const d = Math.hypot(ea, eb);
+    if (d < r && d > 1e-6) { ea /= d; eb /= d; a += ea * (r - d); b += eb * (r - d); na += ea; nb += eb; garRes.hit = true; }
+  }
+  for (const [ca, cb, cr, u0, u1] of GAR.cols) {
+    if (u < u0 - 0.15 || u > u1 + 0.15) continue;
+    let ea = a - ca, eb = b - cb; const d = Math.hypot(ea, eb);
+    if (d < r + cr && d > 1e-6) { ea /= d; eb /= d; a += ea * (r + cr - d); b += eb * (r + cr - d); na += ea; nb += eb; garRes.hit = true; }
+  }
+  const [wx, wz] = garWorld(a, b), l = Math.hypot(na, nb) || 1;
+  garRes.x = wx; garRes.z = wz; garRes.nx = (GAR.e[0] * na + GAR.n[0] * nb) / l; garRes.nz = (GAR.e[1] * na + GAR.n[1] * nb) / l;
+  return garRes;
+}
+function garCam(px, pz, py, cx, cz, cy) {                                       // keep the chase camera inside the garage
+  let [a, b] = garLocal(cx, cz); const [pa, pb] = garLocal(px, pz);
+  const inPortal = GAR.ents.some((E) => Math.abs(b - E.bc) < 3 && (a - E.aP) * E.sd > -0.5);
+  if (!inPortal) a = clamp(a, GAR.A0 + 0.5, GAR.A1 - 0.5);
+  b = clamp(b, -GAR.B + 0.5, GAR.B - 0.5);
+  const k = clamp(Math.floor((garF(0, pa) - py) / GAR.H + 0.15), 0, 2);
+  const ceil = garF(k, a) + GAR.CL - 0.3;
+  const [x, z] = garWorld(a, b); return [x, Math.min(cy, ceil), z];
+}
+// before the terrain mesh: fit the decks to the square, carve the open ramps into the 1 m grid
+function setupGarage(meta) {
+  if (QS.has('nogarage') || !REAL) return;
+  const W = meta.W, H = meta.H, ox = meta.E0 - meta.EMIN - 0.5, oz = meta.NMAX - meta.N0 - 0.5;
+  const th = (a, b) => { const [x, z] = garWorld(a, b); return terrH(x, z); };
+  const P = []; for (let a = GAR.A0; a <= GAR.A1; a += 2) { let m = Infinity; for (let b = -GAR.B; b <= GAR.B; b += 2) m = Math.min(m, th(a, b)); P.push([a, m]); }
+  const n = P.length, ma = P.reduce((s, p) => s + p[0], 0) / n, my = P.reduce((s, p) => s + p[1], 0) / n;
+  const s1 = P.reduce((s, p) => s + (p[0] - ma) * (p[1] - my), 0) / P.reduce((s, p) => s + (p[0] - ma) ** 2, 0);
+  GAR.s1 = s1; GAR.s0 = my - s1 * ma; let over = 0; for (const [a, m] of P) over = Math.max(over, garS(a) - m); GAR.s0 -= over;
+  GAR.on = true;
+  // west: from Planiestraße (its kerb at a ~ -57), onto the north aisle, portal in the west wall; east: from Böblinger Straße (kerb ~ 71)
+  for (const [bc, aS, sd] of [[-8, -55.5, -1], [0, 70, 1]]) {
+    const aP = sd < 0 ? GAR.A0 : GAR.A1, aE = aP - sd * 5;
+    const E = { bc, aS, aP, aE, sd, yS: th(aS, bc), yP: garS(aP) - 2.5, lo: Math.min(aS, aP - sd * 3), hi: Math.max(aS, aP - sd * 3), l0: aP + sd * 0.4, l1: aP - sd * 6.5 };
+    E.lid = [th(E.l0, bc - 6), th(E.l1, bc - 6), th(E.l0, bc + 6), th(E.l1, bc + 6)].map((y) => y + 0.1);
+    { const mx = Math.max(...E.lid); E.lid = E.lid.map((y) => Math.max(y, mx - 0.35)); }
+    // retaining-wall tops: the natural ground beside the cut (before carving), running max, smoothed
+    E.st = []; for (let a = Math.min(aS, aP); a <= Math.max(aS, aP) + 0.01; a += 1) { const t = []; for (const s of [-1, 1]) { let m = -Infinity; for (let o = 3.6; o <= 6.2; o += 0.65) m = Math.max(m, th(a, bc + s * o)); t.push(m + 0.12); } E.st.push([a, t[0], t[1]]); }
+    for (const q of [1, 2]) { const v = E.st.map((s) => s[q]), mx = v.map((_, i) => Math.max(...v.slice(Math.max(0, i - 2), i + 3))); E.st.forEach((s, i) => { const w = mx.slice(Math.max(0, i - 2), i + 3); s[q] = w.reduce((x, y) => x + y, 0) / w.length; }); }
+    GAR.ents.push(E);
+    const [x0, z0] = garWorld(E.lo, bc - 4), [x1, z1] = garWorld(E.hi, bc + 4), [x2, z2] = garWorld(E.lo, bc + 4), [x3, z3] = garWorld(E.hi, bc - 4);
+    const bx0 = Math.min(x0, x1, x2, x3), bx1 = Math.max(x0, x1, x2, x3), bz0 = Math.min(z0, z1, z2, z3), bz1 = Math.max(z0, z1, z2, z3);
+    if (!SURFOFF) SURFOFF = new Uint8Array(W * H);
+    for (let j = Math.max(0, Math.floor(bz0 + oz)); j <= Math.min(H - 1, Math.ceil(bz1 + oz)); j++)
+      for (let i = Math.max(0, Math.floor(bx0 + ox)); i <= Math.min(W - 1, Math.ceil(bx1 + ox)); i++) {
+        const [a, b] = garLocal(i - ox, j - oz); if (Math.abs(b - bc) > 3.45 || a < E.lo - 0.5 || a > E.hi + 0.5) continue;
+        const k = j * W + i; if (!GAR.nat.has(k)) GAR.nat.set(k, TH[k]); TH[k] = garEntY(E, clamp(a, E.lo, E.hi)) - 0.03; CUTCELLS.add(k); SURFOFF[k] = 3;
+      }
+  }
+  GAR.stats.fit = [+GAR.s0.toFixed(2), +GAR.s1.toFixed(4), +over.toFixed(2)];
+}
+// meshes, walls, signs, parked cars (after the city's wall grid exists: the channel walls are city walls up on the square)
+function buildGarage() {
+  if (!GAR.on) return;
+  const L = (a, b, y) => { const [x, z] = garWorld(a, b); return [x, y, z]; };
+  // two geometry builders: unlit inside (the sun doesn't reach), lit outside
+  const mk = () => ({ p: [], c: [] }), IN = mk(), OUT = mk(), LAMP = mk();
+  const tri = (G, A, B, C, col) => { for (const v of [A, B, C]) { G.p.push(v[0], v[1], v[2]); G.c.push(col[0], col[1], col[2]); } };
+  const quad = (G, A, B, C, D, cA, cB = cA, cC = cA, cD = cA) => { for (const [v, c] of [[A, cA], [B, cB], [C, cC], [A, cA], [C, cC], [D, cD]]) { G.p.push(v[0], v[1], v[2]); G.c.push(c[0], c[1], c[2]); } };
+  const lamps = [-8, 0, 8];                                                     // lamp rows (aisles and the middle)
+  const lit = (b, base) => { let m = 0; for (const l of lamps) m = Math.max(m, Math.exp(-((b - l) ** 2) / 14)); const f = 0.62 + 0.45 * m; return base.map((v) => Math.min(1, v * f)); };
+  const CF = lin('#8d8f91'), CC = lin('#b8b8b4'), CW = lin('#c4c2bc'), CP = lin('#d9d6cf'), WHITE = lin('#f2f2ee'), YEL = lin('#e8b923'), DARK = lin('#2c2d2f');
+  const LV = [lin('#3a74c8'), lin('#3c9a57'), lin('#d9832a')];
+  // horizontal tiles (floor / ceiling) with the fake lighting baked per vertex; dy lifts the surface
+  const plate = (G, a0, a1, b0, b1, yf, base, step = 2) => {
+    for (let a = a0; a < a1 - 1e-6; a += step) { const a2 = Math.min(a1, a + step);
+      for (let b = b0; b < b1 - 1e-6; b += step) { const b2 = Math.min(b1, b + step);
+        quad(G, L(a, b, yf(a)), L(a2, b, yf(a2)), L(a2, b2, yf(a2)), L(a, b2, yf(a)), lit(b, base), lit(b, base), lit(b2, base), lit(b2, base)); } }
+  };
+  const wallQ = (G, a0, b0, a1, b1, ylo, yhi, base) => quad(G, L(a0, b0, ylo(a0)), L(a1, b1, ylo(a1)), L(a1, b1, yhi(a1)), L(a0, b0, yhi(a0)), base);
+  const rectsMinus = (a0, a1, b0, b1, hole) => { if (!hole) return [[a0, a1, b0, b1]]; const [ha0, ha1, hb0, hb1] = hole; return [[a0, ha0, b0, b1], [ha1, a1, b0, b1], [ha0, ha1, b0, hb0], [ha0, ha1, hb1, b1]].filter(([p, q, r, s]) => q - p > 0.01 && s - r > 0.01); };
+  const holeOf = (k) => k === 0 ? [GAR.RA[0], GAR.RA[1], 11, 16] : k === 1 ? [GAR.RA[0], GAR.RA[1], -16, -11] : null;
+  const A0 = GAR.A0, A1 = GAR.A1, B = GAR.B;
+  for (let k = 0; k < 3; k++) {
+    const yf = (a) => garF(k, a), yc = (a) => garF(k, a) + GAR.CL, col = LV[k];
+    for (const [a0, a1, b0, b1] of rectsMinus(A0, A1, -B, B, holeOf(k))) plate(IN, a0, a1, b0, b1, (a) => yf(a) + 0.0, CF);
+    for (const [a0, a1, b0, b1] of rectsMinus(A0, A1, -B, B, k > 0 ? holeOf(k - 1) : null)) plate(IN, a0, a1, b0, b1, yc, CC, 4);
+    // perimeter walls, the level's colour as a band; west / east portals on level -1
+    const band = (G, a0, b0, a1, b1) => { wallQ(G, a0, b0, a1, b1, (a) => yf(a) - 0.32, (a) => yf(a) + 0.12, DARK); wallQ(G, a0, b0, a1, b1, (a) => yf(a) + 0.12, (a) => yf(a) + 1.15, lit((b0 + b1) / 2, CW)); wallQ(G, a0, b0, a1, b1, (a) => yf(a) + 1.15, (a) => yf(a) + 1.55, col); wallQ(G, a0, b0, a1, b1, (a) => yf(a) + 1.55, yc, lit((b0 + b1) / 2, CW)); };
+    band(IN, A0, -B, A1, -B); band(IN, A0, B, A1, B);
+    for (const [aa, E] of [[A0, GAR.ents[0]], [A1, GAR.ents[1]]]) {
+      if (k === 0) { band(IN, aa, -B, aa, E.bc - 3.4); band(IN, aa, E.bc + 3.4, aa, B); wallQ(IN, aa, E.bc - 3.4, aa, E.bc + 3.4, yf, () => E.yP, DARK); }
+      else band(IN, aa, -B, aa, B);
+    }
+    // columns: 0.45 m square, every 7.5 m on the aisle edges, a level band
+    for (let a = -26.25; a < A1 - 4; a += 7.5) for (const b of [-5, 5]) {
+      const h = 0.225; const cs = [[a - h, b - h], [a + h, b - h], [a + h, b + h], [a - h, b + h]];
+      for (let i = 0; i < 4; i++) { const [p, q] = cs[i], [r, s] = cs[(i + 1) % 4];
+        wallQ(IN, p, q, r, s, yf, (x) => yf(x) + 1.15, lit(b, CP)); wallQ(IN, p, q, r, s, (x) => yf(x) + 1.15, (x) => yf(x) + 1.55, col); wallQ(IN, p, q, r, s, (x) => yf(x) + 1.55, yc, lit(b, CP)); }
+      if (k === 0) GAR.cols.push([a, b, 0.32, -0.6, 2.6]);
+    }
+    // bay lines (2.5 m wide bays) and aisle edge lines
+    const line = (a0, b0, a1, b1, w, c) => { const da = a1 - a0, db = b1 - b0, l = Math.hypot(da, db), pa = -db / l * w / 2, pb = da / l * w / 2;
+      quad(IN, L(a0 + pa, b0 + pb, yf(a0) + 0.015), L(a1 + pa, b1 + pb, yf(a1) + 0.015), L(a1 - pa, b1 - pb, yf(a1) + 0.015), L(a0 - pa, b0 - pb, yf(a0) + 0.015), c); };
+    const rows = [[-16, -11, k === 0 ? GAR.RA[0] : GAR.RA[1] + (k === 2 ? 5 : 0)], [-5, 5, GAR.RA[0]], [11, 16, k === 2 ? GAR.RA[0] : GAR.RA[1] + (k === 1 ? 5 : 0)]];   // none under a ramp, none where one lands
+    GAR.bays = GAR.bays || [];
+    for (const [b0, b1, aStart] of rows) {
+      for (let a = aStart; a <= 38.01; a += 2.5) line(a, b0, a, b1, 0.12, WHITE);
+      if (b0 === -5) line(aStart, 0, 38, 0, 0.12, WHITE);
+      for (let a = aStart; a < 37.99; a += 2.5) { if (b0 === -5) { GAR.bays.push([k, a + 1.25, -2.5, 1]); GAR.bays.push([k, a + 1.25, 2.5, -1]); } else GAR.bays.push([k, a + 1.25, (b0 + b1) / 2, b0 < 0 ? -1 : 1]); }
+    }
+    // aisle arrows (one-way loop: east along the north aisle, west along the south one)
+    for (let a = -22; a < 40; a += 15) for (const [b, d] of [[-8, 1], [8, -1]]) {
+      const t = a + d * 1.2; tri(IN, L(t + d * 0.9, b, yf(t) + 0.02), L(t, b - 0.55, yf(t) + 0.02), L(t, b + 0.55, yf(t) + 0.02), WHITE);
+      line(a - d * 1.2, b, t, b, 0.3, WHITE);
+    }
+    // lamps: fluorescent tubes under the ceiling
+    for (let a = A0 + 3; a < A1 - 1; a += 5) for (const b of lamps) {
+      const y = yc(a) - 0.06, w = 0.09;
+      quad(LAMP, L(a - 0.65, b - w, y), L(a + 0.65, b - w, y), L(a + 0.65, b + w, y), L(a - 0.65, b + w, y), [1, 1, 1]);
+    }
+    // the level number big on the west wall and on the columns facing the aisles
+    GAR.levelLabels = GAR.levelLabels || []; GAR.levelLabels.push([k, yf]);
+  }
+  // ramps between the decks: surface, kerb walls, the wall that closes the space under each ramp
+  const RA = GAR.RA;
+  for (const [kk, b0, b1, bw] of [[0, 11, 16, 11], [1, -16, -11, -11]]) {
+    const ry = (a) => garF(kk, RA[0]) + (garF(kk + 1, RA[1]) - garF(kk, RA[0])) * (a - RA[0]) / (RA[1] - RA[0]);
+    plate(IN, RA[0], RA[1], b0, b1, (a) => ry(a) + 0.01, lin('#7e8083'), 2);
+    for (let a = RA[0] + 1; a < RA[1]; a += 1.2) { const yy = ry(a) + 0.02; quad(IN, L(a, b0 + 0.3, yy), L(a + 0.25, b0 + 0.3, yy + 0.003), L(a + 0.25, b1 - 0.3, yy + 0.003), L(a, b1 - 0.3, yy), lin('#9a9c9f')); }   // anti-slip grooves
+    // the dividing wall along the ramp's inner edge through both levels, and its end walls
+    wallQ(IN, RA[0], bw, RA[1], bw, (a) => garF(kk + 1, a), (a) => garF(kk, a) + GAR.CL, lit(bw, CW));
+    wallQ(IN, RA[1], b0, RA[1], b1, (a) => garF(kk, a) - 0.3, (a) => garF(kk, a) + GAR.CL, lit(bw, CW));      // the parapet where the ramp leaves the upper deck
+    wallQ(IN, RA[0], b0, RA[0], b1, (a) => garF(kk + 1, a), (a) => garF(kk, a) - 0.3, lit(bw, CW));            // closes the space under the ramp's top
+    for (let a = RA[0]; a <= RA[1] + 0.01; a += 2) wallQ(IN, a, bw - 0.01, Math.min(RA[1], a + 1), bw - 0.01, (x) => ry(x) + 0.05, (x) => ry(x) + 0.35, (Math.round(a / 2) % 2 ? YEL : DARK));   // hazard kerb on the ramp side
+    GAR.walls.push([RA[0], bw, RA[1], bw, kk, kk + 1]);
+    GAR.walls.push([RA[1], b0, RA[1], b1, kk - 0.3, kk + 0.3]);
+  }
+  // perimeter collision walls, with the portals open on level -1
+  const FULL = [-0.6, 2.6];
+  GAR.walls.push([A0, -B, A1, -B, ...FULL], [A0, B, A1, B, ...FULL]);
+  for (const [aa, E] of [[A0, GAR.ents[0]], [A1, GAR.ents[1]]]) {
+    GAR.walls.push([aa, -B, aa, E.bc - 3.4, ...FULL], [aa, E.bc + 3.4, aa, B, ...FULL], [aa, E.bc - 3.4, aa, E.bc + 3.4, 0.45, 2.6]);
+  }
+  // ---- outside: the open ramps
+  const ASP = lin('#4b4c4f'), CON = lin('#a5a29b'), COP = lin('#bdb9b0'), RAIL = lin('#565b61');
+  for (const E of GAR.ents) {
+    const bc = E.bc, aLo = Math.min(E.aS, E.aE) - (E.sd > 0 ? 0 : 1.5), aHi = Math.max(E.aS, E.aE) + (E.sd > 0 ? 1.5 : 0);
+    const yr = (a) => garEntY(E, clamp(a, Math.min(E.aS, E.aE), Math.max(E.aS, E.aE))) + 0.03;
+    for (let a = aLo; a < aHi - 1e-6; a += 1) { const a2 = Math.min(aHi, a + 1);
+      const g = (Math.round(a) % 2) ? ASP : ASP.map((v) => v * 0.96);
+      quad(OUT, L(a, bc - 3.4, yr(a)), L(a2, bc - 3.4, yr(a2)), L(a2, bc + 3.4, yr(a2)), L(a, bc + 3.4, yr(a)), g);
+      quad(OUT, L(a, bc - 0.06, yr(a) + 0.01), L(a2, bc - 0.06, yr(a2) + 0.01), L(a2, bc + 0.06, yr(a2) + 0.01), L(a, bc + 0.06, yr(a) + 0.01), (Math.floor(a / 3) % 2) ? WHITE : ASP);   // dashed centre line
+    }
+    // the street end: an apron at street level closes the jagged mesh edge where the ramp meets the road at an angle
+    for (let a = E.aS + E.sd * 4; (a - E.aS) * E.sd > 1e-6; a -= E.sd) for (let b = bc - 6.2; b < bc + 6.2 - 1e-6; b += 1) {
+      const pt = (aa, bb) => { const [x, z] = garWorld(aa, bb); return [x, garNatH(x, z) + 0.02, z]; };
+      quad(OUT, pt(a, b), pt(a - E.sd, b), pt(a - E.sd, b + 1), pt(a, b + 1), lin('#6f7073'));
+    }
+    for (let a = E.aS; (a - E.aS) * E.sd > -2.5; a -= E.sd) for (const b of [bc - 6.2, bc - 5.2, bc - 4.2, bc + 3.4, bc + 4.4, bc + 5.4]) {   // and beside the first metres of the wall, under the coping
+      const pt = (aa, bb) => { const [x, z] = garWorld(aa, bb); return [x, garNatH(x, z) + 0.02, z]; };
+      quad(OUT, pt(a, b), pt(a - E.sd, b), pt(a - E.sd, b + 0.8), pt(a, b + 0.8), lin('#6f7073'));
+    }
+    // retaining walls + coping + railing along the open part
+    const st = E.st, top = (s, a) => { let i = 0; while (i < st.length - 2 && st[i + 1][0] < a) i++; const [p, q] = [st[i], st[i + 1]], t = clamp((a - p[0]) / (q[0] - p[0]), 0, 1); return p[s] + (q[s] - p[s]) * t; };
+    const a0 = Math.min(E.aS, E.aP), a1 = Math.max(E.aS, E.aP);
+    for (const [s, si] of [[-1, 1], [1, 2]]) {
+      const bi = bc + s * 3.4, bo = bc + s * 3.75, be = bc + s * 6.0;
+      for (let a = a0; a < a1 - 1e-6; a += 1) { const a2 = Math.min(a1, a + 1), t0 = top(si, a), t1 = top(si, a2);
+        quad(OUT, L(a, bi, yr(a) - 0.2), L(a2, bi, yr(a2) - 0.2), L(a2, bi, t1), L(a, bi, t0), CON);
+        quad(OUT, L(a, bi, t0), L(a2, bi, t1), L(a2, be, t1), L(a, be, t0), COP);
+        quad(OUT, L(a, be, t0), L(a2, be, t1), L(a2, be, t1 - 0.5), L(a, be, t0 - 0.5), CON);
+        // railing where the drop is real
+        if (t0 - yr(a) > 0.8) { const rb = bc + s * 3.6, rw = 0.035;
+          for (const [h, w] of [[1.0, 0.05], [0.5, 0.03]]) quad(OUT, L(a, rb, t0 + h), L(a2, rb, t1 + h), L(a2, rb, t1 + h - w), L(a, rb, t0 + h - w), RAIL);
+          quad(OUT, L(a - rw, rb, t0), L(a + rw, rb, t0), L(a + rw, rb, t0 + 1.0), L(a - rw, rb, t0 + 1.0), RAIL); }
+      }
+      const [wx0, wz0] = garWorld(a0, bc + s * 3.55), [wx1, wz1] = garWorld(a1, bc + s * 3.55); addSeg(wx0, wz0, wx1, wz1);
+    }
+    // canopy over the portal (the lid), its face with the lintel, the clearance bar
+    const lid = (a, b) => garLidY(E, a, b), lc0 = Math.min(E.l0, E.l1), lc1 = Math.max(E.l0, E.l1);
+    for (let a = lc0; a < lc1 - 1e-6; a += 1) for (let b = bc - 6; b < bc + 6 - 1e-6; b += 1) quad(OUT, L(a, b, lid(a, b)), L(a + 1, b, lid(a + 1, b)), L(a + 1, b + 1, lid(a + 1, b + 1)), L(a, b + 1, lid(a, b + 1)), COP);
+    const af = E.l0, cTop = garS(E.aP) - 0.45;
+    quad(OUT, L(af, bc - 6, cTop), L(af, bc + 6, cTop), L(af, bc + 6, lid(af, bc + 6)), L(af, bc - 6, lid(af, bc - 6)), CON);
+    for (const s of [-1, 1]) quad(OUT, L(af, bc + s * 3.4, E.yP - 0.3), L(af, bc + s * 6, E.yP - 0.3), L(af, bc + s * 6, cTop), L(af, bc + s * 3.4, cTop), CON);
+    quad(OUT, L(af, bc - 3.4, cTop), L(E.aP, bc - 3.4, cTop), L(E.aP, bc + 3.4, cTop), L(af, bc + 3.4, cTop), CON);   // lintel soffit
+    const ab = E.aP + E.sd * 1.6, yb = E.yP + 2.0;
+    for (let i = 0; i < 8; i++) { const b = bc - 3.2 + i * 0.8; quad(OUT, L(ab, b, yb), L(ab, b + 0.8, yb), L(ab, b + 0.8, yb + 0.14), L(ab, b, yb + 0.14), i % 2 ? YEL : DARK); }
+    for (const s of [-1, 1]) { const b = bc + s * 3.1; quad(OUT, L(ab, b - 0.01, yb + 0.14), L(ab, b + 0.01, yb + 0.14), L(af, b + 0.01, cTop), L(af, b - 0.01, cTop), RAIL); }
+    E.sign = [af + E.sd * 0.02, bc, (cTop + lid(af, bc)) / 2, lid(af, bc) - cTop];
+  }
+  const geo = (G) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(G.c, 3)); g.computeVertexNormals(); return g; };
+  const inner = new THREE.Group(); inner.name = 'tiefgarage';
+  inner.add(new THREE.Mesh(geo(IN), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  inner.add(new THREE.Mesh(geo(LAMP), new THREE.MeshBasicMaterial({ color: '#fbfcff', side: THREE.DoubleSide })));
+  const outer = new THREE.Mesh(geo(OUT), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); outer.receiveShadow = true; outer.castShadow = true;
+  scene.add(inner); scene.add(outer); GAR.group = inner;
+  // signs: big level numbers inside, "P Tiefgarage Marktplatz" over each portal, a blue P on a pole at each street end
+  const signTex = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const plane = (tex, w, h, x, y, z, rotY, basic = true) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), (basic ? new THREE.MeshBasicMaterial({ map: tex, transparent: true }) : new THREE.MeshLambertMaterial({ map: tex, transparent: true }))); m.position.set(x, y, z); m.rotation.y = rotY; return m; };
+  const yawE = Math.atan2(GAR.e[0], GAR.e[1]);                                   // a plane facing +e
+  for (let k = 0; k < 3; k++) {
+    const t = signTex(256, 256, (g, w, h) => { g.fillStyle = '#' + new THREE.Color(...LV[k]).getHexString(); g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 150px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('-' + (k + 1), w / 2, h / 2 + 8); });
+    for (const [a, b, ry] of [[A0 + 0.02, 0, yawE], [A1 - 0.02, -9, yawE + Math.PI], [12, -15.98, yawE - Math.PI / 2], [12, 15.98, yawE + Math.PI / 2]]) { const [x, z] = garWorld(a, b); inner.add(plane(t, 1.6, 1.6, x, garF(k, a) + 1.85, z, ry)); }
+    for (let a = -26.25; a < A1 - 4; a += 15) for (const b of [-5.24, 5.24]) { const [x, z] = garWorld(a, b); inner.add(plane(t, 0.42, 0.42, x, garF(k, a) + 1.35, z, yawE + (b < 0 ? Math.PI / 2 : -Math.PI / 2))); }
+  }
+  const exitT = signTex(512, 128, (g, w, h) => { g.fillStyle = '#1d6b3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 64px Arial'; g.textBaseline = 'middle'; g.fillText('Ausfahrt  ⬆', 30, h / 2 + 4); });
+  for (let k = 0; k < 3; k++) { const a = GAR.RA[0] - 1, [x, z] = garWorld(a, k === 1 ? 13.5 : -13.5); inner.add(plane(exitT, 2.2, 0.55, x, garF(k, a) + 2.25, z, yawE + Math.PI)); }
+  const portT = signTex(1024, 160, (g, w, h) => { g.fillStyle = '#e9e6df'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f5fae'; g.fillRect(14, 14, 132, 132); g.fillStyle = '#fff'; g.font = 'bold 116px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P', 80, 86); g.fillStyle = '#25282c'; g.textAlign = 'left'; g.font = 'bold 74px Arial'; g.fillText('Tiefgarage Marktplatz', 175, 86); });
+  const pT = signTex(128, 128, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f5fae'; g.fillRect(6, 6, w - 12, h - 12); g.fillStyle = '#fff'; g.font = 'bold 100px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P', w / 2, h / 2 + 6); });
+  for (const E of GAR.ents) {
+    const [a, b, y, hh] = E.sign, [x, z] = garWorld(a, b), sh = Math.min(0.7, hh * 0.85);
+    scene.add(plane(portT, sh * 6.4, sh, x, y, z, E.sd < 0 ? yawE + Math.PI : yawE, false));
+    const ap = E.aS - E.sd * 1.2, [px, pz] = garWorld(ap, E.bc + 4.6), gy = terrH(px, pz);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 8), new THREE.MeshLambertMaterial({ color: '#7d8287' })); pole.position.set(px, gy + 1.3, pz); scene.add(pole);
+    const sg = plane(pT, 0.62, 0.62, px, gy + 2.3, pz, (E.sd < 0 ? yawE + Math.PI : yawE) + 0.5, false); scene.add(sg);
+    const sg2 = sg.clone(); sg2.rotation.y += Math.PI; sg2.position.y += 0; scene.add(sg2);
+    addCircle(px, pz, 0.12);
+  }
+  // parked cars: about a third of the bays taken, more on level -1
+  const pool = ['sedan', 'sedan', 'suv', 'hatchback-sports', 'sedan-sports', 'suv-luxury', 'van', 'sedan', 'suv'];
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  let parked = 0;
+  for (const [k, a, b, d] of GAR.bays) {
+    if (rnd() > [0.5, 0.32, 0.16][k]) continue;
+    const type = pool[Math.floor(rnd() * pool.length)]; if (!MODELS.cars[type]) continue;
+    const m = makeCarMesh(type), cb = b + d * 0.2, [x, z] = garWorld(a, cb), fx = GAR.n[0] * d, fz = GAR.n[1] * d;
+    m.position.set(x, garF(k, a), z); m.rotation.y = Math.atan2(fx, fz) + (rnd() - 0.5) * 0.06; inner.add(m); parked++;
+    for (const o of [1.1, -1.1]) GAR.cols.push([a, cb + d * o, 0.95, k - 0.4, k + 0.4]);
+  }
+  GAR.stats.parked = parked; GAR.stats.bays = GAR.bays.length; GAR.stats.walls = GAR.walls.length;
 }
 // ---- Wochenmarkt (Oskar: nice realistic stalls, people selling and buying, and you can run them over): rows of stalls along
 // the Marktplatz, each a counter of two tables with crates of produce (or flowers, bread, cheese), a striped canvas roof on
@@ -971,6 +1251,7 @@ function streamAt(x, z) {
 const SV_OFF = [[1.25, 0], [-1.25, 0], [0, 1.25], [0, -1.25], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]];
 function streamVertY(x, z) {
   let y = terrH(x, z);
+  if (GAR.on && garHole(x, z, 6.2)) return garNatH(x, z);   // the garage ramps cut the mesh open instead (no dip into the cut)
   if (CUTCELLS.size) {          // the 2.5 m mesh rose in a zigzag in front of underpass walls: vertices next to the cutting sit on its floor
     const ox = CM.E0 - CM.EMIN - 0.5, oz = CM.NMAX - CM.N0 - 0.5; let m = Infinity;
     for (const [a, b] of [[0, 0], ...SV_OFF]) { const k = Math.round(z + b + oz) * CM.W + Math.round(x + a + ox); if (CUTCELLS.has(k)) m = Math.min(m, TH[k]); }
@@ -1496,6 +1777,7 @@ function buildLGLRoads() {
         const v = t / 3, lifted = lf[v] || lf[v + 1] || lf[v + 2];
         const ys = [p[t + 1], p[t + 4], p[t + 7]], cx = (p[t] + p[t + 3] + p[t + 6]) / 3, cz = (p[t + 2] + p[t + 5] + p[t + 8]) / 3, cy = (ys[0] + ys[1] + ys[2]) / 3;
         if ((!lifted && cy - terrH(cx, cz) > 0.5) || Math.max(...ys) - Math.min(...ys) > 1.6) { dropped++; continue; }
+        if (acc !== road && acc !== marks && acc !== kstone && GAR.on && (garHole(cx, cz, 5.6) || garHole(p[t], p[t + 2], 6.2) || garHole(p[t + 3], p[t + 5], 6.2) || garHole(p[t + 6], p[t + 8], 6.2))) { dropped++; continue; }   // open garage ramps: the coping and canopy cover the edge
         keep.push(t);
       }
       if (dropped) { const np = [], nn = [], nc = []; for (const t of keep) for (let q = 0; q < 9; q++) { np.push(acc.p[t + q]); nn.push(acc.n[t + q]); nc.push(acc.c[t + q]); } acc.p = np; acc.n = nn; acc.c = nc; }
@@ -1614,7 +1896,7 @@ const DOWN = new THREE.Vector3(0, -1, 0), _gv = new THREE.Vector3();
 // ground height comes straight from the terrain model: no raycasts, never "not loaded yet"
 // ground under (x, z) for something coming from height `from`: a bridge deck at or below `from` wins over the terrain
 function surfOff(x, z) { if (!SURFOFF) return 0; const i = Math.round(x + CM.E0 - CM.EMIN - 0.5), j = Math.round(z + CM.NMAX - CM.N0 - 0.5); return i < 0 || j < 0 || i >= CM.W || j >= CM.H ? 0 : SURFOFF[j * CM.W + i] * 0.01; }
-function groundAt(x, z, from) { if (!REAL) return 0; const t = fbGround(x, z) ?? terrH(x, z) + surfOff(x, z); if (from === undefined) return t; const d = Math.max(deckAt(x, z, from), towerAt(x, z, from)); return d > t ? d : t; }
+function groundAt(x, z, from) { if (!REAL) return 0; if (from !== undefined && GAR.on && Math.abs(x - GAR.C[0]) < 75 && Math.abs(z - GAR.C[1]) < 75) { const g = garageAt(x, z, from); if (g !== null) return g; } const t = fbGround(x, z) ?? terrH(x, z) + surfOff(x, z); if (from === undefined) return t; const d = Math.max(deckAt(x, z, from), towerAt(x, z, from)); return d > t ? d : t; }
 function followGround(obj, x, z, dt, rate = 12) {
   if (!REAL) { obj.y = 0; return 0; }
   const g = terrH(x, z);
@@ -6802,7 +7084,7 @@ function carPhysics(c, inp, dt) {
   let crash = 0;
   for (const o of [1.05, -1.05]) {
     const px = c.x + Math.sin(c.h) * o, pz = c.z + Math.cos(c.h) * o;
-    const r = collide(px, pz, 0.95);
+    const r = garIn(px, pz, c.y) ? garCollide(px, pz, 0.95, c.y) : collide(px, pz, 0.95);
     if (r.hit && r.tree >= 0 && !r.seg) {                         // only a tree in the way: does it give?
       const T = TREE_INST[r.tree], vn = c.vx * r.nx + c.vz * r.nz;
       if (T && -vn > TREE_BREAK * Math.max(1, T[6] / 14)) {
@@ -7301,7 +7583,7 @@ function update(dt) {
     const ox = player.x, oz = player.z;
     player.x += Math.sin(player.h) * sp * dt; player.z += Math.cos(player.h) * sp * dt;
     if (pdep > 0.05) { const f = streamFlow(player.x, player.z); if (f) { const k = Math.min(1, pdep / 0.6); player.x += f[0] * k * dt; player.z += f[1] * k * dt; } }   // the current carries you
-    let r = collide(player.x, player.z, 0.4); player.x = r.x; player.z = r.z;
+    let r = garIn(player.x, player.z, player.gy) ? garCollide(player.x, player.z, 0.4, player.gy) : collide(player.x, player.z, 0.4); player.x = r.x; player.z = r.z;
     // diving tower railings: up on the tower you can only step off a front edge (over the water), not off the sides
     if (DIVE.on && !player.fall && player.gy > DIVE.base + 0.5 && player.x < DIVE.edgeX && groundAt(player.x, player.z, player.gy + 2) < player.gy - 0.6) { player.x = ox; player.z = oz; }
     if (SLIDE.on && !player.fall && sp > 0 && Math.hypot(player.x - SLIDE.x0, player.z - SLIDE.z0) < 1.3 && Math.abs(player.gy - SLIDE.g0) < 1.5 && Math.cos(player.h - SLIDE.h0) > 0.3) { player.slide = { s: 0, v: 1.5 }; showMsg('Wuuusch!', 900, '#9fd8ff'); }
@@ -7362,13 +7644,14 @@ function update(dt) {
   if (camMode === 0) {
     const dist = player.mode === 'car' ? 7 + speed * 0.08 : 4.2, hgt = player.mode === 'car' ? 2.8 + speed * 0.03 : 2.0;
     let cx = P.x - Math.sin(camYaw) * dist, cz = P.z - Math.cos(camYaw) * dist;
-    const t = rayWall(P.x, P.z, cx, cz);
+    const inG = garIn(P.x, P.z, P.y), t = inG ? 1 : rayWall(P.x, P.z, cx, cz);
     if (t < 1) { const tt = Math.max(0.15, t - 0.6 / dist); cx = P.x + (cx - P.x) * tt; cz = P.z + (cz - P.z) * tt; }
     const by = P.y ?? 0;
     let cy = by + hgt;
     if (REAL) {
       const g = groundAt(cx, cz, by + 1.5); if (g !== null && g + 1.4 > cy) cy = g + 1.4;   // decks only from the player's level (not when under a bridge)
       const wc = waterLevel(cx, cz); if (wc !== null && wc + 0.6 > cy) cy = wc + 0.6;
+      if (inG) { [cx, cy, cz] = garCam(P.x, P.z, by, cx, cz, cy); const g2 = groundAt(cx, cz, by + 1.5); if (g2 + 0.9 > cy) cy = Math.max(cy, g2 + 0.9); }
     }
     camPos.set(cx, cy, cz);
     camLook.set(P.x + Math.sin(camYaw) * 3, by + (player.mode === 'car' ? 1.2 : 1.5), P.z + Math.cos(camYaw) * 3);
@@ -7381,6 +7664,7 @@ function update(dt) {
   camera.updateProjectionMatrix();
   camera.position.lerp(camPos, camMode === 0 ? Math.min(1, dt * 12) : 1);
   FOL.see.value.set(P.x, (P.y ?? 0) + (player.mode === 'car' ? 1.0 : 1.1), P.z, camMode === 0 && !QS.has('nosee') ? (player.mode === 'car' ? 2.6 : 1.8) : 0);   // trees between camera and player dissolve
+  if (GAR.group) GAR.group.visible = Math.hypot(P.x - GAR.C[0], P.z - GAR.C[1]) < 160;
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.4; camera.position.y += rand(-1, 1) * shake * 0.3; shake = Math.max(0, shake - dt * 2.5); }
   camera.lookAt(camLook);
 
@@ -7502,6 +7786,7 @@ async function init(real, token) {
   circStamp = new Int32Array(200000);
   buildTrees();
   circStamp = new Int32Array(circles.length + 8);
+  if (GAR.on) { buildGarage(); LT('tiefgarage'); segStamp = new Int32Array(segs.length + 8); circStamp = new Int32Array(circles.length + 8); }
   if (LGL && !QS.has('nomarkt')) { buildMarktplatz(); LT('marktplatz'); circStamp = new Int32Array(circles.length + 8); }   // after the wall grid: stalls test against walls
   DRIVE = buildGraph((r) => r.d && CAR_ROADS.has(r.t));
   WALK = buildGraph((r) => ['footway', 'pedestrian', 'path', 'living_street', 'cycleway', 'steps'].includes(r.t));
@@ -7527,7 +7812,7 @@ async function init(real, token) {
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); } LT('shaders');
   { const seen = new Set(); scene.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'alphaMap']) if (m[k] && !seen.has(m[k])) { seen.add(m[k]); renderer.initTexture(m[k]); } }); } LT('textures');
   $('loading').style.display = 'none';
-  window.__game = { get INFRA() { return INFRA; }, STREAMS, streamFlow, FLAT, BRIDGES, LIDS, deckAt, groundAt, WATER, WX, waterLevel, FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { get INFRA() { return INFRA; }, STREAMS, streamFlow, FLAT, BRIDGES, LIDS, deckAt, groundAt, GAR, garWorld, garLocal, garF, WATER, WX, waterLevel, FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(() => requestAnimationFrame(() => { LT('first frame'); console.log('load times', JSON.stringify(LOADT)); }));
   requestAnimationFrame(frame);
 }
@@ -7542,6 +7827,7 @@ const __dev = (window.__dev = {
   // road checker: walk the centre line of every drivable road in 1 m steps the way a car would (decks included) and list
   // steps (height jump between two steps), bumps (a point sticking out of the 5 m average) and the steepest grades.
   // await __dev.roadCheck() -> { roads, metres, steps: [[x, z, dy, name]], bumps: [...], steep: [...] }
+  gar(k = 0, a = 20, b = -8, h) { const [x, z] = garWorld(a, b), c = player.mode === "car" ? player.car : player; c.x = x; c.z = z; if (h !== undefined) c.h = h; if (player.mode === "car") { c.y = garF(k, a); c.vx = c.vz = 0; c.vf = 0; } else player.gy = garF(k, a); return [x, z, garF(k, a)]; },
   roadCheck(opt = {}) {
     const stepMax = opt.step ?? 0.3, bumpMax = opt.bump ?? 0.25, out = { roads: 0, metres: 0, steps: [], bumps: [], steep: [] };
     for (const r of CITY.roads) {
