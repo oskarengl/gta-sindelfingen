@@ -95,8 +95,8 @@ Marktplatz and shops:
 - [x] 51. **Evan's kebab**: textures fight, the fixtures have a blue bar through them, the kebab spit is in an odd place. Rebuild it properly in 3D. Its chairs sink into the floor.
 - [x] 52. **Props at any speed**: chairs and tables (kebab, Eisdiele, everywhere) fly off even when you drive slowly.
 Buildings:
-- [ ] 53. **Church** is nice but misses walls in places.
-- [ ] 54. **Walls and fences** are missing all over (e.g. the big fence round the Mercedes-Benz plant). Add them wherever the data shows them.
+- [x] 53. **Church** is nice but misses walls in places. -> the churchyard walls and all other mapped walls are built from OSM barrier data (stone, with a coping).
+- [x] 54. **Walls and fences** are missing all over (e.g. the big fence round the Mercedes-Benz plant). Add them wherever the data shows them. -> buildBarriers(): 1259 OSM barrier ways (fences: chain link, 2.4 m with barbed wire round long plant fences, welded mesh, pickets, bars; walls; retaining walls; hedges; guard rails; jersey barriers), gaps where roads and paths cross, solid for collisions. `?nobarriers` turns them off.
 - [x] 55. **Roofs look odd**: sort all roofs into types, design our own texture for the 10–15 biggest types and use it on every matching roof.
 
 ## Already with the shop session (2026-12-06)

@@ -1015,6 +1015,125 @@ function marketPeds() {
   if (!near && have) for (const p of peds.filter((q) => q.market)) removePed(p);
 }
 const CEM = (window.__CEM = { graves: 0, hedges: 0 });
+// ---- walls, fences, hedges, guard rails (Oskar 2026-12-08: walls and fences are missing all over, e.g. the big fence
+// round the Mercedes-Benz plant; the church misses its walls). From OSM barrier ways (raw/osm_barriers.json via
+// convert_osm.js -> CITY.barriers). Each follows the ground; it opens where it crosses a road or path (gates) and is a
+// wall for collisions. Fences: welded mesh panels (gardens), chain link (long runs; the plant fence 2.4 m with barbed
+// wire), wooden pickets, steel bars. Walls: stone / brick / concrete with a coping; retaining walls hold the higher side.
+const BAR = { n: 0, m: 0, gaps: 0 };
+function buildBarriers() {
+  const L = CITY.barriers; if (!L || !L.length || !REAL) return;
+  // road and path centrelines on a grid, to cut gates where a barrier crosses one
+  const RG = new Map(), C = 25, key = (i, j) => i * 100003 + j;
+  for (const r of CITY.roads) { if (r.tu || r.b || r.t === 'steps') continue; const P = r.pts || toPts(r.p), hw = r.d ? r.w / 2 + 0.8 : Math.max(1.2, (r.w || 2) / 2 + 0.3);
+    for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1];
+      for (let gi = Math.floor(Math.min(ax, bx) / C); gi <= Math.floor(Math.max(ax, bx) / C); gi++) for (let gj = Math.floor(Math.min(az, bz) / C); gj <= Math.floor(Math.max(az, bz) / C); gj++) { const k = key(gi, gj); if (!RG.has(k)) RG.set(k, []); RG.get(k).push([ax, az, bx, bz, hw]); } } }
+  const crossings = (ax, az, bx, bz) => {                       // parameters t along a->b where a road crosses, with the gap half-width
+    const out = [], seen = new Set();
+    for (let gi = Math.floor(Math.min(ax, bx) / C); gi <= Math.floor(Math.max(ax, bx) / C); gi++) for (let gj = Math.floor(Math.min(az, bz) / C); gj <= Math.floor(Math.max(az, bz) / C); gj++)
+      for (const s of RG.get(key(gi, gj)) || []) { if (seen.has(s)) continue; seen.add(s);
+        const [cx, cz, dx, dz, hw] = s, rx = bx - ax, rz = bz - az, sx = dx - cx, sz = dz - cz, den = rx * sz - rz * sx; if (Math.abs(den) < 1e-9) continue;
+        const t = ((cx - ax) * sz - (cz - az) * sx) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den; if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+        const L2 = Math.hypot(rx, rz) || 1, sin = Math.abs(den) / (L2 * (Math.hypot(sx, sz) || 1)); out.push([t, Math.min(12, hw / Math.max(0.35, sin)) / L2]); }
+    return out;
+  };
+  const gy = (x, z) => terrH(x, z) + surfOff(x, z);
+  // geometry accumulators
+  const acc = () => ({ p: [], c: [], uv: [] }), WALL = acc(), FEN = { mesh: acc(), chain: acc(), wood: acc(), bars: acc() }, HEDGE = acc(), RAIL = acc();
+  const POSTS = [];                                             // [x, y, z, h, kind]
+  const pushQ = (A, a, b, c, d, col, uv) => { for (const [v, k] of [[a, 0], [b, 1], [c, 2], [a, 0], [c, 2], [d, 3]]) { A.p.push(v[0], v[1], v[2]); A.c.push(col[0], col[1], col[2]); if (uv) A.uv.push(uv[k][0], uv[k][1]); } };
+  // a band along the polyline: box with top, both faces and ends
+  const box = (A, P, Y0, Y1, w, col, colTop) => {             // uv: metres along the run, metres up (walls get courses of blocks)
+    let u = 0;
+    for (let i = 0; i < P.length - 1; i++) {
+      const [ax, az] = P[i], [bx, bz] = P[i + 1], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l * w / 2, nz = (bx - ax) / l * w / 2, u1 = u + l;
+      const a0 = Y0[i], a1 = Y1[i], b0 = Y0[i + 1], b1 = Y1[i + 1];
+      for (const s of [1, -1]) pushQ(A, [ax + nx * s, a0, az + nz * s], [bx + nx * s, b0, bz + nz * s], [bx + nx * s, b1, bz + nz * s], [ax + nx * s, a1, az + nz * s], col, [[u, a0], [u1, b0], [u1, b1], [u, a1]]);
+      pushQ(A, [ax + nx, a1, az + nz], [bx + nx, b1, bz + nz], [bx - nx, b1, bz - nz], [ax - nx, a1, az - nz], colTop || col, [[u, 0], [u1, 0], [u1, w], [u, w]]);
+      if (i === 0) pushQ(A, [ax + nx, a0, az + nz], [ax - nx, a0, az - nz], [ax - nx, a1, az - nz], [ax + nx, a1, az + nz], col, [[0, a0], [w, a0], [w, a1], [0, a1]]);
+      if (i === P.length - 2) pushQ(A, [bx + nx, b0, bz + nz], [bx - nx, b0, bz - nz], [bx - nx, b1, bz - nz], [bx + nx, b1, bz + nz], col, [[0, b0], [w, b0], [w, b1], [0, b1]]);
+      u = u1;
+    }
+  };
+  const WCOL = { brick: lin('#94543f'), stone: lin('#a99c84'), concrete: lin('#a4a39e'), sandstone: lin('#b9a888'), dry_stone: lin('#9a9284'), gabion: lin('#8d8a82') };
+  for (const B of L) {
+    const P0 = toPts(B.p).filter(([x, z]) => { const i = Math.round(x + CM.E0 - CM.EMIN - 0.5), j = Math.round(z + CM.NMAX - CM.N0 - 0.5); return i > 2 && j > 2 && i < CM.W - 3 && j < CM.H - 3; }); if (P0.length < 2) continue;   // nothing past the terrain edge
+    // densify to <= 2.5 m and cut the gates
+    const runs = []; let cur = [];
+    for (let i = 0; i < P0.length - 1; i++) {
+      const [ax, az] = P0[i], [bx, bz] = P0[i + 1], l = Math.hypot(bx - ax, bz - az); if (l < 0.05) continue;
+      const cx = crossings(ax, az, bx, bz), n = Math.max(1, Math.ceil(l / 2.5)), inGap = (t) => cx.some(([tc, g]) => Math.abs(t - tc) < g);
+      for (let k = 0; k <= n; k++) { const t = k / n; if (k === 0 && i > 0) continue;
+        if (inGap(t)) { if (cur.length > 1) runs.push(cur); cur = []; BAR.gaps++; continue; }
+        cur.push([ax + (bx - ax) * t, az + (bz - az) * t]); }
+    }
+    if (cur.length > 1) runs.push(cur);
+    let len = 0; for (let i = 0; i < P0.length - 1; i++) len += Math.hypot(P0[i + 1][0] - P0[i][0], P0[i + 1][1] - P0[i][1]);
+    const k = B.k, m = (B.m || '').toLowerCase();
+    for (const P of runs) {
+      BAR.n++;
+      const Y = P.map(([x, z]) => k === 'guard_rail' || k === 'jersey_barrier' ? spawnY(x, z) : gy(x, z));   // road barriers ride on bridge decks
+      if (k === 'wall' || k === 'city_wall' || k === 'retaining_wall') {
+        const hv = 0.88 + ((Math.abs(Math.round(P[0][0] * 7 + P[0][1] * 13)) % 17) / 17) * 0.22, col = (WCOL[m] || (k === 'retaining_wall' ? WCOL.concrete : [WCOL.sandstone, WCOL.stone, WCOL.dry_stone][Math.abs(Math.round(P[0][0] + P[0][1])) % 3])).map((v) => v * hv), top = col.map((v) => Math.min(1, v * 1.12));
+        let Y0 = Y.map((y) => y - 0.4), Y1;
+        if (k === 'retaining_wall') {                         // top just above the higher side, bottom below the lower
+          const hi = P.map(([x, z], i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; return [gy(x + nx * 1.5, z + nz * 1.5), gy(x - nx * 1.5, z - nz * 1.5)]; });
+          Y1 = hi.map(([p, q], i) => Math.max(p, q, Y[i]) + 0.35); Y0 = hi.map(([p, q], i) => Math.min(p, q, Y[i]) - 0.3);
+        } else Y1 = Y.map((y) => y + (B.h || (k === 'city_wall' ? 3 : 1.25)));
+        box(WALL, P, Y0, Y1, k === 'city_wall' ? 0.6 : 0.32, col, top);
+        box(WALL, P, Y1, Y1.map((y) => y + 0.08), k === 'city_wall' ? 0.7 : 0.42, top);   // coping
+      } else if (k === 'hedge') {
+        const h = B.h || 1.5; box(HEDGE, P, Y.map((y) => y - 0.1), Y.map((y) => y + h), 0.95, lin('#6f8a5a'), lin('#86a06d'));
+      } else if (k === 'guard_rail') {
+        for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1];
+          for (const [y0, y1] of [[0.48, 0.62], [0.62, 0.76]]) pushQ(RAIL, [ax, Y[i] + y0, az], [bx, Y[i + 1] + y0, bz], [bx, Y[i + 1] + y1, bz], [ax, Y[i] + y1, az], y0 < 0.5 ? lin('#9fa3a6') : lin('#b8bcbf')); }
+        P.forEach(([x, z], i) => { if (i % 1 === 0) POSTS.push([x, Y[i], z, 0.7, 2]); });
+      } else if (k === 'jersey_barrier') {
+        box(WALL, P, Y.map((y) => y - 0.05), Y.map((y) => y + 0.8), 0.5, WCOL.concrete);
+      } else if (k === 'fence' || k === 'chain' || k === 'handrail') {
+        const kind = /wood|pale|picket|board|split/.test(m) ? 'wood' : /rail|bar|metal|iron|steel/.test(m) ? 'bars' : /chain|wire|mesh/.test(m) ? 'chain' : len > 140 ? 'chain' : 'mesh';
+        const plant = kind === 'chain' && len > 600, h = B.h || (plant ? 2.4 : kind === 'chain' ? 2.0 : kind === 'wood' ? 1.1 : kind === 'bars' ? 1.3 : 1.2);
+        const A = FEN[kind]; let u = 0;
+        for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], l = Math.hypot(bx - ax, bz - az), u1 = u + l / (kind === 'wood' ? 1.2 : 1);
+          pushQ(A, [ax, Y[i], az], [bx, Y[i + 1], bz], [bx, Y[i + 1] + h, bz], [ax, Y[i] + h, az], [1, 1, 1], [[u, 0], [u1, 0], [u1, 1], [u, 1]]); u = u1;
+          if (plant) for (const yy of [h + 0.12, h + 0.24, h + 0.36]) pushQ(RAIL, [ax, Y[i] + yy, az], [bx, Y[i + 1] + yy, bz], [bx, Y[i + 1] + yy + 0.018, bz], [ax, Y[i] + yy + 0.018, az], lin('#55595c')); }
+        P.forEach(([x, z], i) => POSTS.push([x, Y[i], z, h + (plant ? 0.4 : 0), kind === 'wood' ? 1 : 0]));
+      } else continue;
+      if (k !== 'handrail') for (let i = 0; i < P.length - 1; i++) addSeg(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]);
+    }
+  }
+  // fence textures (alpha): welded mesh panels (anthracite), chain link (galvanised), pickets, bars
+  const tex = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const TX = {
+    mesh: tex(128, 128, (g, w, h) => { g.strokeStyle = '#33393b'; g.lineWidth = 3; for (let x = 4; x < w; x += 26) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } g.lineWidth = 4; for (const y of [3, 64, 125]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } }),
+    chain: tex(128, 256, (g, w, h) => { g.strokeStyle = '#9ea3a6'; g.lineWidth = 3.2; for (let k = -h; k < w + h; k += 16) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + h, h); g.stroke(); g.beginPath(); g.moveTo(k, h); g.lineTo(k + h, 0); g.stroke(); } g.lineWidth = 5; for (const y of [3, h - 3]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } }),
+    wood: tex(128, 128, (g, w, h) => { for (let x = 0; x < w; x += 32) { g.fillStyle = ['#8a6a48', '#7e6142', '#93724f'][x / 32 % 3]; g.fillRect(x + 3, 12, 22, h - 12); g.beginPath(); g.moveTo(x + 3, 12); g.lineTo(x + 14, 2); g.lineTo(x + 25, 12); g.fill(); } g.fillStyle = '#6d5236'; g.fillRect(0, 30, w, 8); g.fillRect(0, 96, w, 8); }),
+    bars: tex(128, 128, (g, w, h) => { g.fillStyle = '#2b2f31'; for (let x = 6; x < w; x += 16) g.fillRect(x, 0, 4, h); g.fillRect(0, 2, w, 7); g.fillRect(0, h - 14, w, 7); }),
+  };
+  const geo = (A, uv) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(A.uv, 2)); g.computeVertexNormals(); return g; };
+  const grp = new THREE.Group(); grp.name = 'barriers';
+  const add = (m, shadow = true) => { m.castShadow = shadow; m.receiveShadow = true; grp.add(m); BAR.m++; };
+  if (WALL.p.length) { const wt = tex(128, 128, (g, w, h) => { g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, w, h); let s = 3; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      for (let row = 0; row < 4; row++) { let x = row % 2 ? -20 : 0; while (x < w) { const bw = 26 + r() * 24, v = 200 + r() * 55; g.fillStyle = `rgb(${v},${v},${v * 0.98})`; g.fillRect(x + 2, row * 32 + 2, bw - 3, 29); x += bw; } } });
+    wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(1 / 1.6, 1 / 1.6);
+    add(new THREE.Mesh(geo(WALL, true), new THREE.MeshLambertMaterial({ vertexColors: true, map: wt }))); }
+  if (HEDGE.p.length) { const ht = tex(128, 128, (g, w, h) => { g.fillStyle = '#5a6e48'; g.fillRect(0, 0, w, h); let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 2600; i++) { const v = 0.45 + r() * 0.75; g.fillStyle = `rgb(${110 * v | 0},${150 * v | 0},${85 * v | 0})`; g.beginPath(); g.ellipse(r() * w, r() * h, 1.5 + r() * 2.5, 1 + r() * 1.5, r() * 3, 0, 7); g.fill(); } });
+    ht.wrapT = THREE.RepeatWrapping; ht.repeat.set(0.8, 0.8); add(new THREE.Mesh(geo(HEDGE, true), new THREE.MeshLambertMaterial({ vertexColors: true, map: ht }))); }
+  if (RAIL.p.length) add(new THREE.Mesh(geo(RAIL), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), false);
+  for (const kname of ['mesh', 'chain', 'wood', 'bars']) { const A = FEN[kname]; if (!A.p.length) continue;
+    const ch = kname === 'chain' || kname === 'mesh';   // thin wires: blend instead of cutting, so the mip levels keep them as a grey veil at a distance
+    add(new THREE.Mesh(geo(A, true), new THREE.MeshLambertMaterial({ map: TX[kname], alphaTest: ch ? 0.04 : 0.5, transparent: ch, depthWrite: !ch, side: THREE.DoubleSide })), kname !== 'chain'); }
+  // posts: one instanced mesh per look
+  const postGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  for (const [kind, col, w] of [[0, '#3a3f42', 0.06], [1, '#6d5236', 0.09], [2, '#9fa3a6', 0.12]]) {
+    const S = POSTS.filter((p) => p[4] === kind); if (!S.length) continue;
+    const im = new THREE.InstancedMesh(postGeo, new THREE.MeshLambertMaterial({ color: col }), S.length), M = new THREE.Matrix4();
+    S.forEach(([x, y, z, h], i) => { M.makeScale(w, h, w); M.setPosition(x, y - 0.05, z); im.setMatrixAt(i, M); });
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); add(im, false);
+  }
+  scene.add(grp); BAR.posts = POSTS.length;
+}
 function buildCemeteries() {
   if (!ROADMASK || !CM) return;
   const W = CM.W, ox = CM.E0 - CM.EMIN - 0.5, oz = CM.NMAX - CM.N0 - 0.5;
@@ -7846,6 +7965,7 @@ async function init(real, token) {
   buildCity(); LT('buildCity');
   if (LGL && !QS.has('noinfra')) { INFRA = buildInfra({ scene, CITY, terrH: (x, z) => { const l = LIDS.length ? lidAt(x, z) : -Infinity; return l > -1e9 ? Math.max(l, terrH(x, z)) : terrH(x, z); }, inCut: (x, z) => { if (!CUTCELLS.size) return false; const k = Math.round(z + CM.NMAX - CM.N0 - 0.5) * CM.W + Math.round(x + CM.E0 - CM.EMIN - 0.5); return CUTCELLS.has(k) && !(lidAt(x, z) > -1e9); } }); LT('rail+lights+stops'); }   // infra.js
   if (LGL && !QS.has('nocemetery')) { buildCemeteries(); LT('cemeteries'); }
+  if (LGL && !QS.has('nobarriers')) { buildBarriers(); LT('barriers'); }
   segStamp = new Int32Array(segs.length + 8);
   circStamp = new Int32Array(200000);
   buildTrees();
@@ -7876,7 +7996,7 @@ async function init(real, token) {
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); } LT('shaders');
   { const seen = new Set(); scene.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'alphaMap']) if (m[k] && !seen.has(m[k])) { seen.add(m[k]); renderer.initTexture(m[k]); } }); } LT('textures');
   $('loading').style.display = 'none';
-  window.__game = { get INFRA() { return INFRA; }, STREAMS, streamFlow, FLAT, BRIDGES, LIDS, deckAt, groundAt, GAR, garWorld, garLocal, garF, WATER, WX, waterLevel, FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
+  window.__game = { get INFRA() { return INFRA; }, STREAMS, streamFlow, FLAT, BRIDGES, LIDS, deckAt, groundAt, GAR, BAR, garWorld, garLocal, garF, WATER, WX, waterLevel, FAC, FOL, foliageTick, breakTree, get tiles() { return tiles; }, googleAlignXY, GF, googleTest, googleTick, tileBakeMaterial, THREE, terrH, LGL, scene, camera, cars, peds, player, segs, circles, TREE_INST, fallingTrees, DRIVE, WALK, targets, keys, perf, renderer, step: (dt, n = 1) => { for (let i = 0; i < n; i++) update(dt); renderer.render(scene, camera); }, mission: () => mission };
   requestAnimationFrame(() => requestAnimationFrame(() => { LT('first frame'); console.log('load times', JSON.stringify(LOADT)); }));
   requestAnimationFrame(frame);
 }
