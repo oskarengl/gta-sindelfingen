@@ -50,7 +50,7 @@ function segGrid(lines, C = 25) {
   lines.forEach((L, li) => { for (let i = 0; i < L.P.length - 1; i++) { const [ax, az] = L.P[i], [bx, bz] = L.P[i + 1];
     for (let gx = Math.floor(Math.min(ax, bx) / C); gx <= Math.floor(Math.max(ax, bx) / C); gx++) for (let gz = Math.floor(Math.min(az, bz) / C); gz <= Math.floor(Math.max(az, bz) / C); gz++) {
       const k = key(gx, gz); if (!G.has(k)) G.set(k, []); G.get(k).push([li, i]); } } });
-  return (x, z, maxD = 15) => {
+  const near = (x, z, maxD = 15) => {
     let best = null;
     for (let gx = Math.floor((x - maxD) / C); gx <= Math.floor((x + maxD) / C); gx++) for (let gz = Math.floor((z - maxD) / C); gz <= Math.floor((z + maxD) / C); gz++)
       for (const [li, i] of G.get(key(gx, gz)) || []) {
@@ -60,6 +60,16 @@ function segGrid(lines, C = 25) {
       }
     return best;
   };
+  // does any line's band (half width w / 2 + pad) cover (x, z)?
+  near.covers = (x, z, pad = 0.3) => {
+    for (let gx = Math.floor((x - 8) / C); gx <= Math.floor((x + 8) / C); gx++) for (let gz = Math.floor((z - 8) / C); gz <= Math.floor((z + 8) / C); gz++) for (const [li, i] of G.get(key(gx, gz)) || []) {
+      const L = lines[li], [ax, az] = L.P[i], [bx, bz] = L.P[i + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      if (Math.hypot(ax + dx * t - x, az + dz * t - z) < (L.w || 6) / 2 + pad) return true;
+    }
+    return false;
+  };
+  return near;
 }
 
 export function buildInfra(env) {
@@ -269,7 +279,15 @@ export function buildInfra(env) {
   // ================================================================= traffic lights
   const lightG = new Geo(), POLE = col('#5d6266'), HOUSE = col('#1e2124');
   const lampList = [];                                               // per lamp: x, y, z, facing angle, light index, which (0 red, 1 yellow, 2 green, 3 ped red, 4 ped green)
-  const addLight = (px, pz, yy, fx, fz, phase, ped) => {
+  // Oskar: lights stood in the middle of junctions. A light goes on the kerb or a traffic island: from its spot beside the
+  // road it steps back against the traffic (bx, bz) and outwards (sx, sz) until no carriageway covers it
+  const onKerb = (px, pz, bx, bz, sx, sz) => {
+    for (let b = 0; b <= 16; b += 1) for (const o of [0, 0.8, 1.6]) { const x = px + bx * b + sx * o, z = pz + bz * b + sz * o; if (!roadAt.covers(x, z, 0.45)) return [x, z]; }
+    return null;
+  };
+  const addLight = (px0, pz0, yy0, fx, fz, phase, ped, bx = 0, bz = 0, sx = 0, sz = 0) => {
+    const k = onKerb(px0, pz0, bx, bz, sx, sz); if (!k) return;
+    const [px, pz] = k, yy = k[0] === px0 && k[1] === pz0 ? yy0 : terrH(px, pz);
     if (env.inCut && env.inCut(px, pz)) return;                         // would stand down in an underpass cutting
     const li = out.lights.length; out.lights.push({ x: px, z: pz, fx, fz, phase, ped });
     const a = Math.atan2(fx, fz);
@@ -291,7 +309,7 @@ export function buildInfra(env) {
     for (const d of dirs) {
       const ux = rd.ux * d, uz = rd.uz * d, rx = uz, rz = -ux;                                // travel direction and its right
       const px = rd.px + rx * hw, pz = rd.pz + rz * hw;
-      addLight(px, pz, terrH(px, pz), -ux, -uz, ph, false);
+      addLight(px, pz, terrH(px, pz), -ux, -uz, ph, false, -ux, -uz, rx, rz);
     }
   }
   // pedestrian lights at signal crossings (both kerbs) + road markings for all marked crossings
@@ -309,7 +327,7 @@ export function buildInfra(env) {
     } else if (kind === 'signals') {                                 // pedestrian ford: two dashed lines across the road
       for (const s of [-2, 2]) for (let o = -w / 2 + 0.3; o <= w / 2 - 0.3; o += 1.0) mark(rd.px + ux * s + nx * o, rd.pz + uz * s + nzz * o, nx, nzz, 0.25, 0.12);
       const ph = 1 - phaseOf(ux, uz);                                // walkers cross while the cars on this road stand
-      for (const sd of [-1, 1]) { const px = rd.px + nx * sd * (w / 2 + 0.8) + ux * 2.6, pz = rd.pz + nzz * sd * (w / 2 + 0.8) + uz * 2.6; addLight(px, pz, terrH(px, pz), -nx * sd, -nzz * sd, ph, true); }
+      for (const sd of [-1, 1]) { const px = rd.px + nx * sd * (w / 2 + 0.8) + ux * 2.6, pz = rd.pz + nzz * sd * (w / 2 + 0.8) + uz * 2.6; addLight(px, pz, terrH(px, pz), -nx * sd, -nzz * sd, ph, true, ux, uz, nx * sd, nzz * sd); }
       nsig++;
     }
   }

@@ -53,7 +53,7 @@ export function shopsTick(t) { for (const d of _doners) d.rotation.y = t * 0.000
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 export async function buildShops(env) {
-  const { THREE, scene, terrH, addCircle, GLTFLoader } = env;
+  const { THREE, scene, terrH, addCircle, GLTFLoader } = env, GND = env.ground || terrH;   // GND: on top of the pavement decal (chairs sank into it)
   const IM = Object.fromEntries(await Promise.all(['pizza', 'doner_plate', 'doner_plate2', 'doner_sandwich'].map(async (k) => [k, await loadImg(`assets/shops/${k}.jpg`)])));
   // corner C = NE corner of the building; the long wall runs south (east face), the short one west (north face)
   const C = [-55, -67.6], ex = [0.354, 0.935], ne = [0.935, -0.354], wx = [-0.935, 0.354], nn = [-0.354, -0.935];
@@ -132,32 +132,33 @@ export async function buildShops(env) {
     const doner = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), new THREE.MeshLambertMaterial({ map: dt, emissive: 0x6a3410, emissiveIntensity: 0.5 }));
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.12, 0.05, 20), M('#c07a3a')); top.position.y = 0.9; doner.add(top);
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.2, 6), M('#aaa')); rod.position.y = 0.45; doner.add(rod);
-    const dg = new THREE.Group(); dg.add(doner); dg.scale.setScalar(1.35); dg.position.set(C[0] + ne[0] * 0.2 + nn[0] * 0.2, gy0 + 0.35 + 3.55, C[1] + ne[1] * 0.45 + nn[1] * 0.45); shade(dg); grp.add(dg); _doners.push(doner);
+    const dg = new THREE.Group(); dg.add(doner); dg.scale.setScalar(1.35); dg.position.set(C[0] + ne[0] * 0.2 + nn[0] * 0.2, gy0 + 0.35 + 3.75 + 0.06, C[1] + ne[1] * 0.2 + nn[1] * 0.2);   // centred on the pillar and standing on its cap (it hung off one corner)
+    { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 20), M('#c9ccd0')); cap.position.set(dg.position.x, gy0 + 0.35 + 3.75 + 0.03, dg.position.z); grp.add(cap); } shade(dg); grp.add(dg); _doners.push(doner);
   }
   // cornice over the shop front
   {
-    const e = new THREE.Mesh(new THREE.BoxGeometry(E_LEN, 0.1, 0.34), M(NAVY)); e.position.set(C[0] + ex[0] * (E_LEN / 2) + ne[0] * 0.22, gy0 + 0.35 + 3.78, C[1] + ex[1] * (E_LEN / 2) + ne[1] * 0.22); e.rotation.y = rot; grp.add(e);
-    const n = new THREE.Mesh(new THREE.BoxGeometry(N_LEN, 0.1, 0.34), M(NAVY)); n.position.set(C[0] + wx[0] * (N_LEN / 2) + nn[0] * 0.22, gy0 + 0.35 + 3.78, C[1] + wx[1] * (N_LEN / 2) + nn[1] * 0.22); n.rotation.y = rot + Math.PI / 2; grp.add(n);
+    const e = new THREE.Mesh(new THREE.BoxGeometry(E_LEN, 0.1, 0.34), M(NAVY)); e.position.set(C[0] + ex[0] * (E_LEN / 2) + ne[0] * 0.22, (east.gy ?? gy0) + 4.1 + 0.05, C[1] + ex[1] * (E_LEN / 2) + ne[1] * 0.22);   // on top of the frieze (it ran through the pictures) e.rotation.y = rot; grp.add(e);
+    const n = new THREE.Mesh(new THREE.BoxGeometry(N_LEN, 0.1, 0.34), M(NAVY)); n.position.set(C[0] + wx[0] * (N_LEN / 2) + nn[0] * 0.22, (north.gy ?? gy0) + 4.1 + 0.05, C[1] + wx[1] * (N_LEN / 2) + nn[1] * 0.22); n.rotation.y = rot + Math.PI / 2; grp.add(n);
   }
   // --- terrace on the north face: white tables with the downloaded chair model (black), A-frame menu board by the entrance
   const tabMat = M('#e9e9e4'), legMat = M('#3a3c40'), chairBlack = M('#1a1b1d');
   const tableAt = (u, d) => {                                           // u along the north wall away from the corner, d out from the wall
     const p = [C[0] + wx[0] * u + nn[0] * d, C[1] + wx[1] * u + nn[1] * d], t = new THREE.Group();
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 20), tabMat); top.position.y = 0.74; const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.74, 8), legMat); leg.position.y = 0.37; const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 14), legMat); foot.position.y = 0.01; t.add(top, leg, foot);
-    shade(t); t.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(t); addCircle(p[0], p[1], 0.5); return p;
+    shade(t); t.position.set(p[0], GND(p[0], p[1]), p[1]); scene.add(t); if (env.circles) addProp(env, t, 'table'); else addCircle(p[0], p[1], 0.5); return p;
   };
   const tables = [[1.8, 2.3], [3.9, 2.3], [6.0, 2.3], [2.9, 4.3]].map(([u, d]) => tableAt(u, d));
   new GLTFLoader().load('assets/shops/chair.glb', (gl) => {
     const proto = gl.scene; proto.traverse((m) => { if (m.isMesh) { m.material = chairBlack; m.castShadow = true; } });
     const bb = new THREE.Box3().setFromObject(proto), k = 0.88 / (bb.max.y - bb.min.y); proto.scale.setScalar(k); proto.position.y = -bb.min.y * k;
     const wrap = new THREE.Group(); wrap.add(proto);
-    tables.forEach((p, ti) => { for (let c = 0; c < 2; c++) { const ch = wrap.clone(true), a = (c ? Math.PI : 0) + ti * 0.6; ch.position.set(p[0] + Math.sin(a) * 0.62, terrH(p[0], p[1]), p[1] + Math.cos(a) * 0.62); ch.rotation.y = a + Math.PI; grp.add(ch); } });
+    tables.forEach((p, ti) => { for (let c = 0; c < 2; c++) { const ch = wrap.clone(true), a = (c ? Math.PI : 0) + ti * 0.6; ch.position.set(p[0] + Math.sin(a) * 0.62, GND(p[0] + Math.sin(a) * 0.62, p[1] + Math.cos(a) * 0.62), p[1] + Math.cos(a) * 0.62); ch.rotation.y = a + Math.PI; scene.add(ch); if (env.circles) addProp(env, ch, 'chair'); } });
   }, undefined, (e) => console.warn('chair model failed', e));
   {
     const bd = new THREE.Group(), tex = canvasTex(THREE, 0.6, 0.95, 90, (g) => { R(g, 0, 0, 0.6, 0.95, '#1a2a1c'); R(g, 0.02, 0.02, 0.58, 0.93, '#2d4a30'); TEXT(g, 'Heute', 0.3, 0.84, 0.1, '#f4efd8'); for (let k = 0; k < 7; k++) R(g, 0.08, 0.7 - k * 0.09, 0.52 - (k % 3) * 0.08, 0.725 - k * 0.09, 'rgba(244,239,216,0.85)'); });
     const mat = new THREE.MeshLambertMaterial({ map: tex });
     for (const sg of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.95), mat); pl.position.set(0, 0.48, sg * 0.12); pl.rotation.x = sg * -0.18; if (sg < 0) pl.rotation.y = Math.PI; bd.add(pl); }
-    const p = [C[0] + wx[0] * 1.2 + nn[0] * 1.3, C[1] + wx[1] * 1.2 + nn[1] * 1.3]; bd.position.set(p[0], terrH(p[0], p[1]), p[1]); bd.rotation.y = Math.atan2(nn[0], nn[1]); shade(bd); grp.add(bd);
+    const p = [C[0] + wx[0] * 1.2 + nn[0] * 1.3, C[1] + wx[1] * 1.2 + nn[1] * 1.3]; bd.position.set(p[0], GND(p[0], p[1]), p[1]); bd.rotation.y = Math.atan2(nn[0], nn[1]); shade(bd); grp.add(bd);
   }
   return grp;
 }
@@ -2588,7 +2589,6 @@ export const SHOPS = [
   // Ami Friseursalon, Ziegelstrasse 4 (Street View 09/2023, viewed only): cream corner house, two big white-framed dark windows with window lettering, dark grey retractable awning over the right one, tiny sign.
   { name: 'Ami Friseursalon', custom: 'ami', cover: true, sign: 'Ami', sub: 'Friseursalon', at: [15.5, 23.3], len: 8, h: 3.4, fascia: '#d9cfba', text: '#3a3834', textLit: '#3a3834', frame: '#f2efe8', glassFrame: '#f2efe8', pil2: '#d9cfba', glass: ['#46505a', '#2e363e', '#12161a'], glow: 0.2, signH: 0.45, bayW: 3.2, door: 0.15, weight: 'bold', fontFamily: 'Georgia, serif', fontSize: 0.3, rows: 1, tables: 0, awning: '#3b3e42', awningSolid: true, awningY: 3.0, awningD: 1.3, hand: true },
   // pharmacies (Maps + Nominatim)
-  {"name": "Apotheke am Marktplatz", "sign": "Apotheke am Marktplatz", "sub": "", "at": [-11.5, 123.5], "len": 8, "h": 3.4, "frame": "#2b2f31", "glassFrame": "#d8dcd8", "glow": 0.9, "signH": 0.7, "bayW": 2.6, "door": 0.5, "rows": 1, "weight": "bold", "fontFamily": "Arial, sans-serif", "fascia": "#16874a", "text": "#ffffff", "glass": ["#eef3ee", "#c8d4c8", "#8a9a8a"], "tables": 0},
   { name: 'Sonnen-Apotheke', custom: 'sonnenapo', cover: true, sign: 'Sonnen-Apotheke', sub: '', hand: true, at: [-196.0, 389.0], len: 9, h: 3.4, fascia: '#2b2a2a', text: '#ee5a8a', textLit: '#ff7aa8', frame: '#2b2d30', glassFrame: '#2b2d30', pil2: '#eeeeea', glass: ['#e8f0e8', '#c0d0c0', '#6a7a6a'], glow: 0.85, signH: 0.6, bayW: 3.0, door: 0.6, weight: 'italic bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, tables: 0 },
   { name: 'Staufer Apotheke', custom: 'staufer', cover: true, sign: ' ', sub: '', hand: true, at: [-185.9, 237.0], len: 9, h: 3.4, fascia: '#f4f3ee', text: '#0f7a3a', textLit: '#2fb060', frame: '#f0efe9', glassFrame: '#f0efe9', pil2: '#0f6a35', glass: ['#eef3ee', '#c8d4c8', '#8a9a8a'], glow: 0.85, signH: 0.01, bayW: 3.0, door: 0.6, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, tables: 0 },
   { name: 'Rotbühl-Apotheke', custom: 'rotbuehl', cover: true, sign: ' ', sub: '', hand: true, at: [-32.6, -810.5], len: 9, h: 3.4, fascia: '#44484d', text: '#ffffff', frame: '#a8aeb4', glassFrame: '#a8aeb4', pil2: '#7c8187', glass: ['#fff3dc', '#e8d6b4', '#8a7a62'], glow: 0.9, signH: 0.7, bayW: 3.0, door: 0.3, weight: 'bold', fontFamily: 'Arial, sans-serif', fontSize: 0.3, tables: 0 },
@@ -2670,7 +2670,7 @@ export const SHOPS = [
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
 import AUTO from './shops_auto.js?v=32';
-import { registerShopProps } from './props.js?v=3';
+import { registerShopProps, addProp } from './props.js?v=5';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
@@ -2681,6 +2681,7 @@ const PAL = {
 };
 const PALD = ['#3a3a40', '#f2efe6', ['#e2dccc', '#bdb59e', '#7a7462']];
 export const SHOPS_ALL = [];
+const BUILT = [[-55, -67.6]];       // shop fronts buildShops makes by hand: the generic OSM entry there would be drawn over them ("Evren Kebap Haus")
 const COVER = []; let planned = false;
 export function shopCovers(x, z) {
   for (const c of COVER) { const dx = x - c.o[0], dz = z - c.o[1], du = dx * c.tx + dz * c.tz, dn = dx * c.nx + dz * c.nz; if (du > -0.4 && du < c.len + 0.4 && Math.abs(dn) < 1.0) return true; }
@@ -2692,9 +2693,13 @@ export function planShops(env) {
   // 2026-12-07: B is the default - A (miedermueller / hohl) rendered nothing in the merged build, B is a full shopfront.
   // ?shopalt=A still shows the A entries.
   const ALT = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('shopalt')) || 'B';
-  const all = SHOPS.filter((s) => !s.alt || s.alt === ALT).map((s) => ({ ...s, hand: true }));
+  const nm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+  // Oskar 2026-12-08: the Apotheke am Marktplatz stood there twice (old generic front + the hand-built one, z-fighting): of two
+  // entries with the same name within 15 m only the hand-built (custom) one is kept
+  const all0 = SHOPS.filter((s) => !s.alt || s.alt === ALT);
+  const all = all0.filter((s) => !all0.some((o) => o !== s && nm(o.name) === nm(s.name) && Math.hypot(o.at[0] - s.at[0], o.at[1] - s.at[1]) < 15 && (o.custom && !s.custom || !!o.custom === !!s.custom && all0.indexOf(o) > all0.indexOf(s)))).map((s) => ({ ...s, hand: true }));
   for (const [name, kind, x, z] of AUTO) {
-    if (SHOPS.some((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < 14)) continue;
+    if (SHOPS.some((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < 14) || BUILT.some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 14)) continue;   // BUILT: hand-made in buildShops (Evren Kebap)
     const p = PAL[kind] || PALD, long = name.length > 22;
     all.push({ name, sign: name, sub: '', at: [x, z], len: 8, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.7, door: 0.5, rows: 1, tables: 0, weight: 'bold', fontFamily: 'Georgia, serif', fascia: p[0], text: p[1], glass: p[2], ppm: 32, fontSize: long ? 0.3 : undefined });
   }

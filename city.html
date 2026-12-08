@@ -199,9 +199,9 @@ import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=19';
-import { buildInfra } from './infra.js?v=9';
-import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=259';
-import { propsTick } from './props.js?v=3';
+import { buildInfra } from './infra.js?v=10';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=262';
+import { propsTick } from './props.js?v=5';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=14';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -306,6 +306,14 @@ async function setupLGL() {
   carveStreams(meta);                                                                    // stream beds (roads on top stay: culverts)
   LT('water beds');
   LGL = { meta, list, trees: new Float32Array(tr) };
+  { // exact twins in the LoD2 data (centre within 0.3 m, same height): the second copy z-fought with the first - hidden like a replaced building
+    const G = new Map(); let n = 0;
+    list.forEach((b, i) => { const k = Math.round(b.c[0]) + ',' + Math.round(b.c[1]);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const j of G.get((Math.round(b.c[0]) + dx) + ',' + (Math.round(b.c[1]) + dz)) || []) {
+        const o = list[j]; if (Math.hypot(o.c[0] - b.c[0], o.c[1] - b.c[1]) < 0.3 && Math.abs((o.t - o.g) - (b.t - b.g)) < 0.3 && !CUSTOM.has(i)) { CUSTOM.add(i); n++; } }
+      if (!G.has(k)) G.set(k, []); G.get(k).push(i); });
+    LGL.twins = n;
+  }
   const aniso = renderer.capabilities.getMaxAnisotropy();
   const texLoader = new THREE.TextureLoader();
   const P = meta.photo, QW = P.QW ?? P.tw * P.MPP, QH = P.QH ?? P.th * P.MPP;      // metres per photo tile (tiles may differ in resolution)
@@ -605,6 +613,34 @@ async function buildStreamsLilies() {
 // through". A hedge runs round the edge (gaps where a path or road comes in), graves stand in rows lined up with the
 // cemetery's own path grid, low hedges split the fields, a grave candle burns on many graves. Stones and hedges are
 // solid (cars stop, people walk round them on the paths).
+// ---- Marktplatz (Oskar 2026-12-08: "the trees have round beds with a round bench around them"): every tree standing on the
+// Marktplatz gets a granite ring bed (0.8 m, soil and ivy inside) and a wooden ring bench round it on steel feet. Solid.
+const MARKT = (window.__MARKT = { beds: 0 });
+function buildMarktplatz() {
+  const A = CITY.areas.find((a) => a.k === 'plaza' && a.pts && a.pts.some(([x, z]) => Math.hypot(x + 41, z - 92) < 3)); if (!A) return;
+  const P = A.pts, inP = (x, z) => { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) ins = !ins; } return ins; };
+  MARKT.poly = P; MARKT.inP = inP;
+  const g = new THREE.Group(); g.name = 'marktplatz';
+  const ring = (r0, r1, y0, y1, seg = 40) => new THREE.LatheGeometry([new THREE.Vector2(r0, y0), new THREE.Vector2(r1, y0), new THREE.Vector2(r1, y1), new THREE.Vector2(r0, y1), new THREE.Vector2(r0, y0)], seg);
+  const granite = new THREE.MeshLambertMaterial({ color: '#a19d95' }), cap = new THREE.MeshLambertMaterial({ color: '#b9b5ac' }), soil = new THREE.MeshLambertMaterial({ color: '#3b2f24' });
+  const ivy = new THREE.MeshLambertMaterial({ color: '#2f4a25' }), wood = new THREE.MeshLambertMaterial({ color: '#8a5a36' }), steel = new THREE.MeshLambertMaterial({ color: '#3d4246' });
+  const T = LGL.trees2;
+  for (let i = 0; i < T.length; i += 9) {
+    const x = T[i], z = T[i + 2]; if (!inP(x, z)) continue;
+    const y = terrH(x, z), b = new THREE.Group(); b.position.set(x, y, z);
+    b.add(new THREE.Mesh(ring(1.45, 1.7, -0.2, 0.72), granite));              // bed wall
+    b.add(new THREE.Mesh(ring(1.4, 1.78, 0.72, 0.8), cap));                    // coping
+    const sd = new THREE.Mesh(new THREE.CircleGeometry(1.46, 32), soil); sd.rotation.x = -Math.PI / 2; sd.position.y = 0.55; b.add(sd);
+    for (let k = 0; k < 9; k++) { const a = k * 0.7 + i, rr = 0.6 + (k % 3) * 0.28, m = new THREE.Mesh(new THREE.SphereGeometry(0.28 + (k % 2) * 0.1, 7, 5), ivy); m.scale.y = 0.45; m.position.set(Math.cos(a) * rr, 0.6, Math.sin(a) * rr); b.add(m); }
+    // ring bench: 24 slats on a ring frame, seat 0.46 m, 0.42 m deep, back against the bed wall
+    for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, s = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.36), wood); s.position.set(Math.cos(a) * 1.98, 0.46, Math.sin(a) * 1.98); s.rotation.y = -a; b.add(s); }
+    b.add(new THREE.Mesh(ring(1.76, 2.2, 0.38, 0.42, 32), steel));             // seat frame
+    for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2, l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.4, 0.3), steel); l.position.set(Math.cos(a) * 1.98, 0.2, Math.sin(a) * 1.98); l.rotation.y = -a; b.add(l); }
+    b.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.add(b); addCircle(x, z, 2.2); MARKT.beds++;
+  }
+  scene.add(g); MARKT.group = g;
+}
 const CEM = (window.__CEM = { graves: 0, hedges: 0 });
 function buildCemeteries() {
   if (!ROADMASK || !CM) return;
@@ -4960,7 +4996,7 @@ function buildRestyled() {
   realschuleGoldberg();
   koenigsknollSchool();
   freibadSindelfingen();
-  if (!/noshops/.test(location.search)) { const shopEnv = { THREE, scene, terrH, addCircle, GLTFLoader, LGL, CITY, circles, collide, nearWall }; buildMoreShops(shopEnv); buildShops(shopEnv).catch((e) => console.warn('shops failed', e)); }
+  if (!/noshops/.test(location.search)) { const shopEnv = { THREE, scene, terrH, ground: spawnY, addCircle, GLTFLoader, LGL, CITY, circles, collide, nearWall }; buildMoreShops(shopEnv); buildShops(shopEnv).catch((e) => console.warn('shops failed', e)); }
   // ---- Martinskirche (consecrated 1083): Romanesque basilica of sandstone ashlar, three apses to the east, the 42 m
   // campanile on the south side of the east end with two arcaded belfry storeys, a red clock and a low slate pyramid.
   // Refs: Commons "Martinskirche (Sindelfingen) Süd / Ostansicht / Schallarkaden", de.wikipedia.
@@ -7394,6 +7430,7 @@ async function init(real, token) {
   buildCity(); LT('buildCity');
   if (LGL && !QS.has('noinfra')) { INFRA = buildInfra({ scene, CITY, terrH: (x, z) => { const l = LIDS.length ? lidAt(x, z) : -Infinity; return l > -1e9 ? Math.max(l, terrH(x, z)) : terrH(x, z); }, inCut: (x, z) => { if (!CUTCELLS.size) return false; const k = Math.round(z + CM.NMAX - CM.N0 - 0.5) * CM.W + Math.round(x + CM.E0 - CM.EMIN - 0.5); return CUTCELLS.has(k) && !(lidAt(x, z) > -1e9); } }); LT('rail+lights+stops'); }   // infra.js
   if (LGL && !QS.has('nocemetery')) { buildCemeteries(); LT('cemeteries'); }
+  if (LGL && !QS.has('nomarkt')) { buildMarktplatz(); LT('marktplatz'); }
   segStamp = new Int32Array(segs.length + 8);
   circStamp = new Int32Array(200000);
   buildTrees();

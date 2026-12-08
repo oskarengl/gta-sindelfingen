@@ -86,14 +86,14 @@ Bridges, underpasses, crossings:
 - [x] 43. **IKEA crossing underpass** works but looks awful: textures in the wrong place, the car turns road-textured inside, the road is lumpy. Design the whole junction properly in 3D.
 - [x] 44. **Tunnel** looks hideous: trees inside, a mess of textures.
 - [x] 45. **Footbridges laid on top of roads/rails**: the footbridge over the rails at Hans-Martin-Schleyer-Straße (station / sports arena) must be high so trains pass, with no trees on it; no trees between rails (bushes at most). Check every footbridge over a road or rail.
-- [ ] 46. **Traffic lights standing in the street**: put them on traffic islands or the kerb, as on the maps.
+- [x] 46. **Traffic lights standing in the street**: put them on traffic islands or the kerb, as on the maps.
 Marktplatz and shops:
-- [ ] 47. **Apotheke am Marktplatz** shows the old and the new version at once (z-fighting). Find every such duplicate.
+- [x] 47. **Apotheke am Marktplatz** shows the old and the new version at once (z-fighting). Find every such duplicate.
 - [ ] 48. **Marktplatz trees** have round beds with benches around them; now there are only trees. Make the Marktplatz as good as possible (heart of the city).
 - [ ] 49. **Weekly market** on the Marktplatz: nice realistic stalls, sellers and buyers; stalls can be run over.
 - [ ] 50. **Tiefgarage Marktplatz**: a real multi-storey underground car park, like the original, with its entrances (near the Marktstüble, and next to the library).
-- [ ] 51. **Evan's kebab**: textures fight, the fixtures have a blue bar through them, the kebab spit is in an odd place. Rebuild it properly in 3D. Its chairs sink into the floor.
-- [ ] 52. **Props at any speed**: chairs and tables (kebab, Eisdiele, everywhere) fly off even when you drive slowly.
+- [x] 51. **Evan's kebab**: textures fight, the fixtures have a blue bar through them, the kebab spit is in an odd place. Rebuild it properly in 3D. Its chairs sink into the floor.
+- [x] 52. **Props at any speed**: chairs and tables (kebab, Eisdiele, everywhere) fly off even when you drive slowly.
 Buildings:
 - [ ] 53. **Church** is nice but misses walls in places.
 - [ ] 54. **Walls and fences** are missing all over (e.g. the big fence round the Mercedes-Benz plant). Add them wherever the data shows them.

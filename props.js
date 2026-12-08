@@ -70,7 +70,7 @@ function makeProp(env, n, q, colliders) {
 }
 
 export function registerShopProps(env, groups, circleIds = []) {
-  P.THREE = env.THREE; P.terrH = env.terrH; P.circles = env.circles; P.collide = env.collide; P.nearWall = env.nearWall;
+  P.THREE = env.THREE; P.terrH = env.ground || env.terrH; P.circles = env.circles; P.collide = env.collide; P.nearWall = env.nearWall;
   const circ = circleIds.map((id) => ({ id, c: env.circles[id] })).filter((o) => o.c);
   const visit = (n) => {
     if (!n.parent || n.isLight || n.userData.prop === 'static') return;
@@ -83,7 +83,7 @@ export function registerShopProps(env, groups, circleIds = []) {
   console.log('props', P.stats.total, JSON.stringify(P.stats.kinds));
 }
 // for code outside the shops: P.add(object3d, 'chair')
-export function addProp(env, obj, kind) { if (env) { P.THREE = env.THREE; P.terrH = env.terrH; P.circles = env.circles; P.collide = env.collide; P.nearWall = env.nearWall; } obj.userData.prop = kind; const q = qualifies(env, obj); if (q) return makeProp(env, obj, q, []); return null; }
+export function addProp(env, obj, kind) { if (env) { P.THREE = env.THREE; P.terrH = env.ground || env.terrH; P.circles = env.circles; P.collide = env.collide; P.nearWall = env.nearWall; } obj.userData.prop = kind; const q = qualifies(env, obj); if (q) return makeProp(env, obj, q, []); return null; }
 
 // ------------------------------------------------------------------------------------------------ simulation
 function pose(p) {
@@ -110,12 +110,16 @@ function hitProp(p, ax, az, ar, avx, avz, M) {
   const nx = dx / d, nz = dz / d, vrel = (avx - p.vx) * nx + (avz - p.vz) * nz;
   if (vrel <= 0.05) { if (p.awake) { p.x += nx * (R - d); p.z += nz * (R - d); } return false; }
   wake(p);
-  const k = p.k, dv = vrel * (1 + k.e) * M / (M + p.m) * k.push;
+  // Oskar 2026-12-08: chairs flew off even when you crept past. A slow nudge now just shoves the thing along at the actor's speed
+  // (it slides, a light chair may topple); bounce, the upward kick and the spin only come in with real impact speed (f: 0 below
+  // 2.5 m/s, 1 from 9 m/s = 32 km/h)
+  const f = Math.min(1, Math.max(0, (vrel - 2.5) / 6.5)), ff = f * f * (3 - 2 * f);
+  const k = p.k, dv = vrel * (1 + k.e * ff) * M / (M + p.m) * (k.push + (1 - k.push) * (1 - ff));
   p.vx += nx * dv; p.vz += nz * dv;
-  p.vy += Math.min(6, dv * k.kick * (0.7 + Math.random() * 0.6));
+  p.vy += Math.min(6, dv * k.kick * ff * (0.7 + Math.random() * 0.6));
   if (p.th < 0.05 || p.w < 0.5) { p.dx = nx; p.dz = nz; }          // tip away from the push
-  p.w += Math.min(9, dv * k.spin * 2.0 / p.h) * (p.dx * nx + p.dz * nz > 0 ? 1 : -0.4);
-  p.wy += (Math.random() - 0.5) * dv * 0.9 * k.spin;
+  p.w += Math.min(9, dv * k.spin * (0.25 + 0.75 * ff) * 2.0 / p.h) * (p.dx * nx + p.dz * nz > 0 ? 1 : -0.4);
+  p.wy += (Math.random() - 0.5) * dv * 0.9 * k.spin * (0.2 + 0.8 * ff);
   p.x += nx * (R - d); p.z += nz * (R - d);                          // out of the actor
   p.still = 0; return true;
 }
