@@ -1,0 +1,375 @@
+"""Public art of Sindelfingen as low-poly GLB models (assets/art/<name>.glb).
+
+Origin = centre of the base at ground level; Blender front = -Y (the game faces it with `rot` in publicArt()).
+Run:  blender --background --factory-startup --python-exit-code 1 --python blender/art.py [-- only=name,name nopreview]
+References: Wikimedia Commons categories of "Sculptures in Sindelfingen" (photos viewed only, never saved).
+"""
+import sys, os, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lib import *
+from lib import _solid
+from mathutils import Vector, Matrix
+
+B = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(ROOT, 'assets', 'art')
+PREV = os.path.join(B, 'preview')
+
+
+# ---------------------------------------------------------------- helpers
+def M(name, col, rough=0.7, metal=0.0):
+    return material(name, color=col, rough=rough, metal=metal)
+
+
+def limb(name, p0, p1, r0, r1, mat, seg=8, caps=True):
+    """Tapered round bar from p0 to p1 with a ball at each end (joint)."""
+    p0, p1 = Vector(p0), Vector(p1)
+    d = p1 - p0
+    L = d.length
+    if L < 1e-5: return None
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r0, radius2=r1, depth=L)
+    q = Vector((0, 0, 1)).rotation_difference(d)
+    for v in bm.verts: v.co = q @ (v.co + Vector((0, 0, L / 2))) + p0
+    if caps:
+        for p, r in ((p0, r0), (p1, r1)):
+            s = bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=max(4, seg // 2), radius=r)
+            for v in s['verts']: v.co += p
+    return obj_from_bm(name, bm, mat)
+
+
+def blob(name, c, sc, mat, amp=0.25, seed=1.0, sub=2, rot=0.0, flat=0.0):
+    """Lumpy ellipsoid (icosphere pushed by sine noise); flat > 0 cuts the bottom flat."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
+    for v in bm.verts:
+        x, y, z = v.co
+        n = (math.sin(3.1 * x + seed) * math.cos(2.7 * y + 0.4 * seed) + math.sin(4.3 * z + 1.7 * seed) * math.cos(3.3 * x - seed)
+             + 0.6 * math.sin(7.0 * y + 2.0 * seed) * math.cos(6.1 * z + seed)) / 2.2
+        k = 1 + amp * n
+        v.co = Vector((x * k * sc[0], y * k * sc[1], z * k * sc[2]))
+        if flat and v.co.z < -flat * sc[2]: v.co.z = -flat * sc[2]
+    if rot:
+        for v in bm.verts: v.co = Matrix.Rotation(rot, 3, 'Z') @ v.co
+    for v in bm.verts: v.co += Vector(c)
+    return obj_from_bm(name, bm, mat)
+
+
+def tilted_box(name, c, size, rx=0.0, ry=0.0, rz=0.0, mat=None):
+    """Box of size (sx, sy, sz) centred at c, rotated by Euler angles (radians, XYZ)."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    R = Matrix.Rotation(rz, 3, 'Z') @ Matrix.Rotation(ry, 3, 'Y') @ Matrix.Rotation(rx, 3, 'X')
+    for v in bm.verts: v.co = R @ Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2])) + Vector(c)
+    return obj_from_bm(name, bm, mat)
+
+
+def beam(name, p0, p1, w, h, mat, up=(0, 0, 1)):
+    """Square-section beam between two points (w across, h along `up`)."""
+    p0, p1 = Vector(p0), Vector(p1)
+    d = (p1 - p0).normalized(); u = Vector(up)
+    s = d.cross(u)
+    if s.length < 1e-4: s = d.cross(Vector((0, 1, 0)))
+    s.normalize(); t = s.cross(d).normalized()
+    bm = bmesh.new()
+    ring = lambda p: [bm.verts.new(p + s * a * w / 2 + t * b * h / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    r0, r1 = ring(p0), ring(p1)
+    bm.faces.new(r0[::-1]); bm.faces.new(r1)
+    for i in range(4):
+        j = (i + 1) % 4; bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
+    _solid(bm)
+    return obj_from_bm(name, bm, mat)
+
+
+def slab_poly(name, pts, z0, z1, mat):
+    return prism(name, pts, z0, z1, mat)
+
+
+def figure(name, J, mat, mat2=None, k=1.0, dress=None, seg=8):
+    """Low-poly human from joint positions J. k scales limb thickness. dress=(waist_z, hem_z, r_waist, r_hem)."""
+    n = lambda s: f'{name}_{s}'
+    P = lambda key: J[key]
+    limb(n('torso'), P('pelvis'), P('chest'), 0.15 * k, 0.17 * k, mat, seg)
+    limb(n('neck'), P('chest'), P('neck'), 0.055 * k, 0.05 * k, mat, 6)
+    limb(n('sh'), P('shL'), P('shR'), 0.06 * k, 0.06 * k, mat, 6)
+    hc = Vector(P('head'))
+    blob(n('head'), hc, (0.095 * k, 0.11 * k, 0.12 * k), mat, amp=0.05, sub=1)
+    for s in 'LR':
+        limb(n('uarm' + s), P('sh' + s), P('el' + s), 0.05 * k, 0.04 * k, mat, 6)
+        limb(n('farm' + s), P('el' + s), P('ha' + s), 0.04 * k, 0.03 * k, mat, 6)
+        limb(n('thigh' + s), P('hip' + s), P('kn' + s), 0.085 * k, 0.06 * k, mat, 7)
+        limb(n('shin' + s), P('kn' + s), P('ft' + s), 0.055 * k, 0.04 * k, mat, 6)
+        f = Vector(P('ft' + s))
+        tilted_box(n('foot' + s), f + Vector((0, -0.07 * k, -0.03 * k)), (0.08 * k, 0.24 * k, 0.07 * k), mat=mat)
+    if dress:
+        wz, hz, rw, rh = dress
+        c = Vector(P('pelvis'))
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=False, segments=10, radius1=rh * k, radius2=rw * k, depth=wz - hz)
+        for v in bm.verts: v.co += Vector((c.x, c.y, (wz + hz) / 2))
+        obj_from_bm(n('dress'), bm, mat2 or mat)
+
+
+def finish(name, views, only, nopreview):
+    out = os.path.join(OUT, name + '.glb')
+    export_glb(out)
+    if not nopreview:
+        os.makedirs(PREV, exist_ok=True)
+        preview([(os.path.join(PREV, f'art_{name}_{i}.png'), loc, look, 40) for i, (loc, look) in enumerate(views)], size=(700, 560))
+
+
+# ---------------------------------------------------------------- works
+def meteorit():
+    """Adochi, "Meteorit" (1985), Marktplatz: a rounded, knotted grey limestone boulder with relief and small holes on a rough sandstone slab."""
+    sand = M('met_sand', '#b8ab90', 0.95)
+    stone = M('met_stone', '#7c8085', 0.8)
+    dark = M('met_dark', '#4b4e52', 0.9)
+    slab_poly('slab', [(-1.15, -0.8), (0.25, -0.95), (1.15, -0.55), (1.2, 0.6), (-0.2, 0.9), (-1.1, 0.7)], 0, 0.3, sand)
+    blob('rock', (0.0, 0.0, 0.78), (1.0, 0.72, 0.5), stone, amp=0.42, seed=2.0, sub=2, rot=0.35)
+    blob('knot3', (0.1, -0.5, 0.55), (0.35, 0.28, 0.28), stone, amp=0.3, seed=9.0, sub=1)
+    blob('knot4', (-0.2, 0.45, 0.6), (0.4, 0.3, 0.3), stone, amp=0.3, seed=11.0, sub=1)
+    blob('knot', (-0.55, -0.15, 0.62), (0.4, 0.3, 0.3), stone, amp=0.25, seed=5.0, sub=1)
+    blob('knot2', (0.55, 0.25, 0.7), (0.38, 0.3, 0.3), stone, amp=0.25, seed=7.0, sub=1)
+    for i, (x, y, z) in enumerate([(-0.45, -0.5, 0.95), (0.0, -0.45, 1.05), (0.4, -0.55, 0.78), (-0.1, 0.1, 1.28), (0.3, 0.0, 1.2), (-0.75, 0.0, 0.8)]):
+        blob(f'hole{i}', (x, y, z), (0.08, 0.08, 0.04), dark, amp=0.1, sub=1)
+    return [((2.6, -3.2, 1.9), (0, 0, 0.7)), ((-3.2, 1.0, 1.6), (0, 0, 0.6))]
+
+
+def brunnenszene():
+    """Martin Kirstein, "Brunnenszene" (1989?), bronze: a woman with a jug and a boy reaching for it, on a patch of small granite setts, in front of the Altes Rathaus."""
+    bronze = M('bs_bronze', '#4a4a42', 0.55, 0.3)
+    patina = M('bs_patina', '#55705f', 0.6, 0.2)
+    setts = M('bs_setts', '#8a8f93', 0.95)
+    slab_poly('setts', [(-1.15, -0.5), (1.15, -0.55), (1.2, 0.45), (-1.1, 0.5)], 0, 0.03, setts)
+    W = dict(pelvis=(-0.55, 0, 0.95), chest=(-0.55, 0.0, 1.38), neck=(-0.55, 0.0, 1.52), head=(-0.55, 0.0, 1.66),
+             shL=(-0.72, 0, 1.46), shR=(-0.38, 0, 1.46), elL=(-0.78, 0, 1.14), haL=(-0.8, 0.0, 0.85),
+             elR=(-0.30, -0.03, 1.15), haR=(-0.05, -0.1, 0.92),
+             hipL=(-0.62, 0, 0.95), hipR=(-0.48, 0, 0.95), knL=(-0.63, 0, 0.5), knR=(-0.47, 0, 0.5), ftL=(-0.64, 0, 0.06), ftR=(-0.46, 0, 0.06))
+    figure('woman', W, bronze, patina, 1.0, dress=(1.37, 0.46, 0.17, 0.2))
+    blob('jug', (-0.04, -0.12, 0.84), (0.1, 0.1, 0.11), bronze, amp=0.05, sub=1)
+    Bz = dict(pelvis=(0.45, -0.02, 0.62), chest=(0.45, -0.08, 0.92), neck=(0.45, -0.1, 1.02), head=(0.45, -0.1, 1.13),
+              shL=(0.55, -0.05, 0.99), shR=(0.34, -0.1, 0.99), elL=(0.62, 0.02, 0.76), haL=(0.64, 0.05, 0.58),
+              elR=(0.2, -0.16, 0.99), haR=(0.0, -0.13, 0.9),
+              hipL=(0.5, 0, 0.62), hipR=(0.4, 0, 0.62), knL=(0.55, 0.0, 0.33), knR=(0.37, 0.03, 0.33), ftL=(0.6, 0.06, 0.04), ftR=(0.33, 0.1, 0.04))
+    figure('boy', Bz, bronze, patina, 0.78)
+    return [((1.5, -3.0, 1.3), (0, 0, 0.9)), ((-3.2, -1.2, 1.4), (0, 0, 0.9))]
+
+
+def harlekin():
+    """Matschinsky-Denninghoff, "Harlekin" (1972), Rathausplatz: a tangle of bright steel tubes with a few hollow boxes, on a grey plate."""
+    steel = M('hk_steel', '#c3c8cd', 0.35, 0.8)
+    plate = M('hk_plate', '#9a9d9e', 0.9)
+    slab_poly('plate', [(-1.2, -1.0), (1.3, -1.0), (1.3, 1.1), (-1.2, 1.1)], 0, 0.1, plate)
+    # a tube path snaking up (x, y, z) with boxes clamped on
+    path = [(-0.6, -0.3, 0.1), (-0.7, 0.3, 1.0), (-0.1, 0.5, 1.9), (0.5, 0.1, 2.5), (0.3, -0.5, 3.1), (-0.3, -0.4, 3.7), (-0.5, 0.2, 4.2)]
+    for i in range(len(path) - 1): limb(f'tube{i}', path[i], path[i + 1], 0.11, 0.11, steel, 8)
+    path2 = [(0.7, 0.5, 0.1), (0.9, -0.2, 1.1), (0.3, -0.5, 1.7), (-0.4, -0.3, 2.3), (-0.8, 0.3, 3.0), (-0.5, 0.7, 3.6)]
+    for i in range(len(path2) - 1): limb(f'tubeb{i}', path2[i], path2[i + 1], 0.1, 0.1, steel, 8)
+    path3 = [(0.2, 0.8, 0.1), (0.2, 0.2, 1.4), (0.8, 0.0, 2.2), (1.0, -0.4, 3.0), (0.5, -0.7, 3.5)]
+    for i in range(len(path3) - 1): limb(f'tubec{i}', path3[i], path3[i + 1], 0.09, 0.09, steel, 8)
+    tilted_box('b1', (0.0, 0.1, 1.5), (0.55, 0.4, 1.0), 0.2, 0.3, 0.4, steel)
+    tilted_box('b2', (0.0, -0.1, 2.9), (0.5, 0.35, 0.8), 0.3, -0.4, 0.8, steel)
+    tilted_box('b3', (-0.2, 0.3, 3.5), (0.45, 0.35, 0.7), -0.3, 0.3, 0.2, steel)
+    tilted_box('b4', (0.7, -0.1, 2.4), (0.4, 0.3, 0.7), 0.2, 0.6, 0.0, steel)
+    return [((4.5, -7.0, 3.0), (0, 0, 2.0)), ((-6.5, -2.0, 3.0), (0, 0, 2.0))]
+
+
+def speakers_corner():
+    """"Speakers Corner" (1993), Rathausplatz: a flat round granite disc, one half light grey and one half black, with a stout granite stump on the line between them."""
+    light = M('sc_light', '#a3a8ab', 0.7)
+    black = M('sc_black', '#24272a', 0.45)
+    pil = M('sc_pil', '#86898c', 0.7)
+    R, H = 2.1, 0.32
+    for name, mat, a0 in (('disc_l', light, 90), ('disc_d', black, -90)):
+        bm = bmesh.new()
+        c = bm.verts.new((0, 0, 0)); c2 = bm.verts.new((0, 0, H))
+        pts = [(R * math.cos(math.radians(a0 + 180 * i / 14)), R * math.sin(math.radians(a0 + 180 * i / 14))) for i in range(15)]
+        lo = [bm.verts.new((x, y, 0)) for x, y in pts]; hi = [bm.verts.new((x, y, H)) for x, y in pts]
+        bm.faces.new(hi + [c2])
+        bm.faces.new([c] + lo[::-1])
+        for i in range(14): bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
+        bm.faces.new((lo[14], c, c2, hi[14])); bm.faces.new((c, lo[0], hi[0], c2))
+        _solid(bm); obj_from_bm(name, bm, mat)
+    limb('stump', (0.0, 1.55, H), (0.0, 1.55, H + 1.15), 0.36, 0.36, pil, 10, caps=False)
+    return [((0, -6.5, 3.0), (0, 0, 0.5)), ((5.0, 3.0, 3.0), (0, 0, 0.5))]
+
+
+def cuborama():
+    """Mary Vieira, "Cuborama" (Boeblinger Strasse): weathered grey timber beams forming tilted square frames that rest on their corners."""
+    wood = M('cb_wood', '#6e6a5d', 0.95)
+    S, W = 2.6, 0.24
+    def frame(name, c, ax_u, ax_v, tw):
+        u, v = Vector(ax_u).normalized(), Vector(ax_v).normalized()
+        c = Vector(c); h = S / 2
+        pts = [c + u * -h + v * -h, c + u * h + v * -h, c + u * h + v * h, c + u * -h + v * h]
+        n = u.cross(v)
+        for i in range(4): beam(f'{name}{i}', pts[i], pts[(i + 1) % 4], W, W, wood, up=n)
+    s2 = math.sqrt(0.5)
+    frame('fa', (-0.9, 0.0, 1.55), (s2, 0, s2), (s2, 0, -s2), 0)      # diamond in the XZ plane
+    frame('fb', (0.9, 0.0, 1.55), (s2, 0, s2), (s2, 0, -s2), 0)
+    frame('fc', (0.0, 0.0, 0.9), (1, 0, 0), (0, 1, 0), 0)             # flat frame lying below, joining the two
+    return [((6.0, -6.0, 3.0), (0, 0, 1.3)), ((-4.0, -6.5, 2.6), (0, 0, 1.3))]
+
+
+def dorf():
+    """Ulrich Kittel, "Dorf" (1991), Wolboldstrasse: hollowed square timbers painted yellow, orange, brown and blue-green, bent into an open zigzag bench-like line on small blocks."""
+    cols = ['#d3b12a', '#d99a2b', '#9a4a28', '#365a50']
+    pts = [(-2.6, 0.1), (-2.1, 1.5), (0.0, 1.8), (1.9, 1.3), (2.6, -0.3)]
+    block = M('dorf_block', '#6a645a', 0.95)
+    for i in range(4):
+        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+        m = M(f'dorf_c{i}', cols[i], 0.9)
+        L = math.hypot(x1 - x0, y1 - y0); a = math.atan2(y1 - y0, x1 - x0)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        for nm, off, sz, zc in (('bot', 0, (L, 0.5, 0.1), 0.35), ('sl', -0.2, (L, 0.1, 0.5), 0.55), ('sr', 0.2, (L, 0.1, 0.5), 0.55)):
+            tilted_box(f'd{i}{nm}', (cx - math.sin(a) * off, cy + math.cos(a) * off, zc), sz, 0, 0, a, m)
+        for t in (0.2, 0.8):
+            tilted_box(f'blk{i}{int(t*10)}', (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0.12), (0.3, 0.5, 0.24), 0, 0, a, block)
+    return [((0, -6.5, 3.0), (0, 0.8, 0.4)), ((6.0, 4.5, 3.5), (0, 0.5, 0.4))]
+
+
+def martin():
+    """Fritz Nuss, "Martin teilt seinen Mantel" (1983), Martinskirche: two gaunt bronze figures on a bronze plate on stone steps. Martin (left, caped) holds the cloak, the beggar (right) reaches for it."""
+    bronze = M('mn_bronze', '#3c3a35', 0.6, 0.3)
+    plate = M('mn_plate', '#454a44', 0.7, 0.2)
+    base = M('mn_base', '#303437', 0.8)
+    slab_poly('base', [(-1.3, -0.3), (0.4, -0.3), (0.4, 0.45), (-1.3, 0.45)], 0, 0.28, base)
+    slab_poly('plate', [(-1.45, -0.85), (1.45, -0.85), (1.45, 0.4), (-1.45, 0.4)], 0, 0.12, plate)
+    Mj = dict(pelvis=(-0.6, 0.0, 1.05), chest=(-0.6, 0.0, 1.65), neck=(-0.6, 0.0, 1.82), head=(-0.6, -0.04, 1.97),
+              shL=(-0.8, 0, 1.76), shR=(-0.4, 0, 1.76), elL=(-0.9, -0.05, 1.45), haL=(-0.72, -0.2, 1.2),
+              elR=(-0.35, -0.1, 1.45), haR=(-0.15, -0.3, 1.3),
+              hipL=(-0.68, 0, 1.05), hipR=(-0.52, 0, 1.05), knL=(-0.7, -0.03, 0.55), knR=(-0.5, 0.0, 0.55), ftL=(-0.72, 0.0, 0.3), ftR=(-0.45, -0.25, 0.12))
+    figure('martin', Mj, bronze, None, 1.25, dress=(1.62, 0.7, 0.22, 0.28))
+    limb('cloak', (-0.38, -0.2, 1.5), (-0.33, -0.28, 0.95), 0.11, 0.08, bronze, 7)
+    Bj = dict(pelvis=(0.55, -0.1, 1.0), chest=(0.5, -0.1, 1.55), neck=(0.5, -0.08, 1.72), head=(0.5, -0.05, 1.86),
+              shL=(0.34, -0.1, 1.64), shR=(0.7, -0.1, 1.64), elL=(0.1, -0.22, 1.55), haL=(-0.08, -0.3, 1.45),
+              elR=(0.95, -0.15, 1.33), haR=(0.82, -0.05, 1.08),
+              hipL=(0.5, -0.1, 1.0), hipR=(0.62, -0.1, 1.0), knL=(0.45, -0.18, 0.55), knR=(0.7, -0.05, 0.55), ftL=(0.35, -0.3, 0.12), ftR=(0.78, 0.0, 0.12))
+    figure('beggar', Bj, bronze, None, 0.8)
+    return [((1.5, -5.0, 2.0), (0, 0, 1.1)), ((-4.5, 2.0, 2.2), (0, 0, 1.1))]
+
+
+def grosser_bug():
+    """Christoph Freimann, "Grosser Bug" (1984/85), Stadthallenpark: rust-red painted steel plates and bars piled and leaning, on a patch of stone paving."""
+    red = M('gb_red', '#b8432b', 0.6, 0.4)
+    stone = M('gb_stone', '#9a9788', 0.95)
+    slab_poly('paving', [(-3.2, -1.8), (0.0, -2.4), (3.2, -1.7), (3.4, 1.5), (0.4, 2.3), (-3.0, 1.7)], 0, 0.06, stone)
+    tilted_box('wall', (-2.0, 0.6, 1.0), (2.8, 0.1, 1.9), 0, 0.0, 0.25, red)           # big upright plate at the back left
+    tilted_box('lean1', (0.2, 0.3, 1.35), (2.7, 1.3, 0.1), 0.0, -0.45, 0.2, red)       # sloping plate
+    tilted_box('lean2', (1.6, -0.2, 1.1), (2.0, 0.9, 0.1), 0.2, 0.55, -0.4, red)
+    beam('bar1', (-1.0, -0.8, 0.1), (1.8, 0.6, 1.1), 0.18, 0.28, red)
+    beam('bar2', (-0.5, 0.9, 0.3), (2.4, -1.0, 0.6), 0.16, 0.24, red)
+    beam('bar3', (-2.6, -0.9, 0.2), (0.0, 0.0, 1.6), 0.15, 0.2, red)
+    beam('bar4', (0.2, -1.2, 0.2), (1.2, 0.8, 1.7), 0.14, 0.22, red)
+    tilted_box('plate3', (-0.2, -0.5, 0.45), (1.6, 0.8, 0.08), 0.3, 0.1, 0.0, red)
+    return [((0.0, -8.0, 2.8), (0, 0, 0.9)), ((7.5, 4.5, 3.0), (0, 0, 0.9))]
+
+
+def ballspieler():
+    """Herbert Gebauer, "Ballspieler" (Dronfieldpark): three bronze players in a human tower, the top one catching the ball; a second ball lies on the granite plinth."""
+    bronze = M('bsp_bronze', '#44504a', 0.5, 0.3)
+    gran = M('bsp_gran', '#8e8f90', 0.9)
+    slab_poly('plinth', [(-0.95, -0.65), (0.95, -0.65), (0.95, 0.65), (-0.95, 0.65)], 0, 0.42, gran)
+    z0 = 0.42
+    A = dict(pelvis=(-0.35, 0.0, z0 + 0.95), chest=(-0.33, 0.0, z0 + 1.45), neck=(-0.32, 0.0, z0 + 1.6), head=(-0.3, 0.0, z0 + 1.74),
+             shL=(-0.45, 0, z0 + 1.52), shR=(-0.2, 0, z0 + 1.52), elL=(-0.62, 0.0, z0 + 1.95), haL=(-0.62, 0.0, z0 + 2.4),
+             elR=(-0.12, 0, z0 + 1.9), haR=(0.08, 0.0, z0 + 2.3),
+             hipL=(-0.4, 0, z0 + 0.95), hipR=(-0.28, 0, z0 + 0.95), knL=(-0.38, 0.0, z0 + 0.5), knR=(-0.15, -0.25, z0 + 0.75), ftL=(-0.4, 0, z0 + 0.04), ftR=(-0.05, -0.1, z0 + 0.55))
+    figure('pa', A, bronze, None, 1.1)
+    Bq = dict(pelvis=(0.5, 0.1, z0 + 0.95), chest=(0.5, 0.1, z0 + 1.45), neck=(0.5, 0.1, z0 + 1.6), head=(0.5, 0.1, z0 + 1.74),
+              shL=(0.38, 0.1, z0 + 1.52), shR=(0.62, 0.1, z0 + 1.52), elL=(0.2, 0.1, z0 + 1.95), haL=(0.05, 0.1, z0 + 2.35),
+              elR=(0.72, 0.1, z0 + 1.95), haR=(0.7, 0.1, z0 + 2.4),
+              hipL=(0.43, 0.1, z0 + 0.95), hipR=(0.58, 0.1, z0 + 0.95), knL=(0.38, 0.05, z0 + 0.5), knR=(0.62, 0.1, z0 + 0.5), ftL=(0.3, 0.1, z0 + 0.04), ftR=(0.65, 0.1, z0 + 0.04))
+    figure('pb', Bq, bronze, None, 1.1)
+    top0 = z0 + 1.5
+    T = dict(pelvis=(-0.05, 0.05, top0 + 0.95), chest=(-0.05, 0.05, top0 + 1.45), neck=(-0.05, 0.05, top0 + 1.6), head=(-0.05, 0.05, top0 + 1.74),
+             shL=(-0.18, 0.05, top0 + 1.52), shR=(0.08, 0.05, top0 + 1.52), elL=(-0.3, 0.05, top0 + 1.85), haL=(-0.35, 0.05, top0 + 2.2),
+             elR=(0.08, 0.05, top0 + 2.0), haR=(0.05, 0.05, top0 + 2.45),
+             hipL=(-0.1, 0.05, top0 + 0.95), hipR=(0.04, 0.05, top0 + 0.95), knL=(-0.2, -0.05, top0 + 0.5), knR=(0.28, 0.12, top0 + 0.6), ftL=(-0.24, 0.05, top0 + 0.05), ftR=(0.4, 0.1, top0 + 0.12))
+    figure('pc', T, bronze, None, 1.1)
+    blob('ball_top', (0.05, 0.05, top0 + 2.62), (0.17, 0.17, 0.17), bronze, amp=0.0, sub=1)
+    blob('ball_low', (-0.5, -0.4, z0 + 0.2), (0.2, 0.2, 0.2), bronze, amp=0.0, sub=1)
+    return [((0.0, -9.0, 3.0), (0, 0, 2.6)), ((6.5, 4.0, 3.5), (0, 0, 2.6))]
+
+
+def ullmann():
+    """Denkmal fuer die Familie Ullmann (at the Domo): two concrete slabs, one light and one dark, on a dark base, with a narrow gap."""
+    light = M('ul_light', '#a8a9a3', 0.9)
+    dark = M('ul_dark', '#44484b', 0.8)
+    edge = M('ul_edge', '#9c9c96', 0.9)
+    base = M('ul_base', '#38393b', 0.85)
+    slab_poly('base', [(-1.7, -1.0), (1.8, -1.0), (1.8, 1.0), (-1.7, 1.0)], 0, 0.1, base)
+    box('sl', -1.35, -0.25, 0.1, -0.2, 0.25, 2.2, light)
+    box('sl_e', -1.35, 0.25, 0.1, -1.2, 0.35, 2.3, edge)
+    box('sd', 0.25, -0.2, 0.1, 1.45, 0.2, 2.3, dark)
+    box('sd_e', 1.45, -0.2, 0.1, 1.6, 0.25, 2.4, edge)
+    return [((0.0, -6.0, 2.0), (0, 0, 1.1)), ((5.0, 4.0, 2.4), (0, 0, 1.1))]
+
+
+def flamingo():
+    """Erich Glauer, "Flamingo und Pelikan" (Klostersee): two bronze-green birds on a boulder. Origin at the water line, the boulder is mostly dry."""
+    br = M('fl_bronze', '#4b6b5a', 0.5, 0.3)
+    rock = M('fl_rock', '#7a7a70', 0.95)
+    blob('rock', (0, 0, 0.1), (0.85, 0.6, 0.45), rock, amp=0.2, seed=3.0, sub=2)
+    blob('rock_base', (0, 0, -0.55), (0.7, 0.5, 0.7), rock, amp=0.15, seed=4.0, sub=1)
+    # flamingo: long legs, S neck, small head with a hooked beak
+    limb('fl_leg', (0.0, 0.0, 0.3), (0.05, 0.0, 1.05), 0.03, 0.025, br, 6)
+    blob('fl_body', (0.05, 0.0, 1.2), (0.32, 0.17, 0.15), br, amp=0.05, sub=1, rot=0.0)
+    for i, (a, b) in enumerate([((0.25, 0, 1.28), (0.34, 0, 1.55)), ((0.34, 0, 1.55), (0.28, 0, 1.85)), ((0.28, 0, 1.85), (0.34, 0, 2.05))]):
+        limb(f'fl_neck{i}', a, b, 0.035, 0.03, br, 6)
+    blob('fl_head', (0.38, 0, 2.08), (0.06, 0.05, 0.05), br, amp=0.0, sub=1)
+    limb('fl_beak', (0.42, 0, 2.07), (0.5, 0, 2.0), 0.03, 0.012, br, 5)
+    # pelican (lower, with the big pouch beak)
+    limb('pe_leg', (-0.35, 0.1, 0.3), (-0.35, 0.1, 0.55), 0.04, 0.035, br, 6)
+    blob('pe_body', (-0.38, 0.1, 0.8), (0.34, 0.2, 0.25), br, amp=0.05, sub=1)
+    limb('pe_neck', (-0.1, 0.1, 0.88), (0.0, 0.1, 1.12), 0.07, 0.05, br, 6)
+    blob('pe_head', (0.04, 0.1, 1.2), (0.09, 0.07, 0.08), br, amp=0.0, sub=1)
+    limb('pe_beak', (0.1, 0.1, 1.18), (0.45, 0.1, 1.05), 0.05, 0.02, br, 6)
+    return [((3.0, -4.0, 1.8), (0, 0, 1.0)), ((-3.0, 3.0, 1.8), (0, 0, 1.0))]
+
+
+def neun_stelen():
+    """Linde Wallner, "Neun Stelen fuer neun Musen" (Bauerngarten, Stiftstrasse 2): nine painted ceramic columns of different heights, pale with blue streaks and broken red tops, on a rusty steel plate in the gravel."""
+    rust = M('ns_rust', '#8d4a2b', 0.9)
+    cols = ['#d9ddd8', '#a7c1c2', '#d4d6cf', '#8fb3b6', '#e0ded6']
+    red = M('ns_red', '#c4322b', 0.8)
+    box('plate', -1.05, -1.0, 0.0, 1.05, 1.0, 0.3, rust)
+    spots = [(-0.7, -0.6, 1.5), (0.0, -0.7, 1.15), (0.65, -0.55, 1.75), (-0.75, 0.0, 1.0), (-0.05, -0.05, 1.7), (0.7, 0.05, 1.35), (-0.6, 0.65, 1.6), (0.05, 0.7, 1.25), (0.65, 0.62, 1.05)]
+    for i, (x, y, h) in enumerate(spots):
+        m = M(f'ns_c{i % 5}', cols[i % 5], 0.85)
+        w = 0.22
+        beam(f'st{i}', (x, y, 0.3), (x, y, 0.3 + h), w, w, m, up=(1, 0, 0))
+        tilted_box(f'cap{i}', (x, y, 0.3 + h + 0.03), (w * 0.92, w * 0.92, 0.12), 0.35, 0.0, 0.3 * (i % 3), red)
+    return [((2.6, -3.4, 2.0), (0, 0, 1.2)), ((-3.4, 2.4, 1.8), (0, 0, 1.2))]
+
+
+def putti():
+    """Two sandstone putti with a sheaf of wheat (Calwer Strasse 36 pavilion): a standing boy in drapery pats a kneeling child, on a stone plinth with a setts border."""
+    sand = M('pu_sand', '#b6a37a', 0.95)
+    setts = M('pu_setts', '#8c8f8a', 0.95)
+    slab_poly('border', [(-0.95, -0.7), (0.95, -0.7), (0.95, 0.7), (-0.95, 0.7)], 0, 0.04, setts)
+    box('plinth', -0.55, -0.4, 0.04, 0.55, 0.4, 0.2, sand)
+    z0 = 0.2
+    A = dict(pelvis=(0.2, 0.0, z0 + 0.5), chest=(0.2, 0.0, z0 + 0.8), neck=(0.2, 0.0, z0 + 0.9), head=(0.18, -0.02, z0 + 1.0),
+             shL=(0.08, 0, z0 + 0.84), shR=(0.32, 0, z0 + 0.84), elL=(-0.08, -0.05, z0 + 0.8), haL=(-0.22, -0.08, z0 + 0.72),
+             elR=(0.4, 0.02, z0 + 0.62), haR=(0.44, 0.05, z0 + 0.42),
+             hipL=(0.14, 0, z0 + 0.5), hipR=(0.27, 0, z0 + 0.5), knL=(0.12, -0.04, z0 + 0.26), knR=(0.3, 0.0, z0 + 0.26), ftL=(0.12, -0.02, z0 + 0.03), ftR=(0.3, 0.0, z0 + 0.03))
+    figure('boy', A, sand, None, 1.35)
+    Bq = dict(pelvis=(-0.3, 0.05, z0 + 0.25), chest=(-0.3, -0.08, z0 + 0.5), neck=(-0.3, -0.1, z0 + 0.6), head=(-0.28, -0.12, z0 + 0.7),
+              shL=(-0.4, -0.08, z0 + 0.55), shR=(-0.2, -0.08, z0 + 0.55), elL=(-0.46, -0.2, z0 + 0.38), haL=(-0.3, -0.28, z0 + 0.38),
+              elR=(-0.12, -0.2, z0 + 0.38), haR=(-0.2, -0.28, z0 + 0.4),
+              hipL=(-0.35, 0.05, z0 + 0.25), hipR=(-0.25, 0.05, z0 + 0.25), knL=(-0.4, -0.2, z0 + 0.12), knR=(-0.22, -0.18, z0 + 0.12), ftL=(-0.45, 0.1, z0 + 0.03), ftR=(-0.15, 0.1, z0 + 0.03))
+    figure('kid', Bq, sand, None, 1.2)
+    blob('sheaf', (-0.24, -0.3, z0 + 0.4), (0.18, 0.1, 0.1), sand, amp=0.15, sub=1)
+    return [((1.8, -2.8, 1.5), (0, 0, 0.8)), ((-2.5, 1.8, 1.3), (0, 0, 0.7))]
+
+
+WORKS = dict(neun_stelen=neun_stelen, putti=putti, meteorit=meteorit, brunnenszene=brunnenszene, harlekin=harlekin, speakers_corner=speakers_corner, cuborama=cuborama,
+             dorf=dorf, martin=martin, grosser_bug=grosser_bug, ballspieler=ballspieler, ullmann=ullmann, flamingo=flamingo)
+
+if __name__ == '__main__':
+    only = [a[5:].split(',') for a in sys.argv if a.startswith('only=')]
+    only = only[0] if only else list(WORKS)
+    for name in only:
+        reset()
+        views = WORKS[name]()
+        finish(name, views, only, 'nopreview' in sys.argv)
