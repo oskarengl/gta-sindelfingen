@@ -255,3 +255,4 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Built: Roberto Pianu Stylisten (Obere Vorstadt 45, corner, black sign band). Restaurant Viola: closed, skipped.
 - Kovas Burger & Cevapcici: already built by the shop-facades session; skipped.
 - Built: Haarkultur by Klaudija (Boeblinger Str. 13).
+- The Rooster Ink (closed), Reise Insel (no photos), Feri Beauty Hair (Street View shows a parking ramp, no shopfront); skipped.
