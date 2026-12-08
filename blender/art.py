@@ -310,6 +310,7 @@ def flamingo():
     br = M('fl_bronze', '#4b6b5a', 0.5, 0.3)
     rock = M('fl_rock', '#7a7a70', 0.95)
     blob('rock', (0, 0, 0.1), (0.85, 0.6, 0.45), rock, amp=0.2, seed=3.0, sub=2)
+    blob('rock_base', (0, 0, -0.55), (0.7, 0.5, 0.7), rock, amp=0.15, seed=4.0, sub=1)
     # flamingo: long legs, S neck, small head with a hooked beak
     limb('fl_leg', (0.0, 0.0, 0.3), (0.05, 0.0, 1.05), 0.03, 0.025, br, 6)
     blob('fl_body', (0.05, 0.0, 1.2), (0.32, 0.17, 0.15), br, amp=0.05, sub=1, rot=0.0)
