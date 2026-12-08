@@ -1625,6 +1625,44 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Oliver Britsch Juwelier & Goldschmiede, Ziegelstrasse 24 (Maps photo 04/2026, viewed only): white plastered house, a long white scalloped awning band with the lettering
+  // "Juwelier · Goldschmiede" over the ground floor, a recessed dark glazed door at the left and two dark-framed jewellery display windows, two white scalloped awnings over the upper
+  // windows, a round colourful emblem sign on the wall between them, a flag banner pole with pink script, a small round-crowned tree and an A-frame pavement sign on the cobbles.
+  britsch(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).britsch = { x: p[0], z: p[1], nx, nz, len }; }
+    const sc = len / 9, DK = '#232427';
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#ebe8e2')), len / 2, 0.06, 3.2);                                      // white plaster
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.5, 0.1), M('#7f7e7b')), len / 2, 0.1, 0.25);                                       // plinth
+    const dw = (w, h) => canvasTex(THREE, w, h, 60, (g) => { R(g, 0, 0, w, h, DK); const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#d9c9a5'); gr.addColorStop(1, '#5d5446'); g.fillStyle = gr; g.fillRect(0.08, 0.08, w - 0.16, h - 0.16);
+      R(g, 0.08, h * 0.45, w - 0.08, h * 0.45 + 0.04, '#7a6a52'); for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#e7c24a' : '#dfe3e6'; g.beginPath(); g.arc(0.3 + i * (w - 0.6) / 5, h * 0.45 + 0.12, 0.07, 0, 7); g.fill(); g.fillStyle = '#c8cdd1'; g.fillRect(0.2 + i * (w - 0.6) / 5, h * 0.2, 0.12, 0.2); } });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.2 * sc, 1.6), new THREE.MeshBasicMaterial({ map: dw(2.2 * sc, 1.6) })), 2.3 * sc + 1.1 * sc, 0.16, 1.4);        // display window 1
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.2 * sc, 1.6), new THREE.MeshBasicMaterial({ map: dw(2.2 * sc, 1.6) })), 5.2 * sc + 1.1 * sc, 0.16, 1.4);        // display window 2
+    const dr = canvasTex(THREE, 1.2 * sc, 2.3, 60, (g) => { const w = 1.2 * sc; R(g, 0, 0, w, 2.3, DK); const gr = g.createLinearGradient(0, 2.3, 0, 0); gr.addColorStop(0, '#6c6a66'); gr.addColorStop(1, '#2c2e32'); g.fillStyle = gr; g.fillRect(0.08, 0.08, w - 0.16, 2.14); R(g, 0.08, 0.9, w - 0.08, 0.95, DK); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.2 * sc, 2.3), new THREE.MeshBasicMaterial({ map: dr })), 0.7 * sc + 0.6 * sc, 0.3, 1.2);                         // recessed door
+    const ab = canvasTex(THREE, len - 0.6, 0.75, 55, (g) => { const w = len - 0.6; R(g, 0, 0.12, w, 0.75, '#f4f3ef'); g.fillStyle = '#f4f3ef'; for (let i = 0; i < Math.round(w / 0.3); i++) { g.beginPath(); g.arc(0.15 + i * 0.3, 0.12, 0.15, 0, Math.PI); g.fill(); } R(g, 0, 0.7, w, 0.75, '#b8b5ac');
+      g.save(); g.scale(1, -1); g.fillStyle = '#3a3a3e'; g.font = 'italic 0.28px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Juwelier · Goldschmiede', w * 0.62, -0.46); g.restore(); });
+    const am = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.6, 0.75), new THREE.MeshLambertMaterial({ map: ab, transparent: true, side: THREE.DoubleSide })); put(am, len / 2, 0.45, 3.2); am.rotation.order = 'YXZ'; am.rotation.x = -0.45;   // fascia awning band
+    for (const c of [2.0 * sc, 6.5 * sc]) {
+      put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.4, 0.07), M('#f4f3ef')), c, 0.1, 5.1); put(new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 0.09), M('#5a6a78')), c, 0.1, 5.1); put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.2, 0.1), M('#f4f3ef')), c, 0.1, 5.1);
+      const up = canvasTex(THREE, 2.0, 0.9, 50, (g) => { R(g, 0, 0.12, 2.0, 0.9, '#f6f5f1'); g.fillStyle = '#f6f5f1'; for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(0.125 + i * 0.25, 0.12, 0.125, 0, Math.PI); g.fill(); } for (let i = 1; i < 8; i++) R(g, i * 0.25 - 0.01, 0.12, i * 0.25 + 0.01, 0.9, '#d9d6cd'); });
+      const um = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.05, 0.95), M('#f6f5f1')); put(um, c, 0.5, 5.9); um.rotation.order = 'YXZ'; um.rotation.x = -0.45; const vl = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.22, 0.04), M('#e9e6dd')); put(vl, c, 0.92, 5.58); }                // upper-window awnings
+    const em = canvasTex(THREE, 0.9, 0.9, 80, (g) => { g.fillStyle = '#f7f7f4'; g.beginPath(); g.arc(0.45, 0.45, 0.44, 0, 7); g.fill(); const cols = ['#e14a5a', '#4a8fd1', '#e6b73a', '#58b06b']; for (let i = 0; i < 4; i++) { g.strokeStyle = cols[i]; g.lineWidth = 0.05; g.beginPath(); g.arc(0.45, 0.45, 0.34, i * 1.57, i * 1.57 + 1.3); g.stroke(); } g.fillStyle = '#444'; g.beginPath(); g.arc(0.45, 0.45, 0.06, 0, 7); g.fill(); });
+    for (const sd of [1, -1]) { const eb = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: em, transparent: true })); put(eb, 4.2 * sc, 0.5 + sd * 0.012, 4.7); if (sd < 0) eb.rotation.y += Math.PI; }   // round emblem (double-sided)
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.5), M('#333')), 4.2 * sc, 0.25, 4.7);
+    const fl = canvasTex(THREE, 0.8, 1.9, 70, (g) => { R(g, 0, 0, 0.8, 1.9, '#f7f4f4'); g.save(); g.scale(1, -1); g.translate(0.4, -0.95); g.rotate(-Math.PI / 2); g.fillStyle = '#d95a8a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic bold 0.24px "Brush Script MT", cursive'; g.fillText('Oliver Britsch', 0, 0); g.fillStyle = '#777'; g.font = '0.1px Arial'; g.fillText('Juwelier · Goldschmiede', 0, 0.3); g.restore(); });
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 4.6, 6), M('#8d9195')), len - 0.4, 1.4, 2.4); put(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.9), new THREE.MeshLambertMaterial({ map: fl, side: THREE.DoubleSide })), len - 0.05, 1.4, 3.3);   // flag banner pole
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.2, 8), M('#4a3a2c')), 3.2 * sc, 2.4, 1.2); put(new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), M('#4f7d34')), 3.2 * sc, 2.4, 3.0);   // small round tree
+    const ap = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.05), M('#c6417a')); put(ap, 7.8 * sc, 1.6, 0.6); ap.rotation.order = 'YXZ'; ap.rotation.x = -0.12;     // A-frame sign
+    const pw = len + 1.5, cob = canvasTex(THREE, pw, 5, 40, (g) => { R(g, 0, 0, pw, 5, '#6f6d68'); for (let r = 0; r < 20; r++) for (let c = 0; c < Math.ceil(pw / 0.22); c++) { const v = 100 + ((r * 7 + c * 13) % 5) * 7; g.fillStyle = 'rgb(' + v + ',' + (v - 2) + ',' + (v - 5) + ')'; g.fillRect(c * 0.22 + (r % 2) * 0.11, r * 0.25, 0.2, 0.23); } });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(pw, 5), new THREE.MeshLambertMaterial({ map: cob })); put(cp, len / 2, 2.5, 0.16); cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2;   // cobbles
+    return grp;
+  },
   // Haarkultur by Klaudija, Böblinger Strasse 13 (Maps photo 06/2022, viewed only): mustard-yellow rough-plaster ground floor on a dark grey plinth under a white plastered upper floor,
   // a white-framed yellow sign board with dark-green script "Haarkultur" above the shop, a big white-framed shop window with stickers and reflections, a glazed door at the right,
   // small upper windows, a rain-gutter downpipe at the corner and a paved pavement with a parked e-scooter.
@@ -2260,6 +2298,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Oliver Britsch Juwelier', custom: 'britsch', hand: true, at: [-54.8, -113.5], len: 9, h: 3.8 },
   { name: 'Haarkultur by Klaudija', custom: 'haarkultur', hand: true, at: [104.6, 191.4], len: 7, h: 3.8 },
   { name: 'Roberto Pianu Stylisten', custom: 'pianu', hand: true, at: [-223.3, -433], len: 8, h: 3.8 },
   { name: 'Piano Hölzle', custom: 'piano', hand: true, at: [-15.3, 624.9], len: 9, h: 7.4 },
