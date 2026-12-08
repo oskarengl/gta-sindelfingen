@@ -827,9 +827,9 @@ function setupGarage(meta) {
   for (const D of GAR.DEF) {
     const aW = D.wall === 'A0' ? GAR.A0 : GAR.A1, sd = D.wall === 'A0' ? -1 : 1;   // the last metres square to the wall
     // round the traced corners (two Chaikin passes; the last 4 m stay square to the wall) so walls and stripes bend smoothly
-    let P = [...D.P, garWorld(aW + sd * 4, D.bc)];
+    let P = [...D.P, garWorld(aW + sd * 7, D.bc), garWorld(aW + sd * 2.5, D.bc)];
     for (let it = 0; it < 2; it++) { const Q = [P[0]]; for (let i = 0; i < P.length - 1; i++) { const [a, b] = [P[i], P[i + 1]]; Q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } Q.push(P[P.length - 1]); P = Q; }
-    const E = { ...D, P: [...P, garWorld(aW + sd * 2.5, D.bc), garWorld(aW, D.bc)], aW, sd };
+    const E = { ...D, P: [...P, garWorld(aW, D.bc)], aW, sd };
     E.S = [0]; for (let i = 1; i < E.P.length; i++) E.S.push(E.S[i - 1] + Math.hypot(E.P[i][0] - E.P[i - 1][0], E.P[i][1] - E.P[i - 1][1]));
     E.L = E.S[E.S.length - 1]; E.sOpen = D.cov == null ? E.L : garProj(E, D.P[D.cov][0], D.P[D.cov][1])[0];
     const g = (s, o = 0) => { const [x, z, nx, nz] = garFrame(E, s); return terrH(x + nx * o, z + nz * o); };
@@ -990,13 +990,14 @@ function buildGarage() {
     E.sign = [sf, cTop, lidY(sf, 0)];
     // the covered part: walls, ceiling, lamps; its walls are garage walls for collisions (any height band on the ramp)
     if (E.sOpen < E.L) {
-      segs(E.sOpen, E.L, (s, s2) => {
+      const segH = (s0, s1, f) => { for (let s = s0; s < s1 - 1e-6; s += 0.5) f(s, Math.min(s1, s + 0.5)); };   // half-metre steps: the ceiling seam follows the bends smoothly
+      segH(E.sOpen, E.L, (s, s2) => {
         for (const sg of [-1, 1]) { quad(IN, F(s, sg * wi, yr(s) - 0.15), F(s2, sg * wi, yr(s2) - 0.15), F(s2, sg * wi, yr(s2) + GAR.CL), F(s, sg * wi, yr(s) + GAR.CL), lit(0, CW));
           quad(IN, F(s, sg * (wi - 0.01), yr(s) + 1.15), F(s2, sg * (wi - 0.01), yr(s2) + 1.15), F(s2, sg * (wi - 0.01), yr(s2) + 1.55), F(s, sg * (wi - 0.01), yr(s) + 1.55), LV[0]);
           const a = F(s, sg * wi, 0), b = F(s2, sg * wi, 0), [a0, b0] = garLocal(a[0], a[2]), [a1, b1] = garLocal(b[0], b[2]); GAR.walls.push([a0, b0, a1, b1, -4, 0.6]); }
         quad(IN, F(s, -wi, yr(s) + GAR.CL), F(s2, -wi, yr(s2) + GAR.CL), F(s2, wi, yr(s2) + GAR.CL), F(s, wi, yr(s) + GAR.CL), CC);
       });
-      for (let s = E.sOpen + 2; s < E.L - 1; s += 5) { const y = yr(s) + GAR.CL - 0.06; quad(LAMP, F(s - 0.65, -0.09, y), F(s + 0.65, -0.09, y), F(s + 0.65, 0.09, y), F(s - 0.65, 0.09, y), [1, 1, 1]); }
+      for (let s = E.sOpen + 2; s < E.L - 1; s += 5) { const ya = yr(s - 0.65) + GAR.CL - 0.04, yb = yr(s + 0.65) + GAR.CL - 0.04; quad(LAMP, F(s - 0.65, -0.09, ya), F(s + 0.65, -0.09, yb), F(s + 0.65, 0.09, yb), F(s - 0.65, 0.09, ya), [1, 1, 1]); }
     }
   }
   const geo = (G) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(G.c, 3)); g.computeVertexNormals(); return g; };
@@ -1888,7 +1889,7 @@ function buildLidMeshes() {
     }
     for (const i of [0, n - 1]) for (let k = 0; k < K; k++) { const s0 = -1 + 2 * k / K, s1 = -1 + 2 * (k + 1) / K; quad(E(i, s0, 0.02), E(i, s1, 0.02), E(i, s1, -D), E(i, s0, -D)); }   // portal headwalls
     const gt = new THREE.BufferGeometry(); gt.setAttribute('position', new THREE.Float32BufferAttribute(top, 3)); gt.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gt.computeVertexNormals();
-    if (!LIDTOP) LIDTOP = new THREE.MeshLambertMaterial({ color: '#7d7e80', map: surfaceTexture('asphalt') });
+    if (!LIDTOP) LIDTOP = new THREE.MeshLambertMaterial({ color: '#5c5e62', map: surfaceTexture('asphalt') });
     const mt = new THREE.Mesh(gt, LIDTOP); mt.receiveShadow = true; mt.name = 'tunnel lid'; scene.add(mt);
     const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gc.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); gc.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     const mc = new THREE.Mesh(gc, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#3a3935' })); mc.castShadow = true; mc.receiveShadow = true; mc.name = 'tunnel'; scene.add(mc);
