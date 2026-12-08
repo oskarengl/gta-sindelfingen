@@ -1625,6 +1625,38 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Roberto Pianu Stylisten, Obere Vorstadt 45 (Maps photos 01/2021, 10/2022, viewed only): modern smooth-plastered corner building (light grey, blue-grey at dusk), a black sign band
+  // with white "ROBERTO PIANU / STYLISTEN" and the round RP logo, a big three-pane shop window with a black-and-white hair-art poster and a plant, a white-framed glazed door with a
+  // small shelf of products, a black mailbox panel, a round wall lamp, upper windows with blue-white curtains, a black corner blade sign.
+  pianu(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).pianu = { x: p[0], z: p[1], nx, nz, len }; }
+    const sc = len / 8, BL = '#17181b';
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#d9dadd')), len / 2, 0.06, 3.2);                                      // smooth plaster
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.3, 0.1), M('#8d8f93')), len / 2, 0.1, 0.15);                                       // plinth
+    const win = canvasTex(THREE, 4.1 * sc, 2.2, 60, (g) => { const w = 4.1 * sc; R(g, 0, 0, w, 2.2, '#cfd1d3'); R(g, 0.06, 0.06, w - 0.06, 2.14, '#8fa0ad'); const gr = g.createLinearGradient(0, 2.2, 0, 0); gr.addColorStop(0, '#f1efe8'); gr.addColorStop(1, '#c9ccd0'); g.fillStyle = gr; g.fillRect(0.1, 0.1, w - 0.2, 2.0);
+      const pw = w / 3; for (let i = 0; i < 3; i++) R(g, i * pw - 0.03, 0.06, i * pw + 0.03, 2.14, '#cfd1d3'); g.fillStyle = '#222'; g.beginPath(); g.ellipse(w / 2, 1.05, 0.5, 0.85, 0, 0, 7); g.fill(); g.fillStyle = '#e8e8e8'; for (let k = -3; k <= 3; k++) { g.beginPath(); g.ellipse(w / 2 + k * 0.12, 1.05, 0.05, 0.8, k * 0.12, 0, 7); g.fill(); }
+      g.fillStyle = '#3f7a45'; g.beginPath(); g.ellipse(0.35, 0.65, 0.2, 0.5, 0.3, 0, 7); g.fill(); g.beginPath(); g.ellipse(0.5, 0.55, 0.15, 0.4, -0.3, 0, 7); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(4.1 * sc, 2.2), new THREE.MeshBasicMaterial({ map: win })), 0.8 * sc + 2.05 * sc, 0.16, 1.65);   // shop window
+    const sg = canvasTex(THREE, 4.6 * sc, 0.65, 70, (g) => { const w = 4.6 * sc; R(g, 0, 0, w, 0.65, BL); g.strokeStyle = '#f2f2f2'; g.lineWidth = 0.03; g.beginPath(); g.arc(0.4, 0.33, 0.19, 0, 7); g.stroke(); g.save(); g.scale(1, -1); g.fillStyle = '#f2f2f2'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = 'bold 0.12px Arial'; g.fillText('RP', 0.31, -0.33); const fz = Math.min(0.33, (w - 1.0) / 8.6); g.font = 'bold ' + fz + 'px Arial, sans-serif'; g.fillText('ROBERTO PIANU', 0.8, -0.3); g.font = (fz * 0.28) + 'px Arial'; g.fillText('S T Y L I S T E N', 0.8 + fz * 4.1, -0.54); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(4.6 * sc, 0.65), new THREE.MeshBasicMaterial({ map: sg })), 0.7 * sc + 2.3 * sc, 0.2, 3.4);          // black sign band
+    const dr = canvasTex(THREE, 1.4 * sc, 2.4, 60, (g) => { const w = 1.4 * sc; R(g, 0, 0, w, 2.4, '#f1f1ee'); const gr = g.createLinearGradient(0, 2.4, 0, 0); gr.addColorStop(0, '#fff8ea'); gr.addColorStop(1, '#d8cdb5'); g.fillStyle = gr; g.fillRect(0.1, 0.1, w - 0.2, 2.2); g.fillStyle = '#ede7d8'; for (let i = 0; i < 3; i++) g.fillRect(0.25, 0.5 + i * 0.5, w - 0.5, 0.05); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.4 * sc, 2.4), new THREE.MeshBasicMaterial({ map: dr })), 6.0 * sc + 0.7 * sc, 0.18, 1.25);        // glazed door
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.9, 0.05), M(BL)), 5.55 * sc, 0.14, 1.4);                                                   // mailbox panel
+    put(new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: '#cfe0ff' })), 5.6 * sc, 0.2, 2.5);          // round lamp
+    const cw = canvasTex(THREE, 1.9, 1.5, 50, (g) => { R(g, 0, 0, 1.9, 1.5, '#e7e8ea'); R(g, 0.08, 0.08, 1.82, 1.42, '#8fa6bd'); R(g, 0.08, 0.08, 0.5, 1.42, '#f1ecee'); R(g, 1.4, 0.08, 1.82, 1.42, '#f1ecee'); for (let i = 0; i < 3; i++) R(g, 0.62 + i * 0.26, 0.08, 0.74 + i * 0.26, 1.42, '#5f87c4'); R(g, 0.94, 0.08, 0.98, 1.42, '#e7e8ea'); });
+    for (const c of [2.75 * sc, 6.6 * sc]) put(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.5), new THREE.MeshBasicMaterial({ map: cw })), c, 0.16, 5.0);   // upper windows with curtains
+    const bs = canvasTex(THREE, 0.9, 0.5, 100, (g) => { R(g, 0, 0, 0.9, 0.5, BL); g.save(); g.scale(1, -1); g.fillStyle = '#f2f2f2'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 0.12px Arial'; g.fillText('ROBERTO PIANU', 0.45, -0.28); g.restore(); });
+    for (const sd of [1, -1]) { const bm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), new THREE.MeshBasicMaterial({ map: bs })); put(bm, 0.25 * sc, 0.5 + sd * 0.01, 3.4); bm.rotation.y = sd > 0 ? Math.PI / 2 : -Math.PI / 2; }
+    const pw = len + 1.5, pave = canvasTex(THREE, pw, 4, 40, (g) => { R(g, 0, 0, pw, 4, '#9b9a95'); for (let r = 0; r < 14; r++) for (let c = 0; c < Math.ceil(pw / 0.45); c++) { const v = 140 + ((r * 7 + c * 13) % 5) * 5; g.fillStyle = 'rgb(' + v + ',' + (v - 2) + ',' + (v - 6) + ')'; g.fillRect(c * 0.45 + (r % 2) * 0.22, r * 0.28, 0.43, 0.26); } });
+    const pv = new THREE.Mesh(new THREE.PlaneGeometry(pw, 4), new THREE.MeshLambertMaterial({ map: pave })); put(pv, len / 2, 2.0, 0.16); pv.rotation.order = 'YXZ'; pv.rotation.x = -Math.PI / 2;
+    return grp;
+  },
   // Piano Hölzle, Bahnhofstrasse 43 (Maps photos 09/2018 + 07/2020, viewed only): red clinker-brick former factory with dark-framed tall windows, a cream stone band between the floors,
   // arched upper windows with cream surrounds, a dark corner entrance door with a small canopy, a tall vertical grey blade sign "PIANO HÖLZLE" with a "WiPlus GmbH Steuerberatung"
   // board above it, and a free-standing black totem pylon with piano keys and white lettering at the pavement edge.
@@ -2199,6 +2231,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Roberto Pianu Stylisten', custom: 'pianu', hand: true, at: [-223.3, -433], len: 8, h: 3.8 },
   { name: 'Piano Hölzle', custom: 'piano', hand: true, at: [-15.3, 624.9], len: 9, h: 7.4 },
   { name: 'Palast Kebap', custom: 'palast', hand: true, at: [-172.8, 349.1], len: 6.2, h: 3.8 },
   { name: 'Spitalscheune', custom: 'spital', hand: true, at: [-268.6, -138.5], len: 8, h: 3.8 },

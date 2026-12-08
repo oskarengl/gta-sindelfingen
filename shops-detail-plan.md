@@ -252,3 +252,4 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Joti's Grill (now Gyros bei Teo, Ziegelstr. 35): gallery food only; skipped.
 - Bistro Freestyle: permanently closed; Ernsting's family and the rest of the Mercedesstr. 12 shops (Deichmann, KiK, C&A, Woolworth, New Yorker, ...) are inside Stern Center; Mister Misses not found on Maps; skipped.
 - Built: Piano Hölzle (Bahnhofstr. 43, red brick factory front, totem sign).
+- Built: Roberto Pianu Stylisten (Obere Vorstadt 45, corner, black sign band). Restaurant Viola: closed, skipped.
