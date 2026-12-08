@@ -247,3 +247,5 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Löwen-Apotheke Hirsauer Str. 8: window notice says last opening day 27.3.2024 (closed); skipped.
 - Tawan, Ichiban, Segafredo etc. see above. Note: Street View DOES work from a place gallery thumbnail (click the Street View tile).
 - Built: Spitalscheune (half-timbered, green barn door, glowing blue sign); Leuchtturm shares the lane, not built.
+- Leuchtturm: same address as Spitalscheune (Hintere G. 35/1), same house; skipped.
+- Built: Palast Kebap (Mercedesstr. 9, notch in the Yazgülü building; len 6.2 to fit).
