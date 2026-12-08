@@ -73,19 +73,19 @@ Work through these one at a time, top to bottom. Tick them off here and note the
 
 ## I. Oskar's play-test, 2026-12-08 (builder + critic per item; report back when all are done)
 Ground and roads (fundamental):
-- [ ] 35. **The car sinks into the ground**: at the spawn next to Evan's kebab (tree bump), beside and also on many roads, a large part of the car goes under the surface. The car must ride on whatever surface you see (grass may give a little).
-- [ ] 36. **Road checker tool**: check every road for whether a car in the middle of it can drive safely (no steps, no sudden bumps, no roads that aren't flat any more where bridges cross).
-- [ ] 37. **Zebra crossings flicker** between white and the paving texture. Make the ground layering uniform once and for all.
-- [ ] 38. **Too many paving tiles**: most pavements are asphalt behind a kerb. Keep the stone tiles only on the Marktplatz and similar squares.
-- [ ] 39. **Blocky edges**: grass meeting pavement makes square, blocky shapes.
+- [x] 35. **The car sinks into the ground**: at the spawn next to Evan's kebab (tree bump), beside and also on many roads, a large part of the car goes under the surface. The car must ride on whatever surface you see (grass may give a little).
+- [x] 36. **Road checker tool**: check every road for whether a car in the middle of it can drive safely (no steps, no sudden bumps, no roads that aren't flat any more where bridges cross).
+- [x] 37. **Zebra crossings flicker** between white and the paving texture. Make the ground layering uniform once and for all.
+- [x] 38. **Too many paving tiles**: most pavements are asphalt behind a kerb. Keep the stone tiles only on the Marktplatz and similar squares.
+- [x] 39. **Blocky edges**: grass meeting pavement makes square, blocky shapes.
 Camera and car:
-- [ ] 40. **See-through camera**: anything between the camera and the player (trees above all, e.g. when you drive over/under them) must fade out so you always see ahead.
-- [ ] 41. **Player car too futuristic** (all-glass top). Make a normal car: a modern-ish, slightly old-school Mercedes saloon (not a sports car).
+- [x] 40. **See-through camera**: anything between the camera and the player (trees above all, e.g. when you drive over/under them) must fade out so you always see ahead.
+- [x] 41. **Player car too futuristic** (all-glass top). Make a normal car: a modern-ish, slightly old-school Mercedes saloon (not a sports car).
 Bridges, underpasses, crossings:
-- [ ] 42. **IKEA stream bridge**: the water goes under the road but there is a gap where the bridge should be, and old Google ground lies on top. You can't cross the road between IKEA and Gottlieb-Daimler-Schule 2.
-- [ ] 43. **IKEA crossing underpass** works but looks awful: textures in the wrong place, the car turns road-textured inside, the road is lumpy. Design the whole junction properly in 3D.
-- [ ] 44. **Tunnel** looks hideous: trees inside, a mess of textures.
-- [ ] 45. **Footbridges laid on top of roads/rails**: the footbridge over the rails at Hans-Martin-Schleyer-Straße (station / sports arena) must be high so trains pass, with no trees on it; no trees between rails (bushes at most). Check every footbridge over a road or rail.
+- [x] 42. **IKEA stream bridge**: the water goes under the road but there is a gap where the bridge should be, and old Google ground lies on top. You can't cross the road between IKEA and Gottlieb-Daimler-Schule 2.
+- [x] 43. **IKEA crossing underpass** works but looks awful: textures in the wrong place, the car turns road-textured inside, the road is lumpy. Design the whole junction properly in 3D.
+- [x] 44. **Tunnel** looks hideous: trees inside, a mess of textures.
+- [x] 45. **Footbridges laid on top of roads/rails**: the footbridge over the rails at Hans-Martin-Schleyer-Straße (station / sports arena) must be high so trains pass, with no trees on it; no trees between rails (bushes at most). Check every footbridge over a road or rail.
 - [ ] 46. **Traffic lights standing in the street**: put them on traffic islands or the kerb, as on the maps.
 Marktplatz and shops:
 - [ ] 47. **Apotheke am Marktplatz** shows the old and the new version at once (z-fighting). Find every such duplicate.
