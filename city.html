@@ -201,7 +201,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=19';
 import { buildInfra } from './infra.js?v=10';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=262';
-import { propsTick } from './props.js?v=5';
+import { propsTick, addProp } from './props.js?v=5';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=14';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -640,6 +640,73 @@ function buildMarktplatz() {
     g.add(b); addCircle(x, z, 2.2); MARKT.beds++;
   }
   scene.add(g); MARKT.group = g;
+  if (!QS.has('nomarket')) buildMarket(inP);
+}
+// ---- Wochenmarkt (Oskar: nice realistic stalls, people selling and buying, and you can run them over): rows of stalls along
+// the Marktplatz, each a counter of two tables with crates of produce (or flowers, bread, cheese), a striped canvas roof on
+// four posts and a seller behind; shoppers stand in the aisles. Counters and roofs are props (props.js), the people are peds.
+function buildMarket(inP) {
+  const trees = []; { const T = LGL.trees2; for (let i = 0; i < T.length; i += 9) if (inP(T[i], T[i + 2])) trees.push([T[i], T[i + 2]]); }
+  const ux = -0.946, uz = 0.324, nx = 0.324, nz = 0.946, A = [32, 80], OX = A[0] + ux * 38, OZ = A[1] + uz * 38;   // along the Marktplatz way
+  const env = { THREE, scene, terrH, ground: spawnY, circles, collide, nearWall };
+  const W = 3.2, D = 2.2, spots = [];
+  for (const k of [-1, 0, 1]) for (const sd of [-1, 1]) for (let t = -44; t <= 44; t += 4.2) {
+    const o = k * 10 + sd * 3.7, cx = OX + ux * t + nx * o, cz = OZ + uz * t + nz * o;
+    const cs = [[-W / 2 - 0.5, -D / 2 - 0.5], [W / 2 + 0.5, -D / 2 - 0.5], [W / 2 + 0.5, D / 2 + 0.5], [-W / 2 - 0.5, D / 2 + 0.5]].map(([a, b]) => [cx + ux * a + nx * b, cz + uz * a + nz * b]);
+    if (!cs.every(([x, z]) => inP(x, z)) || trees.some(([x, z]) => Math.hypot(x - cx, z - cz) < 3.9)) continue;
+    if (collide(cx, cz, 2.3).hit || cs.some(([x, z]) => collide(x, z, 0.3).hit)) continue;
+    spots.push({ cx, cz, f: -sd, d: Math.hypot(cx + 15, cz - 95) });         // f: the counter faces the aisle
+  }
+  spots.sort((a, b) => a.d - b.d);
+  const KINDS = [
+    { roof: ['#c23a2e', '#f3ede2'], cloth: '#2e5a2a', goods: ['#c8322a', '#5f9a3a', '#e0782a', '#b08a58', '#3f7a30', '#d8c04a'] },          // vegetables
+    { roof: ['#2f6a3a', '#f1ece0'], cloth: '#7a2a24', goods: ['#b8302a', '#9fb83a', '#ec8a1e', '#e8d23a', '#c03a3a', '#5a2a4a'] },          // fruit
+    { roof: ['#1f4f8a', '#f2efe6'], cloth: '#e8e2d2', goods: ['#e04a8a', '#f2d23a', '#d8402a', '#f4f0e8', '#9a4ad0', '#e87a2a'], flowers: true },
+    { roof: ['#8a5a2a', '#efe4cc'], cloth: '#f1ead8', goods: ['#c89050', '#a86c34', '#d8a868', '#b47a40', '#e0b878', '#8a5428'] },          // bread
+    { roof: ['#d8a020', '#f4efe2'], cloth: '#2a3a6a', goods: ['#e8c860', '#f0dc90', '#d8b040', '#f4e8b8', '#c89a30', '#efe0a0'] },          // cheese
+  ];
+  const roofTex = (c) => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 8; const g = cv.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = c[i % 2]; g.fillRect(i * 8, 0, 8, 8); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; };
+  const M = (c) => new THREE.MeshLambertMaterial({ color: c }), steel = M('#5a5f64'), wood = M('#9a7650'), table = M('#d9d4c8');
+  const crate = new THREE.BoxGeometry(0.5, 0.16, 0.36), heap = new THREE.SphereGeometry(0.22, 8, 5), post = new THREE.CylinderGeometry(0.03, 0.03, 1, 6);
+  MARKT.stalls = 0; MARKT.sellers = []; MARKT.buyers = [];
+  for (const sp of spots.slice(0, 14)) {
+    const K = KINDS[MARKT.stalls % KINDS.length], f = sp.f, ry = Math.atan2(nx * f, nz * f);       // local +z = towards the aisle
+    const L = (a, b) => [sp.cx + ux * a + nx * f * b, sp.cz + uz * a + nz * f * b];
+    // counter: two tables with a cloth skirt and six crates each
+    for (const a of [-W / 4, W / 4]) {
+      const [x, z] = L(a, D / 2 - 0.45), y = spawnY(x, z), t = new THREE.Group(); t.position.set(x, y, z); t.rotation.y = ry;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.04, 0.04, 0.8), table); top.position.y = 0.8; t.add(top);
+      const sk = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.04, 0.7, 0.02), M(K.cloth)); sk.position.set(0, 0.43, 0.39); t.add(sk);
+      for (const lx of [-0.7, 0.7]) for (const lz of [-0.35, 0.35]) { const l = new THREE.Mesh(post, steel); l.scale.y = 0.8; l.position.set(lx, 0.4, lz); t.add(l); }
+      for (let i = 0; i < 6; i++) {
+        const cx = -0.52 + (i % 3) * 0.52, cz = i < 3 ? 0.2 : -0.2, cr = new THREE.Mesh(crate, wood); cr.position.set(cx, 0.9 + (i < 3 ? 0 : 0.08), cz); cr.rotation.x = i < 3 ? 0.12 : 0; t.add(cr);
+        const gcol = K.goods[(i + MARKT.stalls) % K.goods.length], hp = new THREE.Mesh(heap, M(gcol)); hp.scale.set(1.05, 0.45, 0.75); hp.position.set(cx, 1.0 + (i < 3 ? 0 : 0.08), cz); t.add(hp);
+        if (K.flowers) for (let q = 0; q < 3; q++) { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), M(K.goods[(i + q) % K.goods.length])); fl.position.set(cx - 0.14 + q * 0.14, 1.18 + (q % 2) * 0.06, cz); t.add(fl); }
+      }
+      t.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      scene.add(t); addProp(env, t, 'table');
+    }
+    // roof: four posts, pitched striped canvas with a valance
+    { const [x, z] = L(0, 0), y = spawnY(x, z), r = new THREE.Group(); r.position.set(x, y, z); r.rotation.y = ry;
+      for (const [px, pz, h] of [[-W / 2, D / 2, 2.25], [W / 2, D / 2, 2.25], [-W / 2, -D / 2, 2.55], [W / 2, -D / 2, 2.55]]) { const p = new THREE.Mesh(post, steel); p.scale.y = h; p.position.set(px, h / 2, pz); r.add(p); }
+      const tx = roofTex(K.roof); tx.repeat.set(2, 1);
+      const cm = new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide });
+      const roof = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, D + 0.7), cm); roof.rotation.x = -Math.PI / 2 + 0.14; roof.position.set(0, 2.45, 0.05); r.add(roof);
+      const val = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, 0.25), cm); val.position.set(0, 2.2, D / 2 + 0.4); r.add(val);
+      r.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      scene.add(r); addProp(env, r, 'parasol');
+    }
+    MARKT.sellers.push([...L(0.2 - Math.random() * 0.4, -0.25), ry]);
+    for (let q = 0; q < 2; q++) if (Math.random() < 0.75) MARKT.buyers.push([...L(-1 + q * 2 + (Math.random() - 0.5) * 0.6, D / 2 + 0.75 + Math.random() * 0.5), ry + Math.PI + (Math.random() - 0.5) * 0.8]);
+    MARKT.stalls++;
+  }
+}
+// market people exist while the player is within 250 m (the ped cap and the far-away clean-up leave them alone)
+function marketPeds() {
+  if (!MARKT.stalls) return;
+  const P = playerPos(), near = Math.hypot(P.x + 15, P.z - 95) < 250, have = peds.some((p) => p.market);
+  if (near && !have) for (const [x, z, h] of [...MARKT.sellers, ...MARKT.buyers]) { const p = makePed(x, z); p.market = true; p.to = p.from = -1; p.h = h; p.speed = 0; }
+  if (!near && have) for (const p of peds.filter((q) => q.market)) removePed(p);
 }
 const CEM = (window.__CEM = { graves: 0, hedges: 0 });
 function buildCemeteries() {
@@ -6970,9 +7037,10 @@ function aiInput(c, dt) {
 }
 function spawnPeds() {
   const P = playerPos();
-  for (const p of [...peds]) if (Math.hypot(p.x - P.x, p.z - P.z) > 260) removePed(p);
+  for (const p of [...peds]) if (!p.market && Math.hypot(p.x - P.x, p.z - P.z) > 260) removePed(p);
+  marketPeds();
   let tries = 0;
-  while (peds.length < 55 && tries++ < 40) {
+  while (peds.filter((p) => !p.market).length < 55 && tries++ < 40) {
     const id = Math.floor(Math.random() * WALK.length), node = WALK[id];
     const d = Math.hypot(node.x - P.x, node.z - P.z);
     if (d < 40 || d > 220 || !node.adj.length) continue;
@@ -7430,11 +7498,11 @@ async function init(real, token) {
   buildCity(); LT('buildCity');
   if (LGL && !QS.has('noinfra')) { INFRA = buildInfra({ scene, CITY, terrH: (x, z) => { const l = LIDS.length ? lidAt(x, z) : -Infinity; return l > -1e9 ? Math.max(l, terrH(x, z)) : terrH(x, z); }, inCut: (x, z) => { if (!CUTCELLS.size) return false; const k = Math.round(z + CM.NMAX - CM.N0 - 0.5) * CM.W + Math.round(x + CM.E0 - CM.EMIN - 0.5); return CUTCELLS.has(k) && !(lidAt(x, z) > -1e9); } }); LT('rail+lights+stops'); }   // infra.js
   if (LGL && !QS.has('nocemetery')) { buildCemeteries(); LT('cemeteries'); }
-  if (LGL && !QS.has('nomarkt')) { buildMarktplatz(); LT('marktplatz'); }
   segStamp = new Int32Array(segs.length + 8);
   circStamp = new Int32Array(200000);
   buildTrees();
   circStamp = new Int32Array(circles.length + 8);
+  if (LGL && !QS.has('nomarkt')) { buildMarktplatz(); LT('marktplatz'); circStamp = new Int32Array(circles.length + 8); }   // after the wall grid: stalls test against walls
   DRIVE = buildGraph((r) => r.d && CAR_ROADS.has(r.t));
   WALK = buildGraph((r) => ['footway', 'pedestrian', 'path', 'living_street', 'cycleway', 'steps'].includes(r.t));
   buildRoadGrid();
