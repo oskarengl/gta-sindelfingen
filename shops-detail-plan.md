@@ -234,3 +234,4 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Gasthof Post / Post Hotel (Untere Vorstadt): a whole hotel building, not a storefront; skipped.
 - Intersport Klotz (Wettbachstr. 4): large store, gallery has interiors + a plaza shot, no usable facade; skipped.
 - Ristorante Zum Rad (Wettbachstr. 6): custom builder `zumrad` (Maps photo 12/2025), placed at OSM point (-289, 99.6).
+- Piccolo Bar (Wettbachstr. 3): custom builder `piccolo` (Maps photo 06/2022), at OSM point (-269.6, 99); lane is narrow (<6 m), so shots from the street must be close.
