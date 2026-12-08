@@ -326,7 +326,43 @@ def flamingo():
     return [((3.0, -4.0, 1.8), (0, 0, 1.0)), ((-3.0, 3.0, 1.8), (0, 0, 1.0))]
 
 
-WORKS = dict(meteorit=meteorit, brunnenszene=brunnenszene, harlekin=harlekin, speakers_corner=speakers_corner, cuborama=cuborama,
+def neun_stelen():
+    """Linde Wallner, "Neun Stelen fuer neun Musen" (Bauerngarten, Stiftstrasse 2): nine painted ceramic columns of different heights, pale with blue streaks and broken red tops, on a rusty steel plate in the gravel."""
+    rust = M('ns_rust', '#8d4a2b', 0.9)
+    cols = ['#d9ddd8', '#a7c1c2', '#d4d6cf', '#8fb3b6', '#e0ded6']
+    red = M('ns_red', '#c4322b', 0.8)
+    box('plate', -1.05, -1.0, 0.0, 1.05, 1.0, 0.3, rust)
+    spots = [(-0.7, -0.6, 1.5), (0.0, -0.7, 1.15), (0.65, -0.55, 1.75), (-0.75, 0.0, 1.0), (-0.05, -0.05, 1.7), (0.7, 0.05, 1.35), (-0.6, 0.65, 1.6), (0.05, 0.7, 1.25), (0.65, 0.62, 1.05)]
+    for i, (x, y, h) in enumerate(spots):
+        m = M(f'ns_c{i % 5}', cols[i % 5], 0.85)
+        w = 0.22
+        beam(f'st{i}', (x, y, 0.3), (x, y, 0.3 + h), w, w, m, up=(1, 0, 0))
+        tilted_box(f'cap{i}', (x, y, 0.3 + h + 0.03), (w * 0.92, w * 0.92, 0.12), 0.35, 0.0, 0.3 * (i % 3), red)
+    return [((2.6, -3.4, 2.0), (0, 0, 1.2)), ((-3.4, 2.4, 1.8), (0, 0, 1.2))]
+
+
+def putti():
+    """Two sandstone putti with a sheaf of wheat (Calwer Strasse 36 pavilion): a standing boy in drapery pats a kneeling child, on a stone plinth with a setts border."""
+    sand = M('pu_sand', '#b6a37a', 0.95)
+    setts = M('pu_setts', '#8c8f8a', 0.95)
+    slab_poly('border', [(-0.95, -0.7), (0.95, -0.7), (0.95, 0.7), (-0.95, 0.7)], 0, 0.04, setts)
+    box('plinth', -0.55, -0.4, 0.04, 0.55, 0.4, 0.2, sand)
+    z0 = 0.2
+    A = dict(pelvis=(0.2, 0.0, z0 + 0.5), chest=(0.2, 0.0, z0 + 0.8), neck=(0.2, 0.0, z0 + 0.9), head=(0.18, -0.02, z0 + 1.0),
+             shL=(0.08, 0, z0 + 0.84), shR=(0.32, 0, z0 + 0.84), elL=(-0.08, -0.05, z0 + 0.8), haL=(-0.22, -0.08, z0 + 0.72),
+             elR=(0.4, 0.02, z0 + 0.62), haR=(0.44, 0.05, z0 + 0.42),
+             hipL=(0.14, 0, z0 + 0.5), hipR=(0.27, 0, z0 + 0.5), knL=(0.12, -0.04, z0 + 0.26), knR=(0.3, 0.0, z0 + 0.26), ftL=(0.12, -0.02, z0 + 0.03), ftR=(0.3, 0.0, z0 + 0.03))
+    figure('boy', A, sand, None, 1.35)
+    Bq = dict(pelvis=(-0.3, 0.05, z0 + 0.25), chest=(-0.3, -0.08, z0 + 0.5), neck=(-0.3, -0.1, z0 + 0.6), head=(-0.28, -0.12, z0 + 0.7),
+              shL=(-0.4, -0.08, z0 + 0.55), shR=(-0.2, -0.08, z0 + 0.55), elL=(-0.46, -0.2, z0 + 0.38), haL=(-0.3, -0.28, z0 + 0.38),
+              elR=(-0.12, -0.2, z0 + 0.38), haR=(-0.2, -0.28, z0 + 0.4),
+              hipL=(-0.35, 0.05, z0 + 0.25), hipR=(-0.25, 0.05, z0 + 0.25), knL=(-0.4, -0.2, z0 + 0.12), knR=(-0.22, -0.18, z0 + 0.12), ftL=(-0.45, 0.1, z0 + 0.03), ftR=(-0.15, 0.1, z0 + 0.03))
+    figure('kid', Bq, sand, None, 1.2)
+    blob('sheaf', (-0.24, -0.3, z0 + 0.4), (0.18, 0.1, 0.1), sand, amp=0.15, sub=1)
+    return [((1.8, -2.8, 1.5), (0, 0, 0.8)), ((-2.5, 1.8, 1.3), (0, 0, 0.7))]
+
+
+WORKS = dict(neun_stelen=neun_stelen, putti=putti, meteorit=meteorit, brunnenszene=brunnenszene, harlekin=harlekin, speakers_corner=speakers_corner, cuborama=cuborama,
              dorf=dorf, martin=martin, grosser_bug=grosser_bug, ballspieler=ballspieler, ullmann=ullmann, flamingo=flamingo)
 
 if __name__ == '__main__':
