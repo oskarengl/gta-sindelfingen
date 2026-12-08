@@ -241,3 +241,5 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Gustaggio: already built by the shop-facades session (custom gustaggio); skipped.
 - Sitt Wein (Lange Str. 22): gallery only interiors/wine dispenser; Street View renders black in the in-app pane; skipped.
 - Eis Vivaldi: Maps finds no Sindelfingen place; skipped.
+- Ichiban Sushi Bar: inside Calwer Carree mall (no street facade); skipped.
+- Bellucci (Wettbachstr. 23): permanently closed; Segafredo: inside Stern Center mall; skipped.
