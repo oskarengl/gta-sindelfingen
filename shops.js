@@ -1625,6 +1625,45 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Champa Thai-Lao-Imbiss, Untere Vorstadt 8 (Maps photos 07/2021 and 05/2026, viewed only): corner house, ochre-tan ground floor under a white upper floor with grey-shuttered windows
+  // and a red "CHAMPA" wall sign; a flat concrete cornice over the ground floor, a red "CHAMPA IMBISS Thai-Lao Spezialitaeten" sign band, a red-white striped awning marked ASIA,
+  // glass-paned double door and window with menu board, planters with a white-flowering shrub, dark terrace tables with green parasols on cobbles.
+  champa(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).champa = { x: p[0], z: p[1], nx, nz, len }; }
+    const RD = '#c4202a', sc = len / 7.5;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#f2f0ea')), len / 2, 0.06, 3.2);                                    // white plaster, upper floor
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 3.0, 0.1), M('#cf9f72')), len / 2, 0.1, 1.5);                                       // ochre-tan ground floor
+    put(new THREE.Mesh(new THREE.BoxGeometry(len + 0.4, 0.22, 0.9), M('#b9b6ae')), len / 2, 0.5, 3.1);                                  // concrete cornice
+    const gl = (w, h, door) => canvasTex(THREE, w, h, 60, (g) => { R(g, 0, 0, w, h, '#f4f2ec'); const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#7d6a52'); gr.addColorStop(1, '#2d2822'); R(g, 0.06, 0.06, w - 0.06, h - 0.06, gr);
+      for (let i = 1; i < Math.round(w / 0.5); i++) R(g, i * w / Math.round(w / 0.5) - 0.02, 0.06, i * w / Math.round(w / 0.5) + 0.02, h - 0.06, '#f4f2ec');
+      R(g, 0.06, h * 0.7, w - 0.06, h * 0.7 + 0.04, '#f4f2ec'); if (!door) { R(g, 0.15, 0.3, 0.5, 0.9, '#e9d9a8'); R(g, w - 0.5, 0.3, w - 0.15, 0.9, '#e9d9a8'); }
+      g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(0.6, 0.1); g.lineTo(0.25, h - 0.1); g.lineTo(0.1, h - 0.1); g.fill(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.1 * sc, 2.4), new THREE.MeshBasicMaterial({ map: gl(2.1 * sc, 2.4, true) })), len * 0.34, 0.18, 1.3);   // double door
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.4 * sc, 1.7), new THREE.MeshBasicMaterial({ map: gl(2.4 * sc, 1.7, false) })), len * 0.76, 0.18, 1.5);   // window with menu boards
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.65, 0.05), M('#1d1d1f')), len * 0.55, 0.14, 1.45);                                   // menu board between
+    const sw = len - 0.3, sb = canvasTex(THREE, sw, 0.6, 90, (g) => { R(g, 0, 0, sw, 0.6, RD); R(g, 0, 0, sw, 0.03, '#8a1219'); g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = 'bold italic 0.36px Georgia, serif'; g.fillText('CHAMPA IMBISS', 0.2, -0.3); g.font = 'italic 0.17px Georgia, serif'; g.fillText('Thai - Lao Spezialitäten', sw * 0.62, -0.3); g.restore(); });
+    const sbm = new THREE.Mesh(new THREE.PlaneGeometry(sw, 0.6), new THREE.MeshBasicMaterial({ map: sb })); put(sbm, len / 2, 0.58, 2.85); sbm.rotation.order = 'YXZ'; sbm.rotation.x = -0.1;   // red sign band under the cornice
+    const aw = canvasTex(THREE, 2.6, 1.0, 40, (g) => { for (let i = 0; i < 13; i++) R(g, i * 0.2, 0, i * 0.2 + 0.2, 1.0, i % 2 ? '#f2eee6' : '#c4202a'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.28px Arial'; g.textAlign = 'center'; g.fillText('ASIA', 1.3, -0.1); g.restore(); });
+    const am = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.0), new THREE.MeshLambertMaterial({ map: aw, side: THREE.DoubleSide })); put(am, len * 0.34, 0.65, 2.45); am.rotation.order = 'YXZ'; am.rotation.x = -0.45;   // striped awning
+    for (const c of [0.28, 0.72]) { const wx = len * c; put(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 0.08), M('#f7f6f1')), wx, 0.1, 5.1); put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.1), M('#4b5967')), wx, 0.12, 5.1); put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.3, 0.11), M('#f7f6f1')), wx, 0.13, 5.1);
+      for (const k of [-1, 1]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.45, 0.05), M('#7b8088')), wx + k * 0.8, 0.11, 5.1); for (let i = 1; i < 7; i++) put(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.012, 0.06), M('#5d6168')), wx + k * 0.8, 0.14, 4.4 + i * 0.2); } }   // grey shutters
+    const cw = canvasTex(THREE, 1.2, 0.5, 80, (g) => { R(g, 0, 0, 1.2, 0.5, RD); R(g, 0, 0, 1.2, 0.025, '#8a1219'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.26px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CHAMPA', 0.6, -0.26); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.5), new THREE.MeshBasicMaterial({ map: cw })), len * 0.5, 0.12, 4.0);               // red CHAMPA wall sign
+    const pw = len + 1.5, cob = canvasTex(THREE, pw, 5, 40, (g) => { R(g, 0, 0, pw, 5, '#807d79'); for (let r = 0; r < 20; r++) for (let c = 0; c < Math.ceil(pw / 0.25); c++) { const v = 112 + ((r * 7 + c * 13) % 5) * 7; R(g, c * 0.25 + (r % 2) * 0.12, r * 0.25, c * 0.25 + (r % 2) * 0.12 + 0.22, r * 0.25 + 0.22, 'rgb(' + v + ',' + (v - 2) + ',' + (v - 6) + ')'); } });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(pw, 5), new THREE.MeshLambertMaterial({ map: cob })); put(cp, len / 2, 2.5, 0.16); cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2;   // cobbles
+    for (const [x, r] of [[0.5, 0.55], [len - 0.4, 0.5]]) { put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.55, 0.5), M('#6d6a64')), x, 0.8, 0.43); put(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), M('#e9eee6')), x, 0.8, 1.05); put(new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.7, 1), M('#3f6a3a')), x + 0.2, 0.7, 0.9); }   // planters with white blossom
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.5, 10), M('#b0562f')), len * 0.12, 1.5, 0.4); put(new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), M('#2f5a34')), len * 0.12, 1.5, 1.0);   // potted plant
+    for (const x of [len * 0.3, len * 0.62, len * 0.9]) { const d = 2.8; put(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.9), M('#2a2a2c')), x, d, 0.75); for (const dx of [-0.38, 0.38]) for (const dd of [-0.38, 0.38]) put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.75, 0.05), M('#2a2a2c')), x + dx, d + dd, 0.38);
+      for (const a of [0, 3.14]) put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.4), M('#232326')), x + Math.cos(a) * 0.8, d, 0.42); }
+    for (const x of [len * 0.08, len * 0.98]) { put(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), M('#444')), x, 3.9, 1.2); put(new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.5, 8), new THREE.MeshLambertMaterial({ color: '#2f6a3d', side: THREE.DoubleSide })), x, 3.9, 2.55); }   // green parasols
+    return grp;
+  },
   // Weinkult, Untere Vorstadt 10 (Maps photo 11/2023, viewed only): white plaster house, long navy sign band with a gold wine-glass disc and gold "WEINKULT" letters,
   // grey/white striped awning below it, a ground floor of dark-framed glass between white piers with blue-lit curtains and shelves of wine inside,
   // two warm-lit upper windows with white frames, bistro tables on the terrace.
@@ -1895,6 +1934,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Champa Thai-Lao-Imbiss', custom: 'champa', hand: true, at: [-206, 80], len: 7.5, h: 3.8 },
   { name: 'Weinkult', custom: 'weinkult', hand: true, at: [-209, 69], len: 10, h: 3.8 },
   { name: 'Ana Nails & Kosmetik', custom: 'ananails', hand: true, at: [-217.9, 21.3], len: 8, h: 3.8 },
   { name: 'City Elsässer', custom: 'cityelsasser', hand: true, at: [-188.6, 111.1], len: 11.6, h: 3.8 },
