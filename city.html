@@ -70,6 +70,7 @@
 <div id="mission" class="hud"></div>
 <div id="street" class="hud"></div>
 <div id="speed" class="hud">0<small>km/h</small></div>
+<div id="fps" style="position:fixed;left:8px;bottom:6px;z-index:30;font:600 12px/1.2 system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none;opacity:.85"></div>
 <canvas id="minimap" width="440" height="440"></canvas>
 <div id="msg" class="hud"></div>
 <div id="help" class="hud">
@@ -198,10 +199,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=19';
+import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=20';
 import { buildInfra } from './infra.js?v=10';
-import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=262';
-import { propsTick, addProp } from './props.js?v=5';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=264';
+import { propsTick, addProp } from './props.js?v=6';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=14';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -263,6 +264,16 @@ function terrH(x, z) {
   return (TH[k] * (1 - tx) + TH[k + 1] * tx) * (1 - ty) + (TH[k + W] * (1 - tx) + TH[k + W + 1] * tx) * ty;
 }
 const QS = new URLSearchParams(location.search), GOOGLE_MODE = QS.has('google');
+// ?area=x,z[,r] (debug): build only the city within r m (default 250) of local (x, z): buildings, LoD2 walls and roofs,
+// restyles, landmarks, trees, bushes, roads and areas outside are dropped, so a test loads in seconds, not minutes.
+// The terrain stays whole. Oskar: a two-minute reload per check is unacceptable.
+const AREA = (() => { const v = QS.get('area'); if (!v) return null; const [x, z, r] = v.split(',').map(Number); return { x, z, r: r || 250 }; })();
+const inArea = (x, z, m = 0) => !AREA || (x - AREA.x) ** 2 + (z - AREA.z) ** 2 < (AREA.r + m) ** 2;
+if (AREA && window.CITY) { const C = window.CITY, near = (o) => { const p = o.pts || o.p; if (!p) return o.x === undefined || inArea(o.x, o.z ?? o.y, 60);
+    const f = typeof p[0] === 'number' ? p : p.flat(); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let i = 0; i < f.length; i += 2) { x0 = Math.min(x0, f[i]); x1 = Math.max(x1, f[i]); z0 = Math.min(z0, f[i + 1]); z1 = Math.max(z1, f[i + 1]); }
+    const R = AREA.r + 60; return x1 > AREA.x - R && x0 < AREA.x + R && z1 > AREA.z - R && z0 < AREA.z + R; };   // bounding box overlaps
+  for (const k of Object.keys(C)) if (Array.isArray(C[k]) && C[k].length && typeof C[k][0] === 'object') C[k] = C[k].filter(near); }
 const WALL_COLS = {
   house: ['#efe6d2', '#f4efe6', '#ead9b8', '#e9d0c2', '#dfe4e6', '#f2e2c2', '#dacbb2', '#e6e0cf', '#f1e9dc', '#e2d6c0'],
   shop: ['#e8e1d3', '#d9d3c6', '#efe9df', '#d6cbb8'],
@@ -282,7 +293,7 @@ const LOADT = (window.__loadTimes = []); let _lt0 = 0;
 function LT(label) { const t = performance.now(); LOADT.push([label, Math.round(t - _lt0)]); _lt0 = t; }
 async function setupLGL() {
   const get = (n) => fetch('city/' + n).then((r) => { if (!r.ok) throw new Error(n + ' ' + r.status); return r; });
-  const [meta, list, ter, wp, wuv, wb, rp, rb, tr, wpid, tr2, bu] = await Promise.all([
+  let [meta, list, ter, wp, wuv, wb, rp, rb, tr, wpid, tr2, bu] = await Promise.all([
     get('meta.json').then((r) => r.json()), get('buildings.json').then((r) => r.json()),
     ...['terrain.bin', 'walls_pos.bin', 'walls_uv.bin', 'walls_bid.bin', 'roofs_pos.bin', 'roofs_bid.bin', 'trees.bin', 'walls_pid.bin', 'trees2.bin', 'bushes.bin'].map((n) => get(n).then((r) => r.arrayBuffer())),
   ]);
@@ -292,6 +303,15 @@ async function setupLGL() {
     if (!nearest) { t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; }
     t.needsUpdate = true; res(t);
   }, undefined, rej));
+  if (AREA) {            // keep the triangles of buildings near the area, the trees and bushes inside it
+    const keepB = list.map((b) => inArea(b.c[0], b.c[1], 40));
+    const crop = (bidBuf, bufs) => { const bid = new Uint16Array(bidBuf), nT = bid.length / 3, keep = []; for (let t = 0; t < nT; t++) if (keepB[bid[t * 3]]) keep.push(t);
+      return bufs.map(([buf, T, w]) => { const a = new T(buf), o = new T(keep.length * 3 * w); keep.forEach((t, j) => o.set(a.subarray(t * 3 * w, t * 3 * w + 3 * w), j * 3 * w)); return o.buffer; }); };
+    [wp, wuv, wb, wpid] = crop(wb, [[wp, Float32Array, 3], [wuv, Float32Array, 2], [wb, Uint16Array, 1], [wpid, Uint32Array, 1]]);
+    [rp, rb] = crop(rb, [[rp, Float32Array, 3], [rb, Uint16Array, 1]]);
+    const pts = (buf, S) => { const a = new Float32Array(buf), o = []; for (let i = 0; i < a.length; i += S) if (inArea(a[i], a[i + 2])) for (let q = 0; q < S; q++) o.push(a[i + q]); return new Float32Array(o).buffer; };
+    tr = pts(tr, 5); tr2 = pts(tr2, 9); bu = pts(bu, 7);
+  }
   LT('fetch data');
   const [vegTex, vegColTex, surfTex] = await Promise.all([loadTex('veg.png', true), loadTex('vegcol.jpg', false), loadTex('surf.png', true)]);
   LT('veg textures');
@@ -303,8 +323,10 @@ async function setupLGL() {
   prepStreams();                                                                         // stream courses + footbridges where paths cross
   setupTunnels(meta);                                                                    // underpasses: carve the passage, lid on top
   flattenRoads(meta);                                                                    // level the ground under every road
+  smoothRoadBed(meta);                                                                   // even out junction patchwork
   carveStreams(meta);                                                                    // stream beds (roads on top stay: culverts)
   setupGarage(meta);                                                                     // Tiefgarage Marktplatz: decks + open ramps
+  finishLids();                                                                          // underpass tops meet the final ground
   LT('water beds');
   LGL = { meta, list, trees: new Float32Array(tr) };
   { // exact twins in the LoD2 data (centre within 0.3 m, same height): the second copy z-fought with the first - hidden like a replaced building
@@ -671,15 +693,21 @@ function buildMarktplatz() {
   scene.add(g); MARKT.group = g;
   if (!QS.has('nomarket')) buildMarket(inP);
 }
-// ---- Tiefgarage Marktplatz (Oskar: a real multi-storey underground car park like the original, with its entrances near
-// the Marktstüble and next to the library). The real one has three levels (~400 bays) under the square. Here: a box
-// 84 x 32 m along the square, three decks parallel to it (the square falls ~4 m to the west, the decks too, < 4 %),
-// open ramps cut into the ground from Planiestraße (west, by the Marktstüble) and from Böblinger Straße (east, facing the
-// library), with retaining walls, railings and a concrete canopy over each portal; ramps between the decks at the west
-// end. groundAt() takes the decks for anything coming from below the square; down there collisions use the garage's own
-// walls (the city's 2D walls above are ignored) and the camera stays under the ceiling.
-const GAR = { on: false, C: [-15, 100], e: [0.946, -0.324], n: [0.324, 0.946], A0: -38, A1: 46, B: 16, s0: 0, s1: 0, H: 2.9, D1: 3.05, CL: 2.6,
-  RA: [-30, -6], ents: [], walls: [], cols: [], stats: {}, nat: new Map() };
+// ---- Tiefgarage Marktplatz (Oskar: a real multi-storey underground car park like the original). The real one has three
+// levels (~415 bays) under the square. Entrances where they really are (Google satellite + Street View, 2026-12-08):
+// west, the half-round spiral ramp off Untere Vorstadt by the Marktstüble that dives east under the Planie end of the
+// square; east, the narrow ramp from Rathausplatz down between the Galerie (Mittleres Rathaus) and the library octagon,
+// which goes on as a short tunnel under the Galerie into the east end. Here: a box 135 x 32 m along the square, three
+// decks parallel to it (the square falls to the west, the decks too); ramps between the decks at the west end. Each
+// entrance is a path (street first): an open cut with retaining walls, railings, a portal with a canopy, and (east) a
+// covered part. groundAt() takes the decks/ramps for anything coming from below; down there collisions use the garage's
+// own walls (the city's 2D walls above are ignored) and the camera stays under the ceiling.
+const GAR = { on: false, C: [-15, 100], e: [0.946, -0.324], n: [0.324, 0.946], A0: -79, A1: 56, B: 16, s0: 0, s1: 0, H: 2.9, D1: 3.05, CL: 2.6,
+  RA: [-69, -45], ents: [], walls: [], cols: [], stats: {}, nat: new Map(), bb: [0, 0, 0, 0],
+  DEF: [   // world points street first (traced on the satellite image), the portal in the box wall, covered from point `cov` on
+    { P: [[-89, 137.7], [-94.2, 137.6], [-98.1, 136.9], [-101.5, 135.6], [-103.5, 132.5], [-103.6, 129], [-102, 125.2], [-99.5, 122.8]], wall: 'A0', bc: -3.7, hw: 2.0, wi: 2.3, cov: null, island: [-98.6, 129.6], name: 'west' },   // = the OSM ramp way
+    { P: [[90.9, 66.5], [90.8, 70], [90.7, 77], [90.6, 84], [88.5, 89], [81, 91.5], [70, 91], [60.9, 89.7]], wall: 'A1', bc: 8, hw: 1.7, wi: 1.95, cov: 4, name: 'east' },
+  ] };
 function garNatH(x, z) {                                                          // the ground before the ramps were cut (for the mesh edge)
   const keep = []; for (const [k, v] of GAR.nat) { keep.push(TH[k]); TH[k] = v; }
   const y = terrH(x, z); let i = 0; for (const k of GAR.nat.keys()) TH[k] = keep[i++]; return y;
@@ -689,14 +717,30 @@ function garWorld(a, b) { return [GAR.C[0] + GAR.e[0] * a + GAR.n[0] * b, GAR.C[
 function garS(a) { return GAR.s0 + GAR.s1 * a; }                                  // lower envelope of the square above
 function garF(k, a) { return garS(a) - GAR.D1 - GAR.H * k; }                     // deck k: 0 = level -1, 1 = -2, 2 = -3
 function garHoleDeck(k, a, b) { return a > GAR.RA[0] && a < GAR.RA[1] && (k === 0 ? b > 11 : k === 1 ? b < -11 : false); }
-function garEntY(E, a) {                                                          // entrance ramp profile
-  if ((a - E.aP) * E.sd >= 0) { const t = Math.min(1, (a - E.aP) / (E.aS - E.aP)); return E.yP + (E.yS - E.yP) * t; }
-  const t = Math.min(1, (E.aP - a) / (E.aP - E.aE)); return E.yP + (garF(0, E.aE) - E.yP) * t;
+function garBB(x, z) { const b = GAR.bb; return x > b[0] && x < b[2] && z > b[1] && z < b[3]; }
+// an entrance path: nearest point -> [s (unclamped past the ends), signed d (+ = left of the way down), the plain distance]
+const garPJ = [0, 0, 0];
+function garProj(E, x, z) {
+  let best = Infinity; const P = E.P, S = E.S, n = P.length - 1;
+  for (let i = 0; i < n; i++) {
+    const ax = P[i][0], az = P[i][1], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az, L = S[i + 1] - S[i];
+    let t = ((x - ax) * dx + (z - az) * dz) / (L * L); const tc = clamp(t, i === 0 ? -Infinity : 0, i === n - 1 ? Infinity : 1);
+    const px = ax + dx * tc, pz = az + dz * tc, dd = Math.hypot(x - px, z - pz);
+    if (dd < best) { best = dd; garPJ[0] = S[i] + tc * L; garPJ[1] = ((x - ax) * -dz + (z - az) * dx) / L; garPJ[2] = dd; }
+  }
+  return garPJ;
 }
-function garLidY(E, a, b) { const u = (a - E.l0) / (E.l1 - E.l0), v = (b - E.bc + 6) / 12; return E.lid[0] * (1 - u) * (1 - v) + E.lid[1] * u * (1 - v) + E.lid[2] * (1 - u) * v + E.lid[3] * u * v; }
-function garHole(x, z, m = 4.7) {                                                          // terrain quads cut away over the open ramps
-  if (!GAR.on) return false; const [a, b] = garLocal(x, z);
-  for (const E of GAR.ents) if (Math.abs(b - E.bc) < m && a >= E.lo - (m - 4.7) && a <= E.hi + (m - 4.7)) return true;
+function garFrame(E, s) {                                                         // position and smoothed direction at s
+  const pt = (q) => { const P = E.P, S = E.S; let i = 0; while (i < P.length - 2 && S[i + 1] < q) i++; const L = S[i + 1] - S[i], t = (q - S[i]) / L; return [P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t]; };
+  const [x, z] = pt(s), [x0, z0] = pt(s - 0.8), [x1, z1] = pt(s + 0.8), l = Math.hypot(x1 - x0, z1 - z0) || 1, tx = (x1 - x0) / l, tz = (z1 - z0) / l;
+  return [x, z, -tz, tx];                                                          // point, left normal
+}
+function garRampY(E, s) { const Y = E.Y, f = clamp(s, 0, E.L) / 0.5, i = Math.min(Y.length - 2, Math.floor(f)), t = f - i; return Y[i] + (Y[i + 1] - Y[i]) * t; }
+function garLidY(E, s, d) { const G = E.lid, fu = clamp(s - E.l0, 0, G.length - 1.001), fv = clamp(d + E.lw, 0, G[0].length - 1.001), i = Math.floor(fu), j = Math.floor(fv), u = fu - i, v = fv - j;   // 1 m grid of the natural ground
+  return G[i][j] * (1 - u) * (1 - v) + G[i + 1][j] * u * (1 - v) + G[i][j + 1] * (1 - u) * v + G[i + 1][j + 1] * u * v; }
+function garHole(x, z, m = 4.7) {                                                 // terrain quads cut away over the open ramps
+  if (!GAR.on || !garBB(x, z)) return false; const mg = m - 3.4, ex = m - 4.7;
+  for (const E of GAR.ents) { const [s, d] = garProj(E, x, z); if (s >= -ex && s <= E.sOpen + ex && Math.abs(d) < E.wi + mg) return true; }
   return false;
 }
 function garFloor(a, b, from) {
@@ -705,19 +749,24 @@ function garFloor(a, b, from) {
   if (a >= GAR.RA[0] && a <= GAR.RA[1]) { const t = (a - GAR.RA[0]) / (GAR.RA[1] - GAR.RA[0]);
     if (b > 11) take(garF(0, GAR.RA[0]) + (garF(1, GAR.RA[1]) - garF(0, GAR.RA[0])) * t);
     if (b < -11) take(garF(1, GAR.RA[0]) + (garF(2, GAR.RA[1]) - garF(1, GAR.RA[0])) * t); }
-  for (const E of GAR.ents) if (Math.abs(b - E.bc) <= 3.4 && (a - E.aE) * E.sd >= 0 && (a - E.aP) * E.sd <= 0) take(garEntY(E, a));
   return best;
 }
 function garageAt(x, z, from) {
+  for (const E of GAR.ents) {
+    const [s, d, dd] = garProj(E, x, z);
+    if (s >= E.l0 && s <= E.l1 && Math.abs(d) <= E.lw) { const ly = garLidY(E, s, d); if (from >= ly + 1) return ly; }   // on the canopy only when coming from above it
+    if (s >= -0.2 && s <= E.L && dd <= E.wi + 0.05) { const y = garRampY(E, s); if (s <= E.sOpen || from < y + GAR.CL + 0.4) return y; }
+  }
   const [a, b] = garLocal(x, z);
-  for (const E of GAR.ents) if (a >= Math.min(E.l0, E.l1) && a <= Math.max(E.l0, E.l1) && Math.abs(b - E.bc) <= 6) { const ly = garLidY(E, a, b); if (from >= ly + 1) return ly; }   // on the canopy only when coming from above it (a car under it has from ~ its underside)
   if (a < GAR.A0 || a > GAR.A1 || Math.abs(b) > GAR.B) return null;
   if (from >= garS(a) + 0.2) return null;
   const f = garFloor(a, b, from); return f > -1e9 ? f : garF(2, a);
 }
+function garTunnel(x, z) { for (const E of GAR.ents) { if (E.sOpen >= E.L) continue; const [s, , dd] = garProj(E, x, z); if (s > E.sOpen - 0.2 && s <= E.L + 0.2 && dd < E.wi + 0.4) return [E, s]; } return null; }
 function garIn(x, z, y) {
-  if (!GAR.on || y === undefined || Math.abs(x - GAR.C[0]) > 70 || Math.abs(z - GAR.C[1]) > 70) return false;
-  const [a, b] = garLocal(x, z); return a >= GAR.A0 && a <= GAR.A1 && Math.abs(b) <= GAR.B && y < garS(a) - 0.3;
+  if (!GAR.on || y === undefined || !garBB(x, z)) return false;
+  const [a, b] = garLocal(x, z); if (a >= GAR.A0 && a <= GAR.A1 && Math.abs(b) <= GAR.B && y < garS(a) - 0.3) return true;
+  const T = garTunnel(x, z); return !!T && y < garRampY(T[0], T[1]) + GAR.CL + 0.3;
 }
 const garRes = { x: 0, z: 0, nx: 0, nz: 0, hit: false, seg: true, tree: -1 };
 function garCollide(x, z, r, y) {                                                // the garage's own walls, columns and parked cars at this level
@@ -738,15 +787,20 @@ function garCollide(x, z, r, y) {                                               
   return garRes;
 }
 function garCam(px, pz, py, cx, cz, cy) {                                       // keep the chase camera inside the garage
-  let [a, b] = garLocal(cx, cz); const [pa, pb] = garLocal(px, pz);
-  const inPortal = GAR.ents.some((E) => Math.abs(b - E.bc) < 3 && (a - E.aP) * E.sd > -0.5);
-  if (!inPortal) a = clamp(a, GAR.A0 + 0.5, GAR.A1 - 0.5);
-  b = clamp(b, -GAR.B + 0.5, GAR.B - 0.5);
+  for (const E of GAR.ents) {                                                    // in an entrance: inside its walls, under the tunnel roof
+    const [s, d, dd] = garProj(E, cx, cz);
+    if (s < -0.5 || s > E.L + 0.3 || dd > E.wi + 1.2) continue;
+    const [fx, fz, nx, nz] = garFrame(E, clamp(s, 0, E.L)), dc = clamp(d, -E.wi + 0.3, E.wi - 0.3);
+    const y = s > E.sOpen - 0.5 ? Math.min(cy, garRampY(E, s) + GAR.CL - 0.25) : cy;
+    return [fx + nx * dc, y, fz + nz * dc];
+  }
+  let [a, b] = garLocal(cx, cz); const [pa] = garLocal(px, pz);
+  a = clamp(a, GAR.A0 + 0.5, GAR.A1 - 0.5); b = clamp(b, -GAR.B + 0.5, GAR.B - 0.5);
   const k = clamp(Math.floor((garF(0, pa) - py) / GAR.H + 0.15), 0, 2);
   const ceil = garF(k, a) + GAR.CL - 0.3;
   const [x, z] = garWorld(a, b); return [x, Math.min(cy, ceil), z];
 }
-// before the terrain mesh: fit the decks to the square, carve the open ramps into the 1 m grid
+// before the terrain mesh: fit the decks to the square, lay out the entrance paths, carve the open cuts into the 1 m grid
 function setupGarage(meta) {
   if (QS.has('nogarage') || !REAL) return;
   const W = meta.W, H = meta.H, ox = meta.E0 - meta.EMIN - 0.5, oz = meta.NMAX - meta.N0 - 0.5;
@@ -756,26 +810,43 @@ function setupGarage(meta) {
   const s1 = P.reduce((s, p) => s + (p[0] - ma) * (p[1] - my), 0) / P.reduce((s, p) => s + (p[0] - ma) ** 2, 0);
   GAR.s1 = s1; GAR.s0 = my - s1 * ma; let over = 0; for (const [a, m] of P) over = Math.max(over, garS(a) - m); GAR.s0 -= over;
   GAR.on = true;
-  // west: from Planiestraße (its kerb at a ~ -57), onto the north aisle, portal in the west wall; east: from Böblinger Straße (kerb ~ 71)
-  for (const [bc, aS, sd] of [[-8, -55.5, -1], [0, 70, 1]]) {
-    const aP = sd < 0 ? GAR.A0 : GAR.A1, aE = aP - sd * 5;
-    const E = { bc, aS, aP, aE, sd, yS: th(aS, bc), yP: garS(aP) - 2.5, lo: Math.min(aS, aP - sd * 3), hi: Math.max(aS, aP - sd * 3), l0: aP + sd * 0.4, l1: aP - sd * 6.5 };
-    E.lid = [th(E.l0, bc - 6), th(E.l1, bc - 6), th(E.l0, bc + 6), th(E.l1, bc + 6)].map((y) => y + 0.1);
-    { const mx = Math.max(...E.lid); E.lid = E.lid.map((y) => Math.max(y, mx - 0.35)); }
-    // retaining-wall tops: the natural ground beside the cut (before carving), running max, smoothed
-    E.st = []; for (let a = Math.min(aS, aP); a <= Math.max(aS, aP) + 0.01; a += 1) { const t = []; for (const s of [-1, 1]) { let m = -Infinity; for (let o = 3.6; o <= 6.2; o += 0.65) m = Math.max(m, th(a, bc + s * o)); t.push(m + 0.12); } E.st.push([a, t[0], t[1]]); }
-    for (const q of [1, 2]) { const v = E.st.map((s) => s[q]), mx = v.map((_, i) => Math.max(...v.slice(Math.max(0, i - 2), i + 3))); E.st.forEach((s, i) => { const w = mx.slice(Math.max(0, i - 2), i + 3); s[q] = w.reduce((x, y) => x + y, 0) / w.length; }); }
+  let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity; const grow = (x, z) => { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); bz0 = Math.min(bz0, z); bz1 = Math.max(bz1, z); };
+  for (const a of [GAR.A0, GAR.A1]) for (const b of [-GAR.B, GAR.B]) grow(...garWorld(a, b));
+  for (const D of GAR.DEF) {
+    const aW = D.wall === 'A0' ? GAR.A0 : GAR.A1, sd = D.wall === 'A0' ? -1 : 1;   // the last metres square to the wall
+    const E = { ...D, P: [...D.P, garWorld(aW + sd * 3, D.bc), garWorld(aW, D.bc)], aW, sd };
+    E.S = [0]; for (let i = 1; i < E.P.length; i++) E.S.push(E.S[i - 1] + Math.hypot(E.P[i][0] - E.P[i - 1][0], E.P[i][1] - E.P[i - 1][1]));
+    E.L = E.S[E.S.length - 1]; E.sOpen = D.cov == null ? E.L : E.S[D.cov];
+    const g = (s, o = 0) => { const [x, z, nx, nz] = garFrame(E, s); return terrH(x + nx * o, z + nz * o); };
+    // the profile: street level at the start, deck -1 at the wall; under cover never higher than the ground allows
+    const N = Math.ceil(E.L / 0.5), y0 = g(0), y1 = garF(0, aW), Y = [];
+    for (let i = 0; i <= N + 1; i++) { const s = Math.min(E.L, i * 0.5); let y = y0 + (y1 - y0) * s / E.L; if (s > E.sOpen - 1) y = Math.min(y, g(s) - GAR.CL - 0.5); Y.push(y); }
+    Y[0] = y0; for (let i = 1; i < Y.length; i++) Y[i] = Math.min(Y[i], Y[i - 1]);
+    for (let i = Y.length - 2; i >= 0; i--) Y[i] = Math.min(Y[i], Y[i + 1] + 0.5 * 0.16);   // no steeper than 16 %
+    Y[0] = Math.max(Y[0], y0 - 0.05); E.Y = Y; let mx = 0; for (let i = 1; i < Y.length; i++) mx = Math.max(mx, (Y[i - 1] - Y[i]) / 0.5);
+    // the canopy over the portal (open end): 0.4 m out, 6.5 m in, as wide as the copings
+    E.lw = E.wi + 2.7; E.l0 = E.sOpen - 0.4; E.l1 = E.sOpen + 3.6; E.yP = garRampY(E, E.sOpen);
+    const lidAt = (s, d) => { const [x, z, nx, nz] = garFrame(E, Math.min(s, E.L)), [tx, tz] = [nz, -nx], over = Math.max(0, s - E.L); return terrH(x + nx * d + tx * over, z + nz * d + tz * over); };
+    E.lid = []; for (let s = E.l0; s <= E.l1 + 0.01; s += 1) { const row = []; for (let d = -E.lw; d <= E.lw + 0.01; d += 1) row.push(lidAt(s, d) + 0.06); E.lid.push(row); }
+    // retaining-wall tops: the natural ground beside the cut, running max, smoothed (inner side of a tight bend: close in)
+    E.st = []; for (let s = 0; s <= E.sOpen + 0.01; s += 1) { const t = []; for (const sg of [-1, 1]) { let m = -Infinity; for (let o = E.wi + 0.2; o <= E.wi + 1.6; o += 0.35) m = Math.max(m, g(s, sg * o)); t.push(m + 0.12); } E.st.push([s, t[0], t[1]]); }
+    for (const q of [1, 2]) { const v = E.st.map((s) => s[q]), m = v.map((_, i) => Math.max(...v.slice(Math.max(0, i - 2), i + 3))); E.st.forEach((s, i) => { const w = m.slice(Math.max(0, i - 2), i + 3); s[q] = w.reduce((x, y) => x + y, 0) / w.length; }); }
+    E.stats = { L: +E.L.toFixed(1), open: +E.sOpen.toFixed(1), y0: +y0.toFixed(2), y1: +y1.toFixed(2), maxSlope: +mx.toFixed(3) };
     GAR.ents.push(E);
-    const [x0, z0] = garWorld(E.lo, bc - 4), [x1, z1] = garWorld(E.hi, bc + 4), [x2, z2] = garWorld(E.lo, bc + 4), [x3, z3] = garWorld(E.hi, bc - 4);
-    const bx0 = Math.min(x0, x1, x2, x3), bx1 = Math.max(x0, x1, x2, x3), bz0 = Math.min(z0, z1, z2, z3), bz1 = Math.max(z0, z1, z2, z3);
-    if (!SURFOFF) SURFOFF = new Uint8Array(W * H);
-    for (let j = Math.max(0, Math.floor(bz0 + oz)); j <= Math.min(H - 1, Math.ceil(bz1 + oz)); j++)
-      for (let i = Math.max(0, Math.floor(bx0 + ox)); i <= Math.min(W - 1, Math.ceil(bx1 + ox)); i++) {
-        const [a, b] = garLocal(i - ox, j - oz); if (Math.abs(b - bc) > 3.45 || a < E.lo - 0.5 || a > E.hi + 0.5) continue;
-        const k = j * W + i; if (!GAR.nat.has(k)) GAR.nat.set(k, TH[k]); TH[k] = garEntY(E, clamp(a, E.lo, E.hi)) - 0.03; CUTCELLS.add(k); SURFOFF[k] = 3;
+    for (const [x, z] of E.P) grow(x, z);
+  }
+  GAR.bb = [bx0 - 12, bz0 - 12, bx1 + 12, bz1 + 12];
+  // carve the open cuts (after all paths exist: g() above read the natural ground)
+  if (!SURFOFF) SURFOFF = new Uint8Array(W * H);
+  for (const E of GAR.ents) {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let s = 0; s <= E.sOpen; s += 0.5) { const [x, z] = garFrame(E, s); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    for (let j = Math.max(0, Math.floor(z0 - 4 + oz)); j <= Math.min(H - 1, Math.ceil(z1 + 4 + oz)); j++)
+      for (let i = Math.max(0, Math.floor(x0 - 4 + ox)); i <= Math.min(W - 1, Math.ceil(x1 + 4 + ox)); i++) {
+        const [s, d] = garProj(E, i - ox, j - oz); if (Math.abs(d) > E.wi + 0.05 || s < -0.5 || s > E.sOpen + 0.5) continue;
+        const k = j * W + i; if (!GAR.nat.has(k)) GAR.nat.set(k, TH[k]); TH[k] = garRampY(E, clamp(s, 0, E.sOpen)) - 0.03; CUTCELLS.add(k); SURFOFF[k] = 3;
       }
   }
-  GAR.stats.fit = [+GAR.s0.toFixed(2), +GAR.s1.toFixed(4), +over.toFixed(2)];
+  GAR.stats.fit = [+GAR.s0.toFixed(2), +GAR.s1.toFixed(4), +over.toFixed(2)]; GAR.stats.ents = GAR.ents.map((E) => E.stats);
 }
 // meshes, walls, signs, parked cars (after the city's wall grid exists: the channel walls are city walls up on the square)
 function buildGarage() {
@@ -806,12 +877,12 @@ function buildGarage() {
     // perimeter walls, the level's colour as a band; west / east portals on level -1
     const band = (G, a0, b0, a1, b1) => { wallQ(G, a0, b0, a1, b1, (a) => yf(a) - 0.32, (a) => yf(a) + 0.12, DARK); wallQ(G, a0, b0, a1, b1, (a) => yf(a) + 0.12, (a) => yf(a) + 1.15, lit((b0 + b1) / 2, CW)); wallQ(G, a0, b0, a1, b1, (a) => yf(a) + 1.15, (a) => yf(a) + 1.55, col); wallQ(G, a0, b0, a1, b1, (a) => yf(a) + 1.55, yc, lit((b0 + b1) / 2, CW)); };
     band(IN, A0, -B, A1, -B); band(IN, A0, B, A1, B);
-    for (const [aa, E] of [[A0, GAR.ents[0]], [A1, GAR.ents[1]]]) {
-      if (k === 0) { band(IN, aa, -B, aa, E.bc - 3.4); band(IN, aa, E.bc + 3.4, aa, B); wallQ(IN, aa, E.bc - 3.4, aa, E.bc + 3.4, yf, () => E.yP, DARK); }
+    for (const E of GAR.ents) { const aa = E.aW;
+      if (k === 0) { band(IN, aa, -B, aa, E.bc - E.wi); band(IN, aa, E.bc + E.wi, aa, B); }
       else band(IN, aa, -B, aa, B);
     }
     // columns: 0.45 m square, every 7.5 m on the aisle edges, a level band
-    for (let a = -26.25; a < A1 - 4; a += 7.5) for (const b of [-5, 5]) {
+    for (let a = GAR.RA[0] + 3.75; a < A1 - 4; a += 7.5) for (const b of [-5, 5]) {
       const h = 0.225; const cs = [[a - h, b - h], [a + h, b - h], [a + h, b + h], [a - h, b + h]];
       for (let i = 0; i < 4; i++) { const [p, q] = cs[i], [r, s] = cs[(i + 1) % 4];
         wallQ(IN, p, q, r, s, yf, (x) => yf(x) + 1.15, lit(b, CP)); wallQ(IN, p, q, r, s, (x) => yf(x) + 1.15, (x) => yf(x) + 1.55, col); wallQ(IN, p, q, r, s, (x) => yf(x) + 1.55, yc, lit(b, CP)); }
@@ -823,12 +894,12 @@ function buildGarage() {
     const rows = [[-16, -11, k === 0 ? GAR.RA[0] : GAR.RA[1] + (k === 2 ? 5 : 0)], [-5, 5, GAR.RA[0]], [11, 16, k === 2 ? GAR.RA[0] : GAR.RA[1] + (k === 1 ? 5 : 0)]];   // none under a ramp, none where one lands
     GAR.bays = GAR.bays || [];
     for (const [b0, b1, aStart] of rows) {
-      for (let a = aStart; a <= 38.01; a += 2.5) line(a, b0, a, b1, 0.12, WHITE);
-      if (b0 === -5) line(aStart, 0, 38, 0, 0.12, WHITE);
-      for (let a = aStart; a < 37.99; a += 2.5) { if (b0 === -5) { GAR.bays.push([k, a + 1.25, -2.5, 1]); GAR.bays.push([k, a + 1.25, 2.5, -1]); } else GAR.bays.push([k, a + 1.25, (b0 + b1) / 2, b0 < 0 ? -1 : 1]); }
+      for (let a = aStart; a <= A1 - 7.99; a += 2.5) line(a, b0, a, b1, 0.12, WHITE);
+      if (b0 === -5) line(aStart, 0, A1 - 8, 0, 0.12, WHITE);
+      for (let a = aStart; a < A1 - 8.01; a += 2.5) { if (b0 === -5) { GAR.bays.push([k, a + 1.25, -2.5, 1]); GAR.bays.push([k, a + 1.25, 2.5, -1]); } else GAR.bays.push([k, a + 1.25, (b0 + b1) / 2, b0 < 0 ? -1 : 1]); }
     }
     // aisle arrows (one-way loop: east along the north aisle, west along the south one)
-    for (let a = -22; a < 40; a += 15) for (const [b, d] of [[-8, 1], [8, -1]]) {
+    for (let a = GAR.RA[0] + 8; a < A1 - 6; a += 15) for (const [b, d] of [[-8, 1], [8, -1]]) {
       const t = a + d * 1.2; tri(IN, L(t + d * 0.9, b, yf(t) + 0.02), L(t, b - 0.55, yf(t) + 0.02), L(t, b + 0.55, yf(t) + 0.02), WHITE);
       line(a - d * 1.2, b, t, b, 0.3, WHITE);
     }
@@ -857,55 +928,59 @@ function buildGarage() {
   // perimeter collision walls, with the portals open on level -1
   const FULL = [-0.6, 2.6];
   GAR.walls.push([A0, -B, A1, -B, ...FULL], [A0, B, A1, B, ...FULL]);
-  for (const [aa, E] of [[A0, GAR.ents[0]], [A1, GAR.ents[1]]]) {
-    GAR.walls.push([aa, -B, aa, E.bc - 3.4, ...FULL], [aa, E.bc + 3.4, aa, B, ...FULL], [aa, E.bc - 3.4, aa, E.bc + 3.4, 0.45, 2.6]);
+  for (const E of GAR.ents) { const aa = E.aW;
+    GAR.walls.push([aa, -B, aa, E.bc - E.wi, ...FULL], [aa, E.bc + E.wi, aa, B, ...FULL], [aa, E.bc - E.wi, aa, E.bc + E.wi, 0.45, 2.6]);
   }
-  // ---- outside: the open ramps
+  // ---- outside: the entrance paths (open cut, portal, canopy) and the covered tunnel of the east one
   const ASP = lin('#4b4c4f'), CON = lin('#a5a29b'), COP = lin('#bdb9b0'), RAIL = lin('#565b61');
   for (const E of GAR.ents) {
-    const bc = E.bc, aLo = Math.min(E.aS, E.aE) - (E.sd > 0 ? 0 : 1.5), aHi = Math.max(E.aS, E.aE) + (E.sd > 0 ? 1.5 : 0);
-    const yr = (a) => garEntY(E, clamp(a, Math.min(E.aS, E.aE), Math.max(E.aS, E.aE))) + 0.03;
-    for (let a = aLo; a < aHi - 1e-6; a += 1) { const a2 = Math.min(aHi, a + 1);
-      const g = (Math.round(a) % 2) ? ASP : ASP.map((v) => v * 0.96);
-      quad(OUT, L(a, bc - 3.4, yr(a)), L(a2, bc - 3.4, yr(a2)), L(a2, bc + 3.4, yr(a2)), L(a, bc + 3.4, yr(a)), g);
-      quad(OUT, L(a, bc - 0.06, yr(a) + 0.01), L(a2, bc - 0.06, yr(a2) + 0.01), L(a2, bc + 0.06, yr(a2) + 0.01), L(a, bc + 0.06, yr(a) + 0.01), (Math.floor(a / 3) % 2) ? WHITE : ASP);   // dashed centre line
-    }
-    // the street end: an apron at street level closes the jagged mesh edge where the ramp meets the road at an angle
-    for (let a = E.aS + E.sd * 4; (a - E.aS) * E.sd > 1e-6; a -= E.sd) for (let b = bc - 6.2; b < bc + 6.2 - 1e-6; b += 1) {
-      const pt = (aa, bb) => { const [x, z] = garWorld(aa, bb); return [x, garNatH(x, z) + 0.02, z]; };
-      quad(OUT, pt(a, b), pt(a - E.sd, b), pt(a - E.sd, b + 1), pt(a, b + 1), lin('#6f7073'));
-    }
-    for (let a = E.aS; (a - E.aS) * E.sd > -2.5; a -= E.sd) for (const b of [bc - 6.2, bc - 5.2, bc - 4.2, bc + 3.4, bc + 4.4, bc + 5.4]) {   // and beside the first metres of the wall, under the coping
-      const pt = (aa, bb) => { const [x, z] = garWorld(aa, bb); return [x, garNatH(x, z) + 0.02, z]; };
-      quad(OUT, pt(a, b), pt(a - E.sd, b), pt(a - E.sd, b + 0.8), pt(a, b + 0.8), lin('#6f7073'));
-    }
-    // retaining walls + coping + railing along the open part
-    const st = E.st, top = (s, a) => { let i = 0; while (i < st.length - 2 && st[i + 1][0] < a) i++; const [p, q] = [st[i], st[i + 1]], t = clamp((a - p[0]) / (q[0] - p[0]), 0, 1); return p[s] + (q[s] - p[s]) * t; };
-    const a0 = Math.min(E.aS, E.aP), a1 = Math.max(E.aS, E.aP);
-    for (const [s, si] of [[-1, 1], [1, 2]]) {
-      const bi = bc + s * 3.4, bo = bc + s * 3.75, be = bc + s * 6.0;
-      for (let a = a0; a < a1 - 1e-6; a += 1) { const a2 = Math.min(a1, a + 1), t0 = top(si, a), t1 = top(si, a2);
-        quad(OUT, L(a, bi, yr(a) - 0.2), L(a2, bi, yr(a2) - 0.2), L(a2, bi, t1), L(a, bi, t0), CON);
-        quad(OUT, L(a, bi, t0), L(a2, bi, t1), L(a2, be, t1), L(a, be, t0), COP);
-        quad(OUT, L(a, be, t0), L(a2, be, t1), L(a2, be, t1 - 0.5), L(a, be, t0 - 0.5), CON);
-        // railing where the drop is real
-        if (t0 - yr(a) > 0.8) { const rb = bc + s * 3.6, rw = 0.035;
-          for (const [h, w] of [[1.0, 0.05], [0.5, 0.03]]) quad(OUT, L(a, rb, t0 + h), L(a2, rb, t1 + h), L(a2, rb, t1 + h - w), L(a, rb, t0 + h - w), RAIL);
-          quad(OUT, L(a - rw, rb, t0), L(a + rw, rb, t0), L(a + rw, rb, t0 + 1.0), L(a - rw, rb, t0 + 1.0), RAIL); }
+    const F = (s, d, y) => { const [x, z, nx, nz] = garFrame(E, s); return [x + nx * d, y, z + nz * d]; };
+    const yr = (s) => garRampY(E, s) + 0.03, wi = E.wi;
+    const segs = (s0, s1, f) => { for (let s = s0; s < s1 - 1e-6; s += 1) f(s, Math.min(s1, s + 1)); };
+    segs(0, E.L, (s, s2) => { const g = (Math.round(s) % 2) ? ASP : ASP.map((v) => v * 0.96); quad(s < E.sOpen ? OUT : IN, F(s, -wi, yr(s)), F(s2, -wi, yr(s2)), F(s2, wi, yr(s2)), F(s, wi, yr(s)), s < E.sOpen ? g : lit(0, CF)); });
+    segs(0, E.sOpen, (s, s2) => { for (const sg of [-1, 1]) { const d = sg * (E.hw - 0.05); quad(OUT, F(s, d - 0.06, yr(s) + 0.01), F(s2, d - 0.06, yr(s2) + 0.01), F(s2, d + 0.06, yr(s2) + 0.01), F(s, d + 0.06, yr(s) + 0.01), WHITE); } });   // edge lines
+    // the street end: an apron at street level closes the mesh edge where the ramp meets the road
+    const nat = (s, d) => { const p = F(s, d, 0); return [p[0], garNatH(p[0], p[2]) + 0.02, p[2]]; }, AW = wi + 2.9;
+    for (let s = -4; s < 0; s += 1) for (let d = -AW; d < AW - 1e-6; d += 1) { const d2 = Math.min(AW, d + 1); quad(OUT, nat(s, d), nat(s + 1, d), nat(s + 1, d2), nat(s, d2), lin('#6f7073')); }
+    // retaining walls + coping + railing along the open part (the inner side of a tight bend keeps a narrow coping, the island fills the rest)
+    const st = E.st, top = (q, s) => { let i = 0; while (i < st.length - 2 && st[i + 1][0] < s) i++; const p = st[i], r = st[i + 1] || p, t = clamp((s - p[0]) / ((r[0] - p[0]) || 1), 0, 1); return p[q] + (r[q] - p[q]) * t; };
+    const isg = E.island ? (Math.sign(garProj(E, E.island[0], E.island[1])[1]) || 1) : 0;
+    for (const [sg, q] of [[-1, 1], [1, 2]]) {
+      const cw = sg === isg ? 0.45 : 2.6;
+      segs(0, E.sOpen, (s, s2) => { const t0 = top(q, s), t1 = top(q, s2), bi = sg * wi, be = sg * (wi + cw);
+        quad(OUT, F(s, bi, yr(s) - 0.2), F(s2, bi, yr(s2) - 0.2), F(s2, bi, t1), F(s, bi, t0), CON);
+        quad(OUT, F(s, bi, t0), F(s2, bi, t1), F(s2, be, t1), F(s, be, t0), COP);
+        quad(OUT, F(s, be, t0), F(s2, be, t1), F(s2, be, t1 - 0.5), F(s, be, t0 - 0.5), CON);
+        if (t0 - yr(s) > 0.8) { const rb = sg * (wi + 0.2);
+          for (const [h, w] of [[1.0, 0.05], [0.5, 0.03]]) quad(OUT, F(s, rb, t0 + h), F(s2, rb, t1 + h), F(s2, rb, t1 + h - w), F(s, rb, t0 + h - w), RAIL);
+          quad(OUT, F(s - 0.035, rb, t0), F(s + 0.035, rb, t0), F(s + 0.035, rb, t0 + 1.0), F(s - 0.035, rb, t0 + 1.0), RAIL); }
+        const a = F(s, sg * (wi + 0.15), 0), b = F(s2, sg * (wi + 0.15), 0); SEGTAG = 'garage'; addSeg(a[0], a[2], b[0], b[2]);
+      });
+      if (sg === isg) {                                                           // the island inside the bend: paving at the coping height
+        const [cx, cz] = E.island, cy = garNatH(cx, cz) + 0.05, ISL = lin('#8e8a82');
+        segs(0, E.sOpen, (s, s2) => { const p = F(s, sg * (wi + cw), top(q, s)), r = F(s2, sg * (wi + cw), top(q, s2)); if (Math.hypot(p[0] - cx, p[2] - cz) > 6.5) return; tri(OUT, [cx, Math.max(cy, (p[1] + r[1]) / 2 - 0.05), cz], p, r, ISL); });
       }
-      const [wx0, wz0] = garWorld(a0, bc + s * 3.55), [wx1, wz1] = garWorld(a1, bc + s * 3.55); addSeg(wx0, wz0, wx1, wz1);
     }
-    // canopy over the portal (the lid), its face with the lintel, the clearance bar
-    const lid = (a, b) => garLidY(E, a, b), lc0 = Math.min(E.l0, E.l1), lc1 = Math.max(E.l0, E.l1);
-    for (let a = lc0; a < lc1 - 1e-6; a += 1) for (let b = bc - 6; b < bc + 6 - 1e-6; b += 1) quad(OUT, L(a, b, lid(a, b)), L(a + 1, b, lid(a + 1, b)), L(a + 1, b + 1, lid(a + 1, b + 1)), L(a, b + 1, lid(a, b + 1)), COP);
-    const af = E.l0, cTop = garS(E.aP) - 0.45;
-    quad(OUT, L(af, bc - 6, cTop), L(af, bc + 6, cTop), L(af, bc + 6, lid(af, bc + 6)), L(af, bc - 6, lid(af, bc - 6)), CON);
-    for (const s of [-1, 1]) quad(OUT, L(af, bc + s * 3.4, E.yP - 0.3), L(af, bc + s * 6, E.yP - 0.3), L(af, bc + s * 6, cTop), L(af, bc + s * 3.4, cTop), CON);
-    quad(OUT, L(af, bc - 3.4, cTop), L(E.aP, bc - 3.4, cTop), L(E.aP, bc + 3.4, cTop), L(af, bc + 3.4, cTop), CON);   // lintel soffit
-    const ab = E.aP + E.sd * 1.6, yb = E.yP + 2.0;
-    for (let i = 0; i < 8; i++) { const b = bc - 3.2 + i * 0.8; quad(OUT, L(ab, b, yb), L(ab, b + 0.8, yb), L(ab, b + 0.8, yb + 0.14), L(ab, b, yb + 0.14), i % 2 ? YEL : DARK); }
-    for (const s of [-1, 1]) { const b = bc + s * 3.1; quad(OUT, L(ab, b - 0.01, yb + 0.14), L(ab, b + 0.01, yb + 0.14), L(af, b + 0.01, cTop), L(af, b - 0.01, cTop), RAIL); }
-    E.sign = [af + E.sd * 0.02, bc, (cTop + lid(af, bc)) / 2, lid(af, bc) - cTop];
+    // the canopy over the portal, its face with the lintel, the clearance bar
+    const lidY = (s, d) => garLidY(E, s, d), sf = E.l0, LW = E.lw, cTop = E.yP + GAR.CL;
+    for (let s = E.l0; s < E.l1 - 1e-6; s += 1) for (let d = -LW; d < LW - 1e-6; d += 1) { const s2 = Math.min(E.l1, s + 1), d2 = Math.min(LW, d + 1); quad(OUT, F(s, d, lidY(s, d)), F(s2, d, lidY(s2, d)), F(s2, d2, lidY(s2, d2)), F(s, d2, lidY(s, d2)), lin('#9d988f')); }
+    quad(OUT, F(sf, -LW, cTop), F(sf, LW, cTop), F(sf, LW, lidY(sf, LW)), F(sf, -LW, lidY(sf, -LW)), CON);
+    for (const sg of [-1, 1]) quad(OUT, F(sf, sg * wi, E.yP - 0.3), F(sf, sg * LW, E.yP - 0.3), F(sf, sg * LW, cTop), F(sf, sg * wi, cTop), CON);
+    quad(OUT, F(sf, -wi, cTop), F(E.sOpen, -wi, cTop), F(E.sOpen, wi, cTop), F(sf, wi, cTop), CON);   // lintel soffit
+    const sb = E.sOpen - 1.6, yb = garRampY(E, sb) + 2.05, bw = (2 * wi - 0.2) / 8;
+    for (let i = 0; i < 8; i++) { const d = -wi + 0.1 + i * bw; quad(OUT, F(sb, d, yb), F(sb, d + bw, yb), F(sb, d + bw, yb + 0.14), F(sb, d, yb + 0.14), i % 2 ? YEL : DARK); }
+    for (const sg of [-1, 1]) { const d = sg * (wi - 0.3); quad(OUT, F(sb, d - 0.01, yb + 0.14), F(sb, d + 0.01, yb + 0.14), F(sf, d + 0.01, cTop), F(sf, d - 0.01, cTop), RAIL); }
+    E.sign = [sf, cTop, lidY(sf, 0)];
+    // the covered part: walls, ceiling, lamps; its walls are garage walls for collisions (any height band on the ramp)
+    if (E.sOpen < E.L) {
+      segs(E.sOpen, E.L, (s, s2) => {
+        for (const sg of [-1, 1]) { quad(IN, F(s, sg * wi, yr(s) - 0.15), F(s2, sg * wi, yr(s2) - 0.15), F(s2, sg * wi, yr(s2) + GAR.CL), F(s, sg * wi, yr(s) + GAR.CL), lit(0, CW));
+          quad(IN, F(s, sg * (wi - 0.01), yr(s) + 1.15), F(s2, sg * (wi - 0.01), yr(s2) + 1.15), F(s2, sg * (wi - 0.01), yr(s2) + 1.55), F(s, sg * (wi - 0.01), yr(s) + 1.55), LV[0]);
+          const a = F(s, sg * wi, 0), b = F(s2, sg * wi, 0), [a0, b0] = garLocal(a[0], a[2]), [a1, b1] = garLocal(b[0], b[2]); GAR.walls.push([a0, b0, a1, b1, -4, 0.6]); }
+        quad(IN, F(s, -wi, yr(s) + GAR.CL), F(s2, -wi, yr(s2) + GAR.CL), F(s2, wi, yr(s2) + GAR.CL), F(s, wi, yr(s) + GAR.CL), CC);
+      });
+      for (let s = E.sOpen + 2; s < E.L - 1; s += 5) { const y = yr(s) + GAR.CL - 0.06; quad(LAMP, F(s - 0.65, -0.09, y), F(s + 0.65, -0.09, y), F(s + 0.65, 0.09, y), F(s - 0.65, 0.09, y), [1, 1, 1]); }
+    }
   }
   const geo = (G) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(G.c, 3)); g.computeVertexNormals(); return g; };
   const inner = new THREE.Group(); inner.name = 'tiefgarage';
@@ -920,19 +995,19 @@ function buildGarage() {
   for (let k = 0; k < 3; k++) {
     const t = signTex(256, 256, (g, w, h) => { g.fillStyle = '#' + new THREE.Color(...LV[k]).getHexString(); g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 150px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('-' + (k + 1), w / 2, h / 2 + 8); });
     for (const [a, b, ry] of [[A0 + 0.02, 0, yawE], [A1 - 0.02, -9, yawE + Math.PI], [12, -15.98, yawE - Math.PI / 2], [12, 15.98, yawE + Math.PI / 2]]) { const [x, z] = garWorld(a, b); inner.add(plane(t, 1.6, 1.6, x, garF(k, a) + 1.85, z, ry)); }
-    for (let a = -26.25; a < A1 - 4; a += 15) for (const b of [-5.24, 5.24]) { const [x, z] = garWorld(a, b); inner.add(plane(t, 0.42, 0.42, x, garF(k, a) + 1.35, z, yawE + (b < 0 ? Math.PI / 2 : -Math.PI / 2))); }
+    for (let a = GAR.RA[0] + 3.75; a < A1 - 4; a += 15) for (const b of [-5.24, 5.24]) { const [x, z] = garWorld(a, b); inner.add(plane(t, 0.42, 0.42, x, garF(k, a) + 1.35, z, yawE + (b < 0 ? Math.PI / 2 : -Math.PI / 2))); }
   }
   const exitT = signTex(512, 128, (g, w, h) => { g.fillStyle = '#1d6b3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 64px Arial'; g.textBaseline = 'middle'; g.fillText('Ausfahrt  ⬆', 30, h / 2 + 4); });
   for (let k = 0; k < 3; k++) { const a = GAR.RA[0] - 1, [x, z] = garWorld(a, k === 1 ? 13.5 : -13.5); inner.add(plane(exitT, 2.2, 0.55, x, garF(k, a) + 2.25, z, yawE + Math.PI)); }
   const portT = signTex(1024, 160, (g, w, h) => { g.fillStyle = '#e9e6df'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f5fae'; g.fillRect(14, 14, 132, 132); g.fillStyle = '#fff'; g.font = 'bold 116px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P', 80, 86); g.fillStyle = '#25282c'; g.textAlign = 'left'; g.font = 'bold 74px Arial'; g.fillText('Tiefgarage Marktplatz', 175, 86); });
   const pT = signTex(128, 128, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f5fae'; g.fillRect(6, 6, w - 12, h - 12); g.fillStyle = '#fff'; g.font = 'bold 100px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P', w / 2, h / 2 + 6); });
   for (const E of GAR.ents) {
-    const [a, b, y, hh] = E.sign, [x, z] = garWorld(a, b), sh = Math.min(0.7, hh * 0.85);
-    scene.add(plane(portT, sh * 6.4, sh, x, y, z, E.sd < 0 ? yawE + Math.PI : yawE, false));
-    const ap = E.aS - E.sd * 1.2, [px, pz] = garWorld(ap, E.bc + 4.6), gy = terrH(px, pz);
+    const [sf, cTop, ly] = E.sign, sh = Math.min(0.7, (ly - cTop) * 0.85), [x, z, nx, nz] = garFrame(E, sf - 0.02), tx = nz, tz = -nx, face = Math.atan2(-tx, -tz);
+    scene.add(plane(portT, sh * 6.4, sh, x - tx * 0.02, (cTop + ly) / 2, z - tz * 0.02, face, false));
+    const [qx, qz, qnx, qnz] = garFrame(E, -1.5), px = qx + qnx * (E.wi + 1.6), pz = qz + qnz * (E.wi + 1.6), gy = garNatH(px, pz);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 8), new THREE.MeshLambertMaterial({ color: '#7d8287' })); pole.position.set(px, gy + 1.3, pz); scene.add(pole);
-    const sg = plane(pT, 0.62, 0.62, px, gy + 2.3, pz, (E.sd < 0 ? yawE + Math.PI : yawE) + 0.5, false); scene.add(sg);
-    const sg2 = sg.clone(); sg2.rotation.y += Math.PI; sg2.position.y += 0; scene.add(sg2);
+    const sg = plane(pT, 0.62, 0.62, px, gy + 2.3, pz, face + 0.5, false); scene.add(sg);
+    const sg2 = sg.clone(); sg2.rotation.y += Math.PI; scene.add(sg2);
     addCircle(px, pz, 0.12);
   }
   // parked cars: about a third of the bays taken, more on level -1
@@ -1014,7 +1089,17 @@ function marketPeds() {
   if (near && !have) for (const [x, z, h] of [...MARKT.sellers, ...MARKT.buyers]) { const p = makePed(x, z); p.market = true; p.to = p.from = -1; p.h = h; p.speed = 0; }
   if (!near && have) for (const p of peds.filter((q) => q.market)) removePed(p);
 }
-const CEM = (window.__CEM = { graves: 0, hedges: 0 });
+const CEM = (window.__CEM = { graves: 0, hedges: 0, cells: [], lod(cam) { for (const c of this.cells) c.m.visible = Math.hypot(c.x - cam.x, c.z - cam.z) < c.far + 85; } });
+// Hedges as foliage (Oskar 2026-12-08: the cemetery hedges were "way too rudimentary... you can see in the foliage how
+// the bushes are done, that's the level of detail I expect"): every placed hedge (cemeteries, OSM barrier=hedge) gets
+// the bushes' own leaf clumps (foliage.js hedge shape, leaf cards, LODs) every 0.7 m along it; the old box shrinks to a
+// dark core so nothing shows through between the clumps.
+const HEDGEF = [];
+function hedgeRow(P, h, w) {
+  for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 0.7));
+    for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n, j = (Math.sin((ax + bx * 3 + k) * 12.9898) * 43758.5453) % 1; HEDGEF.push(ax + (bx - ax) * t, az + (bz - az) * t, h * (0.94 + 0.08 * Math.abs(j)), 2 + w * 0.55, 60 + 14 * Math.abs(j), 84 + 12 * Math.abs(j), 44); } }
+}
+function hedgeFoliage() { if (HEDGEF.length) buildBushes(scene, new Float32Array(HEDGEF), terrH); window.__hedges = HEDGEF.length / 7; HEDGEF.length = 0; }
 // ---- walls, fences, hedges, guard rails (Oskar 2026-12-08: walls and fences are missing all over, e.g. the big fence
 // round the Mercedes-Benz plant; the church misses its walls). From OSM barrier ways (raw/osm_barriers.json via
 // convert_osm.js -> CITY.barriers). Each follows the ground; it opens where it crosses a road or path (gates) and is a
@@ -1037,6 +1122,13 @@ function buildBarriers() {
         const L2 = Math.hypot(rx, rz) || 1, sin = Math.abs(den) / (L2 * (Math.hypot(sx, sz) || 1)); out.push([t, Math.min(12, hw / Math.max(0.35, sin)) / L2]); }
     return out;
   };
+  // drivable carriageways (bridges too): Oskar found a fence standing on Boeblinger Strasse; no barrier point stays on one
+  const DG = new Map();
+  for (const r of CITY.roads) { if (!r.d || r.tu) continue; const P = r.pts || toPts(r.p), hw = r.w / 2 + 0.15;
+    for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1];
+      for (let gi = Math.floor(Math.min(ax, bx) / C); gi <= Math.floor(Math.max(ax, bx) / C); gi++) for (let gj = Math.floor(Math.min(az, bz) / C); gj <= Math.floor(Math.max(az, bz) / C); gj++) { const k = key(gi, gj); if (!DG.has(k)) DG.set(k, []); DG.get(k).push([ax, az, bx, bz, hw]); } } }
+  const onRoad = (x, z) => { for (const [ax, az, bx, bz, hw] of DG.get(key(Math.floor(x / C), Math.floor(z / C))) || []) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < hw) return true; } return false; };
+  const OW = CM.E0 - CM.EMIN - 0.5, OH = CM.NMAX - CM.N0 - 0.5, inCutting = (x, z) => { const k = Math.round(z + OH) * CM.W + Math.round(x + OW); return CUTCELLS.has(k) || TUNCELLS.has(k); };
   const gy = (x, z) => terrH(x, z) + surfOff(x, z);
   // geometry accumulators
   const acc = () => ({ p: [], c: [], uv: [] }), WALL = acc(), FEN = { mesh: acc(), chain: acc(), wood: acc(), bars: acc() }, HEDGE = acc(), RAIL = acc();
@@ -1064,7 +1156,10 @@ function buildBarriers() {
       const [ax, az] = P0[i], [bx, bz] = P0[i + 1], l = Math.hypot(bx - ax, bz - az); if (l < 0.05) continue;
       const cx = crossings(ax, az, bx, bz), n = Math.max(1, Math.ceil(l / 2.5)), inGap = (t) => cx.some(([tc, g]) => Math.abs(t - tc) < g);
       for (let k = 0; k <= n; k++) { const t = k / n; if (k === 0 && i > 0) continue;
-        if (inGap(t)) { if (cur.length > 1) runs.push(cur); cur = []; BAR.gaps++; continue; }
+        const px = ax + (bx - ax) * t, pz = az + (bz - az) * t, roadB = B.k === 'guard_rail' || B.k === 'jersey_barrier';
+        // gaps: where a road or path crosses, on a carriageway, and inside an underpass cutting (its retaining walls
+        // with their railing stand there; the carved ground made these runs wobble up and down the cut)
+        if (inGap(t) || (!roadB && (onRoad(px, pz) || inCutting(px, pz))) || (GAR.on && (garHole(px, pz, 5.2) || garTunnel(px, pz)))) { if (cur.length > 1) runs.push(cur); cur = []; BAR.gaps++; continue; }
         cur.push([ax + (bx - ax) * t, az + (bz - az) * t]); }
     }
     if (cur.length > 1) runs.push(cur);
@@ -1072,7 +1167,10 @@ function buildBarriers() {
     const k = B.k, m = (B.m || '').toLowerCase();
     for (const P of runs) {
       BAR.n++;
-      const Y = P.map(([x, z]) => k === 'guard_rail' || k === 'jersey_barrier' ? spawnY(x, z) : gy(x, z));   // road barriers ride on bridge decks
+      const Y0r = P.map(([x, z]) => k === 'guard_rail' || k === 'jersey_barrier' ? spawnY(x, z) : gy(x, z));   // road barriers ride on bridge decks
+      // even line: median of 5, then a mean of 3 (a fence on a kerb or a bank edge jumped between the two levels)
+      const med = Y0r.map((_, i) => { const w = Y0r.slice(Math.max(0, i - 2), i + 3).sort((a, b) => a - b); return w[w.length >> 1]; });
+      const Y = med.map((_, i) => { const w = med.slice(Math.max(0, i - 1), i + 2); return Math.max(Y0r[i] - 0.25, w.reduce((a, b) => a + b, 0) / w.length); });
       if (k === 'wall' || k === 'city_wall' || k === 'retaining_wall') {
         const hv = 0.88 + ((Math.abs(Math.round(P[0][0] * 7 + P[0][1] * 13)) % 17) / 17) * 0.22, col = (WCOL[m] || (k === 'retaining_wall' ? WCOL.concrete : [WCOL.sandstone, WCOL.stone, WCOL.dry_stone][Math.abs(Math.round(P[0][0] + P[0][1])) % 3])).map((v) => v * hv), top = col.map((v) => Math.min(1, v * 1.12));
         let Y0 = Y.map((y) => y - 0.4), Y1;
@@ -1083,7 +1181,8 @@ function buildBarriers() {
         box(WALL, P, Y0, Y1, k === 'city_wall' ? 0.6 : 0.32, col, top);
         box(WALL, P, Y1, Y1.map((y) => y + 0.08), k === 'city_wall' ? 0.7 : 0.42, top);   // coping
       } else if (k === 'hedge') {
-        const h = B.h || 1.5; box(HEDGE, P, Y.map((y) => y - 0.1), Y.map((y) => y + h), 0.95, lin('#6f8a5a'), lin('#86a06d'));
+        // Oskar: "not just some green blocks" - a dark core (no see-through) inside a row of leaf clumps (hedgeFoliage)
+        const h = B.h || 1.5; box(HEDGE, P, Y.map((y) => y - 0.1), Y.map((y) => y + h - 0.3), 0.55, lin('#34452b'), lin('#3c4f31')); hedgeRow(P, h, 1.0);
       } else if (k === 'guard_rail') {
         for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1];
           for (const [y0, y1] of [[0.48, 0.62], [0.62, 0.76]]) pushQ(RAIL, [ax, Y[i] + y0, az], [bx, Y[i + 1] + y0, bz], [bx, Y[i + 1] + y1, bz], [ax, Y[i] + y1, az], y0 < 0.5 ? lin('#9fa3a6') : lin('#b8bcbf')); }
@@ -1099,7 +1198,7 @@ function buildBarriers() {
           if (plant) for (const yy of [h + 0.12, h + 0.24, h + 0.36]) pushQ(RAIL, [ax, Y[i] + yy, az], [bx, Y[i + 1] + yy, bz], [bx, Y[i + 1] + yy + 0.018, bz], [ax, Y[i] + yy + 0.018, az], lin('#55595c')); }
         P.forEach(([x, z], i) => POSTS.push([x, Y[i], z, h + (plant ? 0.4 : 0), kind === 'wood' ? 1 : 0]));
       } else continue;
-      if (k !== 'handrail') for (let i = 0; i < P.length - 1; i++) addSeg(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]);
+      SEGTAG = 'barrier:' + k; if (k !== 'handrail') for (let i = 0; i < P.length - 1; i++) addSeg(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]);
     }
   }
   // fence textures (alpha): welded mesh panels (anthracite), chain link (galvanised), pickets, bars
@@ -1179,8 +1278,9 @@ function buildCemeteries() {
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) * st, x = ax + dx * t + nx * 1.0, z = az + dz * t + nz * 1.0;
         if (nearWayG(x, z, 1.6) || inBld(x, z) || nearTree(x, z, 0.8)) continue;
-        const y = terrH(x, z); hedges.push([x, y + 0.8, z, st + 0.05, 1.6, 0.9, -Math.atan2(dz, dx), TOPC[(rnd() * 4) | 0]]);
-        addSeg(x - dx * st / 2, z - dz * st / 2, x + dx * st / 2, z + dz * st / 2); CEM.hedges++;
+        const y = terrH(x, z); hedges.push([x, y + 0.65, z, st + 0.05, 1.3, 0.5, -Math.atan2(dz, dx), 0x34452b]);   // dark core; the leaves: hedgeFoliage
+        hedgeRow([[x - dx * st / 2, z - dz * st / 2], [x + dx * st / 2, z + dz * st / 2]], 1.6, 0.95);
+        SEGTAG = 'cemetery'; addSeg(x - dx * st / 2, z - dz * st / 2, x + dx * st / 2, z + dz * st / 2); CEM.hedges++;
         if (rnd() < 0.06) bushes.push([x + nx * 1.3, y + 0.7, z + nz * 1.3, 1.1, 0.9, 1.1, 0, TOPC[(rnd() * 4) | 0]]);
       }
     }
@@ -1194,7 +1294,7 @@ function buildCemeteries() {
         const x = u * ux + w * vx, z = u * uz + w * vz;
         if (!inside(x, z) || edgeD(x, z) < 2.6 || nearWayG(x, z, lowHedge ? 1.1 : 1.5) || inBld(x, z) || nearTree(x, z, lowHedge ? 1.0 : 1.6)) continue;
         const y = terrH(x, z);
-        if (lowHedge) { hedges.push([x, y + 0.4, z, 1.25, 0.8, 0.6, rot, TOPC[(rnd() * 4) | 0]]); continue; }
+        if (lowHedge) { hedges.push([x, y + 0.3, z, 1.25, 0.6, 0.3, rot, 0x34452b]); hedgeRow([[x - ux * 0.6, z - uz * 0.6], [x + ux * 0.6, z + uz * 0.6]], 0.8, 0.6); continue; }
         if (rnd() < 0.12) continue;                                  // a free plot here and there
         // stone at the head (the -v end), the bed in front of it
         const sx = x - vx * 0.85, sz = z - vz * 0.85, col = STONE[(rnd() * STONE.length) | 0], cross = rnd() < 0.1;
@@ -1208,15 +1308,23 @@ function buildCemeteries() {
       }
     }
   }
-  const inst = (list, geo, mat) => {
-    if (!list.length) return null; const m = new THREE.InstancedMesh(geo, mat, list.length), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
-    list.forEach(([x, y, z, a, b, d, ry, col], i) => { q.setFromEuler(e.set(0, ry, 0)); M4.compose(pv.set(x, y, z), q, sv.set(a, b, d)); m.setMatrixAt(i, M4); m.setColorAt(i, c.setHex(col)); });
-    m.castShadow = m.receiveShadow = true; scene.add(m); return m;
+  // per 120 m cell (one city-wide InstancedMesh was 119 000 boxes drawn twice a frame, never culled: 1.4 M triangles);
+  // CEM.lod shows a cell only within `far` m; small flat things cast no shadow
+  const inst = (list, geo, mat, far = 320, cast = true) => {
+    if (!list.length) return null; const cells = new Map(), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
+    for (const it of list) { const k = Math.floor(it[0] / 120) * 1000 + Math.floor(it[2] / 120); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(it); }
+    let first = null;
+    for (const L of cells.values()) {
+      const m = new THREE.InstancedMesh(geo, mat, L.length); let cx = 0, cz = 0;
+      L.forEach(([x, y, z, a, b, d, ry, col], i) => { q.setFromEuler(e.set(0, ry, 0)); M4.compose(pv.set(x, y, z), q, sv.set(a, b, d)); m.setMatrixAt(i, M4); m.setColorAt(i, c.setHex(col)); cx += x; cz += z; });
+      m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); CEM.cells.push({ m, x: cx / L.length, z: cz / L.length, far }); first = first || m;
+    }
+    return first;
   };
   const box = new THREE.BoxGeometry(1, 1, 1);
-  inst(stones, box, new THREE.MeshLambertMaterial()); inst(beds, box, new THREE.MeshLambertMaterial()); inst(tops, box, new THREE.MeshLambertMaterial());
-  inst(hedges, box, new THREE.MeshLambertMaterial()); inst(bushes, new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ flatShading: true }));
-  const cm = inst(candles, box, new THREE.MeshBasicMaterial()); if (cm) cm.castShadow = false;
+  inst(stones, box, new THREE.MeshLambertMaterial(), 320); inst(beds, box, new THREE.MeshLambertMaterial(), 200, false); inst(tops, box, new THREE.MeshLambertMaterial(), 200, false);
+  inst(hedges, box, new THREE.MeshLambertMaterial(), 700); inst(bushes, new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), 500);
+  inst(candles, box, new THREE.MeshBasicMaterial(), 150, false);
   CEM.stones = stones.length; CEM.candles = candles.length;
 }
 // ---- Kaman Autohaus (Mahdentalstraße, next to the car wash): Oskar - "real cars on the lot, not the flat photo; usable
@@ -1456,6 +1564,21 @@ function buildCulverts() {
 // bounced or got stuck. So the terrain under every road (+ kerb) is set to the road's own profile: the centre-line
 // height, smoothed over +-6 m along the road; a 2 m band beside it blends back into the original ground. Bridges and
 // tunnels have their own decks; lakes and tunnel passages are left alone. ?noflatten = old behaviour.
+// Where several carriageways and links meet (the IKEA junction: 6 of them) each levels the ground to its own profile
+// and the cells take their average: a patchwork with 0.3-0.6 m steps every few metres (Oskar: "you can measure it").
+// Three 5x5 means over drivable cells only (neighbours that are road too) smooth it; cuttings and passages stay.
+function smoothRoadBed(meta) {
+  if (QS.has('noflatten') || !ROADMASK) return;
+  const W = meta.W, H = meta.H, t0 = performance.now(), cells = [];
+  for (let j = 2; j < H - 2; j++) for (let i = 2; i < W - 2; i++) { const k = j * W + i; if (ROADMASK[k] === 1 && !TUNCELLS.has(k) && !CUTCELLS.has(k)) cells.push(k); }
+  const ok = new Uint8Array(W * H); for (const k of cells) ok[k] = 1;
+  const nv = new Float32Array(cells.length);
+  for (let it = 0; it < 3; it++) {
+    cells.forEach((k, c) => { let a = 0, n = 0; for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const q = k + dj * W + di; if (ok[q]) { a += TH[q]; n++; } } nv[c] = a / n; });
+    cells.forEach((k, c) => { TH[k] = nv[c]; });
+  }
+  console.log('smoothRoadBed', cells.length, 'cells', Math.round(performance.now() - t0), 'ms');
+}
 function flattenRoads(meta) {
   if (QS.has('noflatten')) return;
   const t0 = performance.now(), W = meta.W, H = meta.H, ox = meta.E0 - meta.EMIN - 0.5, oz = meta.NMAX - meta.N0 - 0.5;
@@ -1551,7 +1674,13 @@ function setupTunnels(meta) {
     const floorEnd = (i, sg) => { const [ux, uz] = dirAt(i), [x, z] = P[i]; let m = terrH(x, z); for (let k = 1; k <= 10; k++) m = Math.min(m, terrH(x + ux * sg * k, z + uz * sg * k)); return m; };
     const fA = floorEnd(0, -1), fB = floorEnd(n - 1, 1), floorAt = (at) => fA + (fB - fA) * at / L;
     let clear = 1e9; for (let i = 0; i < n; i++) clear = Math.min(clear, lid[i] - floorAt(s[i]));
-    if (clear < 4) continue;                     // no real underpass in the terrain here
+    if (clear < 4) continue;
+    // Oskar: the top was bumpy (the max across the passage jumped 0.5-3 m between stations, with a dip at its edges).
+    // The top is now a surface: the natural ground just beyond each side of the cut, smoothed along the road, and a
+    // straight line across between the two sides, so it meets the ground on both sides without a step.
+    const R = hw + 3.6, side = [-1, 1].map((sd) => P.map(([x, z], i) => { const [ux, uz] = dirAt(i); let a = 0; for (const e of [-0.6, 0, 0.6]) a += terrH(x - uz * (R + e) * sd, z + ux * (R + e) * sd); return a / 3; }));
+    for (const sp of side) for (let it = 0; it < 6; it++) { const c = sp.slice(); for (let i = 1; i < n - 1; i++) sp[i] = (c[i - 1] + 2 * c[i] + c[i + 1]) / 4; }
+    for (let i = 0; i < n; i++) lid[i] = Math.min(side[0][i], side[1][i]);                     // no real underpass in the terrain here
     r.w = Math.min(r.w, 7.5);                     // two lanes, no pavements in the passage
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     let cells = 0;
@@ -1560,7 +1689,7 @@ function setupTunnels(meta) {
         const q = projPoly(P, s, i - ox, j - oz); if (q.d > hw + 2 || !q.inside) continue;
         const k = j * W + i; TH[k] = Math.min(TH[k], floorAt(q.at) - 0.05); cells++; TUNCELLS.add(k);
       }
-    const B = { r, P, s, y: lid, L, hw: hw + 2.2, lid: true, floor: [fA, fB], clear, box: [x0 - hw - 2.5, x1 + hw + 2.5, z0 - hw - 2.5, z1 + hw + 2.5] };   // lid 0.2 m wider than the cut: covers the seam
+    const B = { r, P, s, y: lid, L, hw: R - 0.1, R, side, lid: true, floor: [fA, fB], clear, box: [x0 - R, x1 + R, z0 - R, z1 + R] };   // lid reaches past the cells the carving pulls down
     LIDS.push(B);
     r.tu = 1; r.pts = P0; CITY.roads.push(r);     // drivable, on the map and in the traffic graph
     if (!SURFOFF) SURFOFF = new Uint8Array(W * H);
@@ -1665,13 +1794,26 @@ function cellClear(T, stride, S) {
 function cutClear(T, stride) {                    // drop trees / bushes that stand in an underpass or its cutting
   if (!CUTCELLS.size) return T;
   const W = CM.W, ox = CM.E0 - CM.EMIN - 0.5, oz = CM.NMAX - CM.N0 - 0.5, zi = stride === 9 ? 2 : 1, keep = [];
-  for (let o = 0; o < T.length; o += stride) { const k = Math.round(T[o + zi] + oz) * W + Math.round(T[o] + ox); if (!CUTCELLS.has(k)) for (let q = 0; q < stride; q++) keep.push(T[o + q]); }
+  for (let o = 0; o < T.length; o += stride) { const k = Math.round(T[o + zi] + oz) * W + Math.round(T[o] + ox); if (!CUTCELLS.has(k) && !(GAR.on && (garHole(T[o], T[o + zi], 6.2) || garTunnel(T[o], T[o + zi])))) for (let q = 0; q < stride; q++) keep.push(T[o + q]); }   // nor by a garage ramp
   return new Float32Array(keep);
 }
+// after every change to the ground (roads levelled, streams, garage): each lid edge takes the ground just beyond it,
+// so the top joins the ground without a step (measured with __dev: Boeblinger Strasse had 0.5-0.66 m steps there)
+function finishLids() {
+  for (const B of LIDS) { const n = B.P.length, o = B.hw + 0.35;
+    B.side = [-1, 1].map((sd) => B.P.map(([x, z], i) => { const a = B.P[Math.max(0, i - 1)], b = B.P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+      return terrH(x - uz * o * sd, z + ux * o * sd); }));
+    for (const sp of B.side) for (let it = 0; it < 2; it++) { const c = sp.slice(); for (let i = 1; i < n - 1; i++) sp[i] = (c[i - 1] + 2 * c[i] + c[i + 1]) / 4; }
+    B.R = o; for (let i = 0; i < n; i++) B.y[i] = Math.min(B.side[0][i], B.side[1][i]); }
+}
+// top of lid B at station `at`, signed offset o (left of the direction of travel < 0): straight line between the sides
+function lidSurf(B, at, o) { const a = lerpY(B.side[0], B.s, at), b = lerpY(B.side[1], B.s, at), f = Math.max(0, Math.min(1, (o + B.R) / (2 * B.R))); return a + (b - a) * f; }
+// signed offset of (x, z) from segment i of B (same sign as E(i, sd) in buildLidMeshes)
+function lidOff(B, i, x, z) { const [ax, az] = B.P[i], [bx, bz] = B.P[i + 1], l = Math.hypot(bx - ax, bz - az) || 1; return ((x - ax) * -(bz - az) + (z - az) * (bx - ax)) / l; }
 // lid height over (x, z) if it lies inside an underpass strip (for road decals crossing on top), else -Infinity
 function lidAt(x, z) {
   let best = -Infinity;
-  for (const B of LIDS) { const bx = B.box; if (x < bx[0] || x > bx[1] || z < bx[2] || z > bx[3]) continue; const q = projPoly(B.P, B.s, x, z); if (q.inside && q.d <= B.hw && q.at > 0.3 && q.at < B.L - 0.3) best = Math.max(best, lerpY(B.y, B.s, q.at)); }
+  for (const B of LIDS) { const bx = B.box; if (x < bx[0] || x > bx[1] || z < bx[2] || z > bx[3]) continue; const q = deckOf(B, x, z); if (q.d <= B.hw && q.at > 0.05 && q.at < B.L - 0.05) best = Math.max(best, q.y - surfOff(x, z)); }
   return best;
 }
 function addDeckToGrid(B) {
@@ -1694,14 +1836,16 @@ function buildLidMeshes() {
     const quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
     const topTri = (a, b, c) => { for (const v of [a, b, c]) { top.push(v[0], v[1], v[2]); uv.push(...PT.photoUV(q, v[0], v[2])); } };
     const n = B.P.length, E = (i, sd, dy) => { const a = B.P[Math.max(0, i - 1)], b = B.P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
-      return [B.P[i][0] - uz * B.hw * sd, B.y[i] + dy, B.P[i][1] + ux * B.hw * sd]; };
+      const o = B.hw * sd; return [B.P[i][0] - uz * o, lidSurf(B, B.s[i], o) + dy, B.P[i][1] + ux * o]; };   // sd in -1..1 across
+    const K = 10;                                                              // strips across: the top follows the surface
     for (let i = 0; i < n - 1; i++) {
-      const a = E(i, -1, 0.02), b = E(i + 1, -1, 0.02), c = E(i + 1, 1, 0.02), d = E(i, 1, 0.02);
-      topTri(a, c, b); topTri(a, d, c);                                        // top, facing up
-      quad(E(i, -1, -D), E(i, 1, -D), E(i + 1, 1, -D), E(i + 1, -1, -D));     // underside
+      for (let k = 0; k < K; k++) { const s0 = -1 + 2 * k / K, s1 = -1 + 2 * (k + 1) / K;
+        const a = E(i, s0, 0.02), b = E(i + 1, s0, 0.02), c = E(i + 1, s1, 0.02), d = E(i, s1, 0.02);
+        topTri(a, c, b); topTri(a, d, c);                                      // top, facing up
+        quad(E(i, s0, -D), E(i, s1, -D), E(i + 1, s1, -D), E(i + 1, s0, -D)); } // underside
       for (const sd of [-1, 1]) quad(E(i, sd, 0.02), E(i + 1, sd, 0.02), E(i + 1, sd, -D), E(i, sd, -D));
     }
-    for (const i of [0, n - 1]) quad(E(i, -1, 0.02), E(i, 1, 0.02), E(i, 1, -D), E(i, -1, -D));   // portal headwalls
+    for (const i of [0, n - 1]) for (let k = 0; k < K; k++) { const s0 = -1 + 2 * k / K, s1 = -1 + 2 * (k + 1) / K; quad(E(i, s0, 0.02), E(i, s1, 0.02), E(i, s1, -D), E(i, s0, -D)); }   // portal headwalls
     const gt = new THREE.BufferGeometry(); gt.setAttribute('position', new THREE.Float32BufferAttribute(top, 3)); gt.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gt.computeVertexNormals();
     const mt = new THREE.Mesh(gt, PT.mats[q]); mt.receiveShadow = true; mt.name = 'tunnel lid'; scene.add(mt);
     const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gc.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); gc.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
@@ -1712,7 +1856,7 @@ function buildLidMeshes() {
 // concrete walls of an underpass: inside the passage (floor to lid) with a light band, and retaining walls along the
 // approach cuttings up to the natural ground, with a coping slab and a steel railing where they are taller than 1 m
 function buildCutWalls(B) {
-  const acc = new Acc(), WALL = lin('#a7a49c'), COP = lin('#bcb9b1'), RAIL = lin('#6d7378'), LAMP = [1, 0.95, 0.8], hwT = B.r.w / 2 + 1.4;
+  const acc = new Acc(), WALL = lin('#b4b0a6'), JOINT = lin('#8c8981'), COP = lin('#bcb9b1'), RAIL = lin('#6d7378'), LAMP = [1, 0.95, 0.8], hwT = B.r.w / 2 + 1.4;
   const q4 = (a, b, c, d, col) => { tri3(acc, a, b, c, triN(a, b, c), col); tri3(acc, a, c, d, triN(a, c, d), col); };
   const frame = (P, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
   // passage walls
@@ -1720,8 +1864,10 @@ function buildCutWalls(B) {
   for (let i = 0; i < B.P.length - 1; i++) for (const sd of [-1, 1]) {
     const [ux, uz] = frame(B.P, i), [vx, vz] = frame(B.P, i + 1);
     const a = [B.P[i][0] - uz * hwT * sd, fl(i) - 0.3, B.P[i][1] + ux * hwT * sd], b = [B.P[i + 1][0] - vz * hwT * sd, fl(i + 1) - 0.3, B.P[i + 1][1] + vx * hwT * sd];
-    const ta = B.y[i] - 0.85, tb = B.y[i + 1] - 0.85;
+    const ta = lidSurf(B, B.s[i], hwT * sd) - 0.85, tb = lidSurf(B, B.s[i + 1], hwT * sd) - 0.85;
     q4(a, b, [b[0], tb, b[2]], [a[0], ta, a[2]], WALL);
+    // Street View (Rudolf-Diesel-Strasse underpass): smooth light concrete panels with vertical joints, no brick
+    if (i % 2 === 0) { const jx = uz * sd * 0.02, jz = -ux * sd * 0.02; q4([a[0] + jx - ux * 0.03, a[1], a[2] + jz - uz * 0.03], [a[0] + jx + ux * 0.03, a[1], a[2] + jz + uz * 0.03], [a[0] + jx + ux * 0.03, ta, a[2] + jz + uz * 0.03], [a[0] + jx - ux * 0.03, ta, a[2] + jz - uz * 0.03], JOINT); }
     if (i % 3 === 0) { const m = [(a[0] + b[0]) / 2 + uz * sd * 0.02, (ta + tb) / 2 - 0.25, (a[2] + b[2]) / 2 - ux * sd * 0.02]; tri3(acc, [m[0] - ux * 0.6, m[1], m[2] - uz * 0.6], [m[0] + ux * 0.6, m[1], m[2] + uz * 0.6], [m[0], m[1] - 0.12, m[2]], [uz * sd, 0, -ux * sd], LAMP); }
   }
   // approach retaining walls
@@ -1740,11 +1886,12 @@ function buildCutWalls(B) {
       const a = [A.P[i][0] - uz * o * sd, A.y[i] - 0.3, A.P[i][1] + ux * o * sd], b = [A.P[i + 1][0] - vz * o2 * sd, A.y[i + 1] - 0.3, A.P[i + 1][1] + vx * o2 * sd];
       const at = [a[0], top[k][i], a[2]], bt = [b[0], top[k][i + 1], b[2]];
       q4(a, b, bt, at, WALL);
+      if (i % 2 === 0) { const jx = uz * sd * 0.02, jz = -ux * sd * 0.02; q4([a[0] + jx - ux * 0.03, a[1], a[2] + jz - uz * 0.03], [a[0] + jx + ux * 0.03, a[1], a[2] + jz + uz * 0.03], [at[0] + jx + ux * 0.03, at[1], at[2] + jz + uz * 0.03], [at[0] + jx - ux * 0.03, at[1], at[2] + jz - uz * 0.03], JOINT); }   // panel joints
       const oa = [a[0] - uz * ca * sd, top[k][i], a[2] + ux * ca * sd], ob = [b[0] - vz * cb * sd, top[k][i + 1], b[2] + vx * cb * sd], up = (v, d) => [v[0], v[1] + d, v[2]];
       q4(up(at, 0.12), up(bt, 0.12), up(ob, 0.12), up(oa, 0.12), COP); q4(at, bt, up(bt, 0.12), up(at, 0.12), COP);
       if (Math.max(ha, hb) > 1.0) {                                                  // railing: top rail + posts
         const ra = [at[0] - uz * 0.15 * sd, at[1] + 1.12, at[2] + ux * 0.15 * sd], rb = [bt[0] - vz * 0.15 * sd, bt[1] + 1.12, bt[2] + vx * 0.15 * sd];
-        q4(ra, rb, up(rb, 0.06), up(ra, 0.06), RAIL);
+        q4(ra, rb, up(rb, 0.06), up(ra, 0.06), RAIL); q4(up(ra, -0.55), up(rb, -0.55), up(rb, -0.5), up(ra, -0.5), RAIL);   // top and middle rail
         const pb = [at[0] - uz * 0.15 * sd, at[1] + 0.12, at[2] + ux * 0.15 * sd]; q4(pb, [pb[0] + ux * 0.05, pb[1], pb[2] + uz * 0.05], [ra[0] + ux * 0.05, ra[1], ra[2] + uz * 0.05], ra, RAIL);
       }
     }
@@ -1805,9 +1952,11 @@ function deckOf(B, x, z, i0 = 0, i1 = B.P.length - 1) {
   let best = { d: 1e9, y: 0 };
   for (let i = i0; i < i1; i++) {
     const [ax, az] = B.P[i], [bx, bz] = B.P[i + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), d = Math.hypot(ax + dx * t - x, az + dz * t - z);
-    if (d < best.d) best = { d, y: B.y[i] + (B.y[i + 1] - B.y[i]) * t };
+    const tr = ((x - ax) * dx + (z - az) * dz) / l2, t = Math.max(0, Math.min(1, tr)), d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (d < best.d) best = { d, y: B.y[i] + (B.y[i + 1] - B.y[i]) * t, i, t, tr };
   }
+  if (B.lid && best.i !== undefined) { const i = best.i; if ((i === 0 && best.tr < 0) || (i === B.P.length - 2 && best.tr > 1)) best.d = 1e9;   // past a portal: the cutting, not the lid
+    best.at = B.s[i] + (B.s[i + 1] - B.s[i]) * best.t; best.y = lidSurf(B, best.at, lidOff(B, i, x, z)) + surfOff(x, z); }   // + the road surface, like the ground
   return best;
 }
 // highest deck under (x, z) that is not above `from` (-Infinity if none)
@@ -1922,6 +2071,7 @@ function buildLGLRoads() {
         const v = t / 3, lifted = lf[v] || lf[v + 1] || lf[v + 2];
         const ys = [p[t + 1], p[t + 4], p[t + 7]], cx = (p[t] + p[t + 3] + p[t + 6]) / 3, cz = (p[t + 2] + p[t + 5] + p[t + 8]) / 3, cy = (ys[0] + ys[1] + ys[2]) / 3;
         if ((!lifted && cy - terrH(cx, cz) > 0.5) || Math.max(...ys) - Math.min(...ys) > 1.6) { dropped++; continue; }
+        if (GAR.on && (acc === road || acc === marks || acc === kstone) && garHole(cx, cz, 5.6)) { dropped++; continue; }   // the ramp's own road (OSM maps it) would hang into the cut
         if (acc !== road && acc !== marks && acc !== kstone && GAR.on && (garHole(cx, cz, 5.6) || garHole(p[t], p[t + 2], 6.2) || garHole(p[t + 3], p[t + 5], 6.2) || garHole(p[t + 6], p[t + 8], 6.2))) { dropped++; continue; }   // open garage ramps: the coping and canopy cover the edge
         keep.push(t);
       }
@@ -1942,8 +2092,15 @@ function buildLGLRoads() {
       };
       dm.customProgramCacheKey = () => 'kerbveg';
     }
-    const m = acc.mesh(dm, { receive: true });
-    m.castShadow = false; m.renderOrder = 10 - f;
+    // in 320 m tiles: one city-wide mesh per layer (1.2 M triangles) could never be culled (perf, Oskar 2026-12-08)
+    const tiles = new Map();
+    for (let t = 0; t < p.length; t += 9) { const k = Math.floor((p[t] + p[t + 3] + p[t + 6]) / 960) * 1000 + Math.floor((p[t + 2] + p[t + 5] + p[t + 8]) / 960); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(t); }
+    for (const L of tiles.values()) {
+      const part = new Acc();
+      for (const t of L) { for (let q = 0; q < 9; q++) { part.p.push(acc.p[t + q]); part.n.push(acc.n[t + q]); part.c.push(acc.c[t + q]); } const v = t / 3 * 2; for (let q = 0; q < 6; q++) part.uv.push(acc.uv[v + q]); }
+      const m = part.mesh(dm, { receive: true });
+      m.castShadow = false; m.renderOrder = 10 - f;
+    }
   }
 }
 // flat triangle split until no edge is longer than 4 m, so big squares can follow the terrain
@@ -1964,10 +2121,13 @@ function surfaceTexture(kind) {
   if (kind === 'asphalt') {
     for (let i = 0; i < N * N; i++) val[i] = 0.9 + rnd() * 0.1;
     for (let k = 0; k < 900; k++) { const i = Math.floor(rnd() * N * N); val[i] = rnd() < 0.5 ? 0.72 : 1.0; }
-    for (let k = 0; k < 6; k++) {                               // a few faint patches
-      const cx = rnd() * N, cy = rnd() * N, r = 20 + rnd() * 40, f = 0.94 + rnd() * 0.05;
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = Math.min(Math.abs(x - cx), N - Math.abs(x - cx)), dy = Math.min(Math.abs(y - cy), N - Math.abs(y - cy)); if (dx * dx + dy * dy < r * r) val[y * N + x] *= f; }
-    }
+    // Oskar: the round dark spots looked fake (hard-edged discs, repeating every 4 m). Now soft tileable value noise at
+    // 0.5 m and 0.25 m (no shape the eye can pick out, no edge) and fine grain: worn asphalt, nothing that repeats visibly
+    const noise = (P) => { const G = new Float32Array(P * P); for (let i = 0; i < P * P; i++) G[i] = rnd(); const c = N / P, sm = (t) => t * t * (3 - 2 * t);
+      return (x, y) => { const gx = x / c, gy = y / c, i0 = Math.floor(gx), j0 = Math.floor(gy), fx = sm(gx - i0), fy = sm(gy - j0), i1 = (i0 + 1) % P, j1 = (j0 + 1) % P;
+        const a = G[j0 % P * P + i0 % P], b = G[j0 % P * P + i1], c2 = G[j1 * P + i0 % P], d2 = G[j1 * P + i1]; return (a + (b - a) * fx) * (1 - fy) + (c2 + (d2 - c2) * fx) * fy; }; };
+    const n8 = noise(8), n16 = noise(16), n32 = noise(32);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) val[y * N + x] *= 0.955 + 0.03 * n8(x, y) + 0.02 * n16(x, y) + 0.015 * n32(x, y);
   } else {
     const SH = 32, SW = 64;                                     // 2 m texture: stones 25 x 50 cm
     for (let row = 0; row < N / SH; row++) {
@@ -2041,7 +2201,7 @@ const DOWN = new THREE.Vector3(0, -1, 0), _gv = new THREE.Vector3();
 // ground height comes straight from the terrain model: no raycasts, never "not loaded yet"
 // ground under (x, z) for something coming from height `from`: a bridge deck at or below `from` wins over the terrain
 function surfOff(x, z) { if (!SURFOFF) return 0; const i = Math.round(x + CM.E0 - CM.EMIN - 0.5), j = Math.round(z + CM.NMAX - CM.N0 - 0.5); return i < 0 || j < 0 || i >= CM.W || j >= CM.H ? 0 : SURFOFF[j * CM.W + i] * 0.01; }
-function groundAt(x, z, from) { if (!REAL) return 0; if (from !== undefined && GAR.on && Math.abs(x - GAR.C[0]) < 75 && Math.abs(z - GAR.C[1]) < 75) { const g = garageAt(x, z, from); if (g !== null) return g; } const t = fbGround(x, z) ?? terrH(x, z) + surfOff(x, z); if (from === undefined) return t; const d = Math.max(deckAt(x, z, from), towerAt(x, z, from)); return d > t ? d : t; }
+function groundAt(x, z, from) { if (!REAL) return 0; if (from !== undefined && GAR.on && garBB(x, z)) { const g = garageAt(x, z, from); if (g !== null) return g; } const t = fbGround(x, z) ?? terrH(x, z) + surfOff(x, z); if (from === undefined) return t; const d = Math.max(deckAt(x, z, from), towerAt(x, z, from)); return d > t ? d : t; }
 function followGround(obj, x, z, dt, rate = 12) {
   if (!REAL) { obj.y = 0; return 0; }
   const g = terrH(x, z);
@@ -3416,12 +3576,13 @@ const RESTYLE_PIX = 1.6e6;
 // built nearest-first in small slices once the game runs (deferTick). CUSTOM / hideInnerParts still run at once, so the
 // generic facades and roof marks already know these buildings. ?nodefer = build everything up front (old behaviour).
 // __dev.restyleTimes = ms per building, __dev.defer = queue state.
-const RST = [], DEFER = { on: !QS.has('nodefer'), spawn: [-64, -74], R: 320, q: [], done: 0, ms: 0 };
+const RST = [], DEFER = { on: !QS.has('nodefer') && !AREA, spawn: [-64, -74], R: 320, q: [], done: 0, ms: 0 };
 function restyleNow(bi, st) { const t = performance.now(), r = restyle0(bi, st); RST.push([st.name || String(bi), Math.round(performance.now() - t)]); return r; }
 function restyle(ref, st) {
   const bi = typeof ref === 'number' ? ref : findBuilding(ref);
   if (bi < 0) { console.warn('restyle: building not found', ref); return null; }
   const c = LGL.list[bi].c;
+  if (AREA && c && !inArea(c[0], c[1], 40)) { CUSTOM.add(bi); return null; }
   if (DEFER.on && !st.sync && c && Math.hypot(c[0] - DEFER.spawn[0], c[1] - DEFER.spawn[1]) > DEFER.R) {
     CUSTOM.add(bi); hideInnerParts(bi); DEFER.q.push([bi, st, c]); return null;
   }
@@ -3584,7 +3745,7 @@ function restyle0(ref, st) {
   if (st.extras) st.extras(ctx);
   if (acc.p.length) grp.add(acc.mesh());
   (window.__restyled ||= []).push({ name: st.name || b.id, bi, g0, walls: walls.map((W) => ({ o: W.o, n: W.n, ux: W.ux, L: W.L, top: W.top, wins: (W.wins || []).length })), grp });
-  scene.add(grp); grp.updateMatrixWorld(true);
+  grp.userData.batch = true; scene.add(grp); grp.updateMatrixWorld(true);
   return ctx;
 }
 // open arcade under a restyled building: oak posts with Y-braces along each cut wall, a beam on top, a dark
@@ -3612,7 +3773,7 @@ function arcade(ctx, opened) {
   const ceil = new THREE.Mesh(cg, dark); ceil.position.set((ox0 + ox1) / 2, yC, (oz0 + oz1) / 2); grp.add(ceil);
   for (const [bx, bz0, bz1] of A.back || []) {
     const wg = new THREE.PlaneGeometry(Math.abs(bz1 - bz0), oh + 1); wg.rotateY(Math.PI / 2);
-    const w = new THREE.Mesh(wg, dark); w.position.set(bx, g0 + (oh - 1) / 2, (bz0 + bz1) / 2); grp.add(w); addSeg(bx, bz0, bx, bz1);
+    const w = new THREE.Mesh(wg, dark); w.position.set(bx, g0 + (oh - 1) / 2, (bz0 + bz1) / 2); grp.add(w); SEGTAG = 'prop3669'; addSeg(bx, bz0, bx, bz1);
   }
 }
 // paint one wall (y = 0 at the ground, x along the wall seen from outside)
@@ -4314,9 +4475,10 @@ function oldTown() {
 // height, Blender X/Y/Z = game x/-z/y, so it drops in at (c[0], g, c[1]). The LoD2 walls/roofs are hidden via CUSTOM.
 function glbLandmark(file, id, name, fallback, extra = []) {   // extra: further LGL ids the model replaces
   const bi = LGL.list.findIndex((b) => b.id === id); if (bi < 0) { console.warn('glbLandmark: no building', id); return; }
-  const b = LGL.list[bi]; CUSTOM.add(bi);
+  const b = LGL.list[bi]; if (!inArea(b.c[0], b.c[1], 40)) return;
+  CUSTOM.add(bi);
   for (const x of extra) { const j = LGL.list.findIndex((e) => e.id === x); if (j >= 0) CUSTOM.add(j); }
-  const grp = new THREE.Group(); grp.position.set(b.c[0], b.g, b.c[1]); grp.name = name; scene.add(grp);
+  const grp = new THREE.Group(); grp.position.set(b.c[0], b.g, b.c[1]); grp.name = name; grp.userData.batch = true; scene.add(grp);
   (window.__restyled ||= []).push({ name, bi, g0: b.g, walls: [], grp, glb: file });
   new GLTFLoader().load(`assets/landmarks/${file}.glb`, (gl) => {
     gl.scene.traverse((o) => {
@@ -4602,7 +4764,7 @@ function carWash() {
       for (const s of [-1, 1]) { box(u, s * (Lv / 2 - 0.15), 0.06, H, 0.22, 0.22, M(STEEL)); const [x, z] = W(u, s * (Lv / 2 - 0.15)); addCircle(x, z, 0.2); }
       box(u, 0, 0.35, 2.6, 0.08, Lv * 0.56, M('#d7e2e8', { transparent: true, opacity: 0.82 }));   // frosted partition
       box(u, 0, 0.06, 0.35, 0.16, Lv * 0.56, M('#7d8184'));
-      { const [ax, az] = W(u, -Lv * 0.28), [bx, bz] = W(u, Lv * 0.28); addSeg(ax, az, bx, bz); }
+      { const [ax, az] = W(u, -Lv * 0.28), [bx, bz] = W(u, Lv * 0.28); SEGTAG = 'prop4659'; addSeg(ax, az, bx, bz); }
     }
     for (let k = 0; k < n; k++) {
       const uc = -Lu / 2 + (k + 0.5) * bw, um = -Lu / 2 + k * bw + 0.42;
@@ -6648,6 +6810,7 @@ const ckey = (ix, iz) => ix * 100003 + iz;
 function gridCell(ix, iz) { const k = ckey(ix, iz); let c = grid.get(k); if (!c) { c = { s: [], c: [] }; grid.set(k, c); } return c; }
 // open ground-floor passages (arcades): [x0, x1, z0, z1]; wall segments crossing one are cut out of it
 const PASSAGES = [];
+let SEGTAG = 'misc'; const SEGTAGS = [];                      // who made each wall (for __dev.roadBlocks)
 function addSeg(ax, az, bx, bz) {
   for (const [x0, x1, z0, z1] of PASSAGES) {          // Liang-Barsky: the part of the segment inside the box
     let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
@@ -6661,7 +6824,7 @@ function addSeg(ax, az, bx, bz) {
       return;
     }
   }
-  const id = segs.length; segs.push([ax, az, bx, bz]);
+  const id = segs.length; segs.push([ax, az, bx, bz]); SEGTAGS[id] = SEGTAG;
   for (let ix = Math.floor(Math.min(ax, bx) / CELL); ix <= Math.floor(Math.max(ax, bx) / CELL); ix++)
     for (let iz = Math.floor(Math.min(az, bz) / CELL); iz <= Math.floor(Math.max(az, bz) / CELL); iz++) gridCell(ix, iz).s.push(id);
 }
@@ -6821,7 +6984,8 @@ function buildCity() {
     for (const [i, j, kk] of tris) flatTri(roofs, pts[i], pts[j], pts[kk], h, rcol);
     b.cx = pts.reduce((s, p) => s + p[0], 0) / n; b.cz = pts.reduce((s, p) => s + p[1], 0) / n;
   });
-  if (LGL) for (const bl of LGL.list) if (!GONE.has(bl.id)) for (const ring of bl.fp) for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; if (p[0] !== q[0] || p[1] !== q[1]) addSeg(p[0], p[1], q[0], q[1]); }
+  if (LGL) for (const bl of LGL.list) if (!GONE.has(bl.id) && !(bl.f || '').startsWith('53')) { SEGTAG = 'bldg:' + bl.id; for (const ring of bl.fp) for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; if (p[0] !== q[0] || p[1] !== q[1]) addSeg(p[0], p[1], q[0], q[1]); } }
+  SEGTAG = 'border';
   // world border
   addSeg(minX, minZ, maxX, minZ); addSeg(maxX, minZ, maxX, maxZ); addSeg(maxX, maxZ, minX, maxZ); addSeg(minX, maxZ, minX, minZ);
 
@@ -7726,7 +7890,8 @@ function playerInput() {
   return { throttle: (up ? 1 : 0) - (down ? 1 : 0), steer: (right ? 1 : 0) - (left ? 1 : 0), hb: keys.Space ? 1 : 0 };
 }
 function update(dt) {
-  propsTick(dt, cars, player);                       // street furniture knocked about by cars / the player (props.js)
+  const PR = FPS.prof; PR.last = performance.now();
+  propsTick(dt, cars, player); PR.mark('u.props');   // street furniture knocked about by cars / the player (props.js)
   // photoreal mode: wait until the ground under the start position has streamed in
   if (REAL && player.mode === 'car' && player.car.yUnknown) {
     carGround(player.car, dt); syncCar(player.car, dt);
@@ -7754,7 +7919,7 @@ function update(dt) {
     if (c.depth > 0.5) { const f = streamFlow(c.x, c.z); if (f) { const k = Math.min(1, c.depth) * 0.6; c.x += f[0] * k * dt; c.z += f[1] * k * dt; } }   // a car in a stream drifts
     if (c.depth > 0 && (c.driver === 'player' || Math.abs(c.vx) + Math.abs(c.vz) > 1)) waterFx(c, Math.hypot(c.vx, c.vz), waterLevel(c.x, c.z), dt, false);
   }
-  carCarCollisions();
+  PR.mark('u.cars'); carCarCollisions(); PR.mark('u.carcar');
   updateFallingTrees(dt);
   // on foot
   if (player.mode === 'foot' && player.slide) slideRide(dt);
@@ -7813,9 +7978,9 @@ function update(dt) {
     waterFx(player, Math.abs(sp), wl, dt, true);
   }
   frameNo++;
-  for (const p of [...peds]) updatePed(p, dt);
+  PR.mark('u.foot'); for (const p of [...peds]) updatePed(p, dt); PR.mark('u.peds');
   spawnTimer -= dt;
-  if (spawnTimer <= 0) { spawnTimer = 0.5; spawnTraffic(); spawnPeds(); }
+  if (spawnTimer <= 0) { spawnTimer = 0.5; spawnTraffic(); spawnPeds(); } PR.mark('u.spawn');
 
   const P = playerPos();
   const yawSrc = player.mode === 'car' ? P.h : player.h;
@@ -7901,7 +8066,79 @@ let shownTileErr = false, tileFrame = 0;
 function foliageTick(t, force) {
   if (!FOL.trees.length) return;
   FOL.time.value = t / 1000; FOL.cam.value.copy(camera.position);
-  if (force || t - FOL.lodT > 300) { FOL.lodT = t; treeLods(camera.position); bushLods(camera.position); }
+  if (force || t - FOL.lodT > 300) { FOL.lodT = t; treeLods(camera.position); bushLods(camera.position); CEM.lod(camera.position); }
+}
+// FPS counter (Oskar 2026-12-08: performance must be watched): frames per second over the last half second, the worst
+// frame in it, and the CPU time per frame (update + draw calls); window.__fps keeps the last 120 readings for tests
+// ---- static batching (Oskar saw 5-10 fps; measured 9 fps and 3330 draw calls at the start spot, 90 ms per frame in
+// renderer.render on this PC's Intel UHD 630). Restyled buildings, landmarks and props were thousands of tiny meshes,
+// most with their own material. Every unit marked userData.batch (a restyle, a landmark, a prop's pivot: each moves, if
+// at all, as one piece) gets its meshes merged: plain-coloured ones into one vertex-coloured mesh per material kind,
+// textured ones per shared material. Moving parts (userData.noBatch, e.g. the doner spit) stay. ?nobatch = off.
+const BATCH = (window.__batch = { units: 0, before: 0, after: 0, ms: 0 });
+function batchGroup(root) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), M = new THREE.Matrix4(), buckets = new Map(), plainOK = (m) => (m.isMeshLambertMaterial || m.isMeshBasicMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial) && !m.map && !m.alphaMap && !m.emissiveMap && !m.normalMap && !m.userData.live, fnId = new Map(), fid = (f) => { if (!f) return 0; if (!fnId.has(f)) fnId.set(f, fnId.size + 1); return fnId.get(f); };   // the same shader patch: same bucket
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.userData.noBatch || !o.geometry.attributes.position || o.geometry.morphAttributes.position) return;
+    for (let p = o; p && p !== root; p = p.parent) if (!p.visible || p.userData.noBatch) return;
+    const m = o.material, g = o.geometry, plain = plainOK(m), cs = (o.castShadow ? 1 : 0) + (o.receiveShadow ? 2 : 0);
+    const key = plain ? [m.type, m.side, m.transparent, m.opacity, m.flatShading, m.emissive ? m.emissive.getHex() : 0, m.emissiveIntensity, m.roughness, m.metalness, m.depthWrite, m.alphaTest, m.polygonOffset, m.fog, cs, o.renderOrder, fid(m.onBeforeCompile), m.customProgramCacheKey ? m.customProgramCacheKey() : ''].join('|')
+      : m.uuid + '|' + cs + '|' + o.renderOrder + '|' + Object.keys(g.attributes).sort().join(',') + '|' + (g.index ? 1 : 0);
+    if (!buckets.has(key)) buckets.set(key, { plain, m, cs, ro: o.renderOrder, list: [] });
+    buckets.get(key).list.push(o);
+  });
+  let made = 0;
+  for (const B of buckets.values()) {
+    if (B.list.length < 2) continue;
+    const geos = [];
+    for (const o of B.list) {
+      M.multiplyMatrices(inv, o.matrixWorld);
+      let g = o.geometry;
+      if (B.plain) {
+        g = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        const n = g.attributes.position.count, c = o.material.color || new THREE.Color(1, 1, 1), old = o.material.vertexColors && g.attributes.color, col = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { col[i * 3] = c.r * (old ? old.getX(i) : 1); col[i * 3 + 1] = c.g * (old ? old.getY(i) : 1); col[i * 3 + 2] = c.b * (old ? old.getZ(i) : 1); }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      } else g = g.clone();
+      for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k];
+      g.applyMatrix4(M); geos.push(g);
+    }
+    const merged = mergeGeometries(geos, false); if (!merged) continue;
+    let mat = B.m; if (B.plain) { mat = B.m.clone(); mat.onBeforeCompile = B.m.onBeforeCompile; mat.customProgramCacheKey = B.m.customProgramCacheKey; mat.vertexColors = true; if (mat.color) mat.color.setRGB(1, 1, 1); }
+    const mesh = new THREE.Mesh(merged, mat); mesh.castShadow = !!(B.cs & 1); mesh.receiveShadow = !!(B.cs & 2); mesh.renderOrder = B.ro; mesh.name = 'batched';
+    root.add(mesh); made++;
+    for (const o of B.list) o.parent.remove(o);
+    BATCH.before += B.list.length; BATCH.after++;
+  }
+  return made;
+}
+function batchAll() {
+  if (QS.has('nobatch')) return; const t = performance.now();
+  for (const o of [...scene.children]) if (o.userData.batch && !o.userData.batched) { o.userData.batched = true; batchGroup(o); BATCH.units++; }
+  BATCH.ms += performance.now() - t;
+}
+const FPS = { n: 0, t0: 0, worst: 0, cpu: 0, log: [], el: null,
+  // ms per frame of each part of frame(), smoothed (window.__prof; also PR.mark inside update for its parts)
+  prof: (window.__prof = { acc: {}, last: 0, mark(k, from) { const n = performance.now(); this.acc[k] = (this.acc[k] || 0) * 0.95 + (n - (from ?? this.last)) * 0.05; this.last = n; } }) };
+function fpsTick(t, cpu) {
+  const ft = t - (FPS.last || t); FPS.last = t; FPS.n++; FPS.worst = Math.max(FPS.worst, ft); FPS.cpu += cpu;
+  if (!FPS.t0) FPS.t0 = t; if (t - FPS.t0 < 500) return;
+  const fps = FPS.n * 1000 / (t - FPS.t0), r = { fps: +fps.toFixed(1), worst: Math.round(FPS.worst), cpu: +(FPS.cpu / FPS.n).toFixed(1), calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+  FPS.log.push(r); if (FPS.log.length > 120) FPS.log.shift(); window.__fps = FPS.log;
+  FPS.el = FPS.el || document.getElementById('fps'); if (FPS.el) FPS.el.textContent = `${Math.round(fps)} fps · worst ${r.worst} ms · cpu ${r.cpu} ms · ${r.calls} draws`;
+  FPS.n = 0; FPS.t0 = t; FPS.worst = 0; FPS.cpu = 0;
+  // adaptive resolution (Oskar saw 5-10 fps; this PC's Intel UHD 630 is fill- and vertex-bound): below 28 fps for 1.5 s
+  // the render scale steps down 10 % (to 55 % at the least), above 50 fps it steps back up. ?fullres = off.
+  if (window.__cam && renderer.getPixelRatio() !== Math.min(devicePixelRatio, 2)) renderer.setPixelRatio(Math.min(devicePixelRatio, 2));   // debug shots: full size
+  else if (!QS.has('fullres') && started && !window.__cam) {
+    const top = Math.min(devicePixelRatio, 2); FPS.low = fps < 28 ? (FPS.low || 0) + 1 : 0; FPS.high = fps > 50 ? (FPS.high || 0) + 1 : 0;
+    let pr = renderer.getPixelRatio();
+    if (FPS.low >= 3 && pr > top * 0.56) { pr = Math.max(top * 0.55, pr - top * 0.1); FPS.low = 0; renderer.setPixelRatio(pr); }
+    else if (FPS.high >= 4 && pr < top) { pr = Math.min(top, pr + top * 0.1); FPS.high = 0; renderer.setPixelRatio(pr); }
+    if (FPS.el && pr < top - 0.01) FPS.el.textContent += ` · res ${Math.round(pr / top * 100)} %`;
+  }
 }
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
@@ -7918,11 +8155,12 @@ function frame(t) {
   if (window.__cam) {                                               // debug view: the sun's shadow box follows the debug camera
     const [cx, , cz] = window.__cam.p; camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld();
     sun.position.copy(SUN_OFF).add(new THREE.Vector3(cx, 0, cz)); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); }
-  foliageTick(t); deferTick();
-  if (INFRA) { INFRA.tick(Math.min(0.05, dt), t / 1000); if (started) trainPush(); }
+  const PR = FPS.prof; PR.mark('update', t0);
+  foliageTick(t); PR.mark('foliage'); deferTick(); if (t - (BATCH.t || 0) > 1500) { BATCH.t = t; batchAll(); } PR.mark('defer');   // deferred restyles, late shop props
+  if (INFRA) { INFRA.tick(Math.min(0.05, dt), t / 1000); if (started) trainPush(); } PR.mark('infra');
   FIRE.tick(t / 1000); WASH.tick(Math.min(0.05, dt));
-  waterTick(Math.min(0.05, dt), t / 1000); streamTick(t); shopsTick(t);
-  if (FAC.on) facadeTick();
+  waterTick(Math.min(0.05, dt), t / 1000); PR.mark('water'); streamTick(t); PR.mark('streams'); shopsTick(t); PR.mark('shops');
+  if (FAC.on) facadeTick(); PR.mark('facades');
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
     gMaskOnU.value = 0;
     for (const r of LGL.wallMeshes) r.visible = false; for (const r of LGL.roofMeshes) r.visible = false;
@@ -7938,7 +8176,9 @@ function frame(t) {
     renderer.render(GF.scene, camera);
     gBakeU.value = 1; renderer.autoClear = ac;
   } else { gMaskOnU.value = 0; renderer.render(scene, camera); }
+  PR.mark('render'); PR.start = performance.now();
   perf.update = perf.update * 0.9 + (t1 - t0) * 0.1; perf.render = perf.render * 0.9 + (performance.now() - t1) * 0.1; perf.frame = perf.frame * 0.9 + dt * 1000 * 0.1;
+  fpsTick(t, performance.now() - t0);
   requestAnimationFrame(frame);
 }
 
@@ -7959,13 +8199,14 @@ async function init(real, token) {
     }
     if (FAC.on) buildFacades(); LT('facades');
     scene.fog = new THREE.Fog(SKY, 350, 1800);
-    camera.far = 3000; camera.updateProjectionMatrix();
+    camera.far = 1850; camera.updateProjectionMatrix();          // the fog is solid from 1800 m: nothing beyond it to draw
   }
   player.mesh = makeCharacter('Hoodie_Character'); scene.add(player.mesh);
   buildCity(); LT('buildCity');
   if (LGL && !QS.has('noinfra')) { INFRA = buildInfra({ scene, CITY, terrH: (x, z) => { const l = LIDS.length ? lidAt(x, z) : -Infinity; return l > -1e9 ? Math.max(l, terrH(x, z)) : terrH(x, z); }, inCut: (x, z) => { if (!CUTCELLS.size) return false; const k = Math.round(z + CM.NMAX - CM.N0 - 0.5) * CM.W + Math.round(x + CM.E0 - CM.EMIN - 0.5); return CUTCELLS.has(k) && !(lidAt(x, z) > -1e9); } }); LT('rail+lights+stops'); }   // infra.js
   if (LGL && !QS.has('nocemetery')) { buildCemeteries(); LT('cemeteries'); }
   if (LGL && !QS.has('nobarriers')) { buildBarriers(); LT('barriers'); }
+  hedgeFoliage(); LT('hedges');
   segStamp = new Int32Array(segs.length + 8);
   circStamp = new Int32Array(200000);
   buildTrees();
@@ -7993,6 +8234,7 @@ async function init(real, token) {
   LT('graphs+map');
   if (LGL && !QS.has('nodealer')) dealerCars();
   spawnTraffic(); spawnPeds(); LT('traffic+peds');
+  batchAll(); LT('batching');
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); } LT('shaders');
   { const seen = new Set(); scene.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'alphaMap']) if (m[k] && !seen.has(m[k])) { seen.add(m[k]); renderer.initTexture(m[k]); } }); } LT('textures');
   $('loading').style.display = 'none';
@@ -8004,6 +8246,21 @@ async function init(real, token) {
 // heights in p/t are relative to the terrain: [x, dy, z]. Screenshots go to __dev.sink (a tiny local receiver), name -> file.
 const DEV_CLASSES = ['none', 'lawn', 'meadow', 'green crop', 'stubble', 'bush', 'hedge', 'flowerbed', 'forest floor', 'garden', 'under tree', 'sports turf', 'maize', 'water lilies'];
 const __dev = (window.__dev = {
+  // every drivable road walked at 1.5 m: where a car on it (centre and the lane centres) would hit a wall, and who made it
+  roadBlocks(maxOut = 200) {
+    const hits = new Map();
+    for (const r of CITY.roads) { if (!r.d || !r.pts || r.pts.length < 2) continue;
+      const P = r.pts; for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 1.5), nx = -(bz - az) / (L || 1), nz = (bx - ax) / (L || 1);
+        for (let k = 0; k <= n; k++) for (const o of r.w >= 6 ? [-r.w / 4, 0, r.w / 4] : [0]) { const x = ax + (bx - ax) * k / n + nx * o, z = az + (bz - az) * k / n + nz * o;
+          stamp++; const x0 = Math.floor((x - 1) / CELL), x1 = Math.floor((x + 1) / CELL), z0 = Math.floor((z - 1) / CELL), z1 = Math.floor((z + 1) / CELL);
+          for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) { const c = grid.get(ckey(ix, iz)); if (!c) continue;
+            for (const id of c.s) { if (segStamp[id] === stamp) continue; segStamp[id] = stamp; const [sx, sz, ex, ez] = segs[id]; if (typeof ex !== 'number') continue;
+              const dx = ex - sx, dz = ez - sz, L2 = dx * dx + dz * dz || 1, t = clamp(((x - sx) * dx + (z - sz) * dz) / L2, 0, 1);
+              if (Math.hypot(sx + dx * t - x, sz + dz * t - z) < 0.9) { const key = id; if (!hits.has(key)) hits.set(key, { tag: SEGTAGS[id], road: (r.n || r.t) + (r.tu ? ' (tunnel)' : r.b ? ' (bridge)' : ''), at: [Math.round(x), Math.round(z)] }); } }
+            for (const id of c.c) { if (circStamp[id] === stamp) continue; circStamp[id] = stamp; const C = circles[id]; if (Math.hypot(C[0] - x, C[1] - z) < 0.9 + C[2]) { const key = 'c' + id; if (!hits.has(key)) hits.set(key, { tag: 'circle:' + (C[3] !== undefined ? 'tree' : 'r' + C[2].toFixed(2)), road: (r.n || r.t) + (r.tu ? ' (tunnel)' : r.b ? ' (bridge)' : ''), at: [+C[0].toFixed(1), +C[1].toFixed(1)] }); } } } } } }
+    const byTag = {}; for (const h of hits.values()) { const t = h.tag.split(':')[0] + (h.tag.startsWith('barrier') || h.tag.startsWith('circle') ? ':' + h.tag.split(':')[1] : ''); byTag[t] = (byTag[t] || 0) + 1; }
+    return { n: hits.size, byTag, list: [...hits.values()].slice(0, maxOut) };
+  },
   get scene() { return scene; },
   circlesNear(x, z, r = 5) { return circles.filter((c) => Math.hypot(c[0] - x, c[1] - z) < r + c[2]); },   // collision circles (trees, posts) near a point
   collide(x, z, r = 0.4) { const q = collide(x, z, r); return { x: q.x, z: q.z, hit: q.hit, tree: q.tree }; },

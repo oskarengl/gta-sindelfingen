@@ -60,7 +60,7 @@ function qualifies(env, n) {
 
 function makeProp(env, n, q, colliders) {
   const THREE = P.THREE, k = KIND[q.kind], piv = new THREE.Group();
-  piv.position.set(q.x, q.gnd, q.z); env.scene.add(piv); piv.updateMatrixWorld(true);     // straight under the scene: a chair taken out of a table group must not move with the table
+  piv.position.set(q.x, q.gnd, q.z); piv.userData.batch = true; env.scene.add(piv); piv.updateMatrixWorld(true);   // rigid: city.html merges its parts (draw calls)     // straight under the scene: a chair taken out of a table group must not move with the table
   piv.attach(n);                                                  // keeps the world pose of n
   const p = { piv, kind: q.kind, k, m: k.m, h: q.h, r: q.r, hc: q.h * k.com, x: q.x, y: q.gnd + q.h * k.com, z: q.z, vx: 0, vy: 0, vz: 0,
     th: 0, w: 0, dx: 1, dz: 0, yaw: 0, wy: 0, still: 0, age: 0, ids: colliders, cell: 0, awake: false, cos: 0, qy: new THREE.Quaternion(), qt: new THREE.Quaternion(), tmp: new THREE.Vector3() };

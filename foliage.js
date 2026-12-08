@@ -380,10 +380,10 @@ export function buildBushes(scene, data, terrH) {
   for (const [k, ids] of cells) {
     const cell = { cx: (Math.floor(k / 1000) - 500 + 0.5) * CELL, cz: (k % 1000 - 500 + 0.5) * CELL, meshes: [] };
     for (const hedge of [0, 1]) {
-      const sub = ids.filter((i) => data[i * 7 + 3] === hedge); if (!sub.length) continue;
+      const sub = ids.filter((i) => (data[i * 7 + 3] >= 1 ? 1 : 0) === hedge); if (!sub.length) continue;
       const pair = G[hedge].map((g, l) => { const im = new THREE.InstancedMesh(g, mat, sub.length); im.castShadow = l === 0; im.customDepthMaterial = leafDepth(); im.receiveShadow = true; im.visible = false; return im; });
       sub.forEach((i, j) => {
-        const o = i * 7, x = data[o], z = data[o + 1], h = Math.max(0.6, data[o + 2]), w = hedge ? 1.25 : 0.95 + ((i * 7919) % 100) / 250;
+        const o = i * 7, x = data[o], z = data[o + 1], h = Math.max(0.6, data[o + 2]), hf = data[o + 3], w = hf >= 2 ? hf - 2 : hedge ? 1.25 : 0.95 + ((i * 7919) % 100) / 250;   // hedge flag 2 + w: a placed hedge (city.html hedgeFoliage) with its own width
         q.setFromAxisAngle(Y, ((i * 2654435761) % 6283) / 1000);
         m.compose(p.set(x, terrH(x, z) - 0.15, z), q, s.set(w, h + 0.15, w));
         c.setRGB(data[o + 4] / 255, data[o + 5] / 255, data[o + 6] / 255, THREE.SRGBColorSpace); c.getHSL(hsl);

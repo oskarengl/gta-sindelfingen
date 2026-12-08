@@ -133,7 +133,7 @@ export async function buildShops(env) {
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.12, 0.05, 20), M('#c07a3a')); top.position.y = 0.9; doner.add(top);
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.2, 6), M('#aaa')); rod.position.y = 0.45; doner.add(rod);
     const dg = new THREE.Group(); dg.add(doner); dg.scale.setScalar(1.35); dg.position.set(C[0] + ne[0] * 0.2 + nn[0] * 0.2, gy0 + 0.35 + 3.75 + 0.06, C[1] + ne[1] * 0.2 + nn[1] * 0.2);   // centred on the pillar and standing on its cap (it hung off one corner)
-    { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 20), M('#c9ccd0')); cap.position.set(dg.position.x, gy0 + 0.35 + 3.75 + 0.03, dg.position.z); grp.add(cap); } shade(dg); grp.add(dg); _doners.push(doner);
+    { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 20), M('#c9ccd0')); cap.position.set(dg.position.x, gy0 + 0.35 + 3.75 + 0.03, dg.position.z); grp.add(cap); } shade(dg); grp.add(dg); (doner.userData.noBatch = true, _doners.push(doner));
   }
   // cornice over the shop front
   {
@@ -2670,7 +2670,7 @@ export const SHOPS = [
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
 import AUTO from './shops_auto.js?v=32';
-import { registerShopProps, addProp } from './props.js?v=5';
+import { registerShopProps, addProp } from './props.js?v=6';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
   restaurant: ['#3a2a20', '#efe2c4', ['#d8b274', '#a98450', '#5c4630']], fast_food: ['#b32a1e', '#fff6e0', ['#f1d49a', '#c9a060', '#6a4a2a']], pub: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']], bar: ['#2a2320', '#f0e0c0', ['#d8a560', '#a07a44', '#4a3822']],
@@ -2719,4 +2719,5 @@ export function buildMoreShops(env) {
   const rec = [], e2 = env.circles ? { ...env, addCircle: (x, z, r) => { rec.push(env.circles.length); env.addCircle(x, z, r); } } : env, before = new Set(env.scene.children);
   for (const sp of SHOPS_ALL) { try { if (sp.custom) CUSTOM[sp.custom](e2, sp); else addShop(e2, sp); } catch (e) { console.warn('shop failed', sp.name, e); } }
   if (env.circles) { try { registerShopProps(env, env.scene.children.filter((c) => !before.has(c)), rec); } catch (e) { console.warn('props failed', e); } }   // street furniture physics, see props.js
+  for (const c of env.scene.children) if (!before.has(c) && c.isGroup && !c.userData.prop) c.userData.batch = true;   // static shop fronts: city.html merges their meshes (draw calls)
 }
