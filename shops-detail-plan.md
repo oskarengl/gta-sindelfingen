@@ -293,3 +293,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Colloseum: skipped, permanently closed and inside Stern Center.
 - Lakimii (Planiestr. 21): skipped, gallery is tattoo artwork only.
 - City Elsaesser Licht und Wohndesign (Untere Vorstadt 13-15) built as CUSTOM.cityelsaesser from Maps exterior thumbnails: white plaster front, brown timber piers, two lamp-filled lit windows, recessed entrance with canopy, brown fascia with pink city, orange cone lamp. cover:true; auto entry removed.
+- Waffenhandel Faude (Vaihinger Str. 14): skipped, only a yellow/white shutter-window thumbnail and a tiny Street View frame of a mixed block, not enough to model.
