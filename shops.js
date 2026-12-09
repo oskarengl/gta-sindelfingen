@@ -1625,6 +1625,44 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Restaurant Adria (Balkan Grill Café), Planiestrasse 20 (Street View 04/2022, viewed only): a low flat-roofed dark-anthracite glass pavilion in front of the apartment block,
+  // big dark-framed glass panes with menu stickers, a white sign band with a round logo and red "ADRIA" lettering (Balkan Grill · Café · Restaurant), a dark roof edge, a red awning
+  // at the end, bistro tables and chairs on the cobbles, a round planter and a bare plane tree.
+  adria(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).adria = { x: p[0], z: p[1], nx, nz, len }; }
+    const AN = '#2b2d30', dep = 3.0, H = 3.1, sc = len / 8;
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#d9d2c4')), len / 2, 0.06, 3.2);                                      // apartment block plaster behind
+    for (const c of [0.12, 0.37, 0.63, 0.88]) { put(new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 0.07), M('#f1efe9')), len * c, 0.1, 5.2); put(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.09), M('#566470')), len * c, 0.1, 5.2); put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.5), M('#6b6a66')), len * c, 0.3, 4.4); }   // balcony slabs and windows above
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, H, dep), M('#303236')), len / 2, 0.06 + dep / 2, H / 2);                                  // pavilion body
+    const gl = (w, h, bars) => canvasTex(THREE, w, h, 60, (g) => { R(g, 0, 0, w, h, AN); const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#34383c'); gr.addColorStop(1, '#7d8e98'); g.fillStyle = gr; g.fillRect(0.08, 0.08, w - 0.16, h - 0.16);
+      g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(0.1, 0.1); g.lineTo(w * 0.5, 0.1); g.lineTo(w * 0.2, h - 0.1); g.lineTo(0.1, h - 0.1); g.fill();
+      for (let i = 1; i < bars; i++) R(g, i * w / bars - 0.03, 0, i * w / bars + 0.03, h, AN);
+      for (let i = 0; i < 3; i++) { g.fillStyle = ['#e8d9b8', '#c94430', '#f0f0ea'][i]; g.fillRect(w - 0.55 + i * 0.16 - 0.5, h * 0.25, 0.12, 0.3); } });
+    const gW = [2.6 * sc, 2.4 * sc, 2.0 * sc]; let u = 0.2 * sc;
+    gW.forEach((w, i) => { put(new THREE.Mesh(new THREE.PlaneGeometry(w, 2.0), new THREE.MeshBasicMaterial({ map: gl(w, 2.0, 2) })), u + w / 2, 0.06 + dep + 0.02, 1.2); u += w + 0.1; });          // front glass panes
+    for (const sd of [0, 1]) { const g2 = new THREE.Mesh(new THREE.PlaneGeometry(dep - 0.3, 2.0), new THREE.MeshBasicMaterial({ map: gl(dep - 0.3, 2.0, 2) })); const p = at(sd ? len + 0.02 : -0.02, 0.06 + dep / 2 + D); g2.position.set(p[0], terrH(p[0], p[1]) + 1.2, p[1]); g2.rotation.y = ry + (sd ? Math.PI / 2 : -Math.PI / 2); grp.add(g2); }   // side glass
+    const sg = canvasTex(THREE, len, 0.75, 70, (g) => { R(g, 0, 0, len, 0.75, '#f3f0ea'); R(g, 0, 0, len, 0.05, '#2b2d30'); R(g, 0, 0.7, len, 0.75, '#2b2d30');
+      g.fillStyle = '#c9211b'; g.beginPath(); g.arc(0.7, 0.375, 0.26, 0, 7); g.fill(); g.fillStyle = '#f3f0ea'; g.beginPath(); g.arc(0.7, 0.375, 0.18, 0, 7); g.fill(); g.fillStyle = '#1b3f8c'; g.beginPath(); g.arc(0.7, 0.375, 0.1, 0, 7); g.fill();
+      g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#c9211b'; g.font = 'bold 0.4px Arial'; g.fillText('ADRIA', 1.15, -0.4); g.fillStyle = '#2b2d30'; g.font = 'bold 0.12px Arial';
+      g.fillText('BALKAN GRILL  ·  CAFÉ  ·  RESTAURANT', 3.0, -0.4); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.75), new THREE.MeshBasicMaterial({ map: sg })), len / 2, 0.06 + dep + 0.03, 2.75);   // sign band
+    put(new THREE.Mesh(new THREE.BoxGeometry(len + 0.5, 0.2, dep + 0.5), M('#1f2022')), len / 2, 0.06 + dep / 2 + 0.1, H + 0.1);        // flat roof overhang
+    put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.6, 0.4, 0.04), M('#5a5d60')), len / 2, 0.06 + dep * 0.5, H + 0.4);                  // roof unit
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 1.0), M('#b3221c')); put(aw, len - 1.2, 0.06 + dep + 0.5, 2.55); aw.rotation.order = 'YXZ'; aw.rotation.x = -0.35;   // red awning
+    for (let k = 0; k < 3; k++) { const tz2 = 0.9 + k * 1.9 * sc; put(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 12), M('#2c2c2e')), tz2 + 0.4, dep + 1.3, 0.76); put(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.74, 6), M('#2c2c2e')), tz2 + 0.4, dep + 1.3, 0.37);
+      for (const a of [0.8, 3.9]) put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.4), M('#222426')), tz2 + 0.4 + Math.cos(a) * 0.75, dep + 1.3 + Math.sin(a) * 0.75, 0.3); }   // bistro tables + chairs
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 4.0, 8), M('#5a4e44')), len + 2.4, dep + 3.0, 2.0); put(new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), new THREE.MeshLambertMaterial({ color: '#7d7a4e' })), len + 2.4, dep + 3.0, 4.6);   // bare plane tree
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 0.45, 12), M('#6a6a66')), len + 0.4, dep + 0.8, 0.22); put(new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), M('#c9a02e')), len + 0.4, dep + 0.8, 0.65);   // planter with yellow flowers
+    const pw = len + 3, ph = dep + 5, cob = canvasTex(THREE, pw, ph, 40, (g) => { R(g, 0, 0, pw, ph, '#7a7771'); for (let r = 0; r < Math.ceil(ph / 0.22); r++) for (let c = 0; c < Math.ceil(pw / 0.22); c++) { const v = 108 + ((r * 7 + c * 13) % 5) * 7; g.fillStyle = 'rgb(' + v + ',' + (v - 3) + ',' + (v - 8) + ')'; g.fillRect(c * 0.22 + (r % 2) * 0.11, r * 0.22, 0.2, 0.2); } });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshLambertMaterial({ map: cob })); put(cp, len / 2, ph / 2 - 0.2, 0.16); cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2;   // cobbles
+    return grp;
+  },
   // Oliver Britsch Juwelier & Goldschmiede, Ziegelstrasse 24 (Maps photo 04/2026, viewed only): white plastered house, a long white scalloped awning band with the lettering
   // "Juwelier · Goldschmiede" over the ground floor, a recessed dark glazed door at the left and two dark-framed jewellery display windows, two white scalloped awnings over the upper
   // windows, a round colourful emblem sign on the wall between them, a flag banner pole with pink script, a small round-crowned tree and an A-frame pavement sign on the cobbles.
@@ -2298,6 +2336,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Restaurant Adria', custom: 'adria', hand: true, at: [-70.7, -58.6], len: 8, h: 3.8 },
   { name: 'Oliver Britsch Juwelier', custom: 'britsch', hand: true, at: [-54.8, -113.5], len: 9, h: 3.8 },
   { name: 'Haarkultur by Klaudija', custom: 'haarkultur', hand: true, at: [104.6, 191.4], len: 7, h: 3.8 },
   { name: 'Roberto Pianu Stylisten', custom: 'pianu', hand: true, at: [-223.3, -433], len: 8, h: 3.8 },

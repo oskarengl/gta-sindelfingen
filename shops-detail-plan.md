@@ -257,3 +257,5 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Built: Haarkultur by Klaudija (Boeblinger Str. 13).
 - The Rooster Ink (closed), Reise Insel (no photos), Feri Beauty Hair (Street View shows a parking ramp, no shopfront); skipped.
 - Built: Oliver Britsch Juwelier (Ziegelstr. 24, white awnings, round emblem, tree).
+- Wirtshaus Zum Erdinger: already built (erdinger custom); skipped.
+- Restaurant Adria (Planiestrasse 20): built (dark glass pavilion, ADRIA sign band). Café Lagano skipped: only interior photos.
