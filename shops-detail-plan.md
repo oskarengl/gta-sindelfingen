@@ -303,3 +303,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Kovas Cevape Burger (Bahnhofstr./Altinger Str.) built as CUSTOM.kovas from Maps photo: glass shopfront with NEU stickers, yellow Kovas sign, steps + railing, orange banners, green A-frame, picnic table. Auto entry removed. Remaining candidates: Sport Arena (-285.1,557.5), Beauty Bar (76.5,110.8), Fon Saisombat (-175,-68.7).
 - Sportarena (Hanns-Martin-Schleyer-Str. 9): Maps page has no photos -> skipped.
 - Saisombat Thai Massage (Untere Vorstadt area): gallery is interior only (green treatment rooms) plus one cropped ground-floor window -> skipped. Beauty Bar (76.5,110.8) still unchecked.
+- Optician sweep: Augenblick Optik (Bruehlstr. 2) is in Maichingen (outside LGL); Ace & Tate is Stuttgart; Fielmann/Binder/Mister Spex/Apollo/KRASS are mall units (Stern Center/Breuningerland) -> nothing to build. Hohl/Mezger already handled.
