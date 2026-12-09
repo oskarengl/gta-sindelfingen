@@ -290,3 +290,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Piano Hoelzle (Bahnhofstr. 43): skipped, large red-brick office block (WiPlus) with vertical banner sign only; interior photos otherwise.
 - Blumen Flora (Bachstr. 19) built as CUSTOM.blumenflora from Maps exterior photo (10/2017): cream kiosk wall, grey fascia with pink flower logo, flower-filled window under green striped awning (tilt needs rotation.order YXZ), open bay with flower stands, barrel. cover:true; auto entry removed.
 - Caffista (Wettbachstr. 13) built as CUSTOM.caffista from Maps exterior photos: white plaster ground floor, white-framed windows with espresso machines, dark glass door, pink Caffista fascia lettering, square corner sign, half-timbered upper storey over the LoD2 grey. cover:true; auto entry removed. Gallery viewer was blank, used zoomed thumbnails only.
+- Colloseum: skipped, permanently closed and inside Stern Center.
