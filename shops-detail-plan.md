@@ -274,3 +274,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Ernsting's family: skipped (Stern-Center).
 - SoHo Brasserie: skipped, interior/food-only gallery.
 - Sindelfinger Tor (pub): skipped, permanently closed.
+- Melis Hair Styling (Bahnhofstr. 1): skipped, only one 2017 close-up photo.
