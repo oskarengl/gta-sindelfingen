@@ -2176,6 +2176,40 @@ const CUSTOM = {
     for (const u of [0.3, len * 0.45, len * 0.9]) { const p = at(u, 1.3), m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), M('#3f6a30')); m.position.set(p[0], terrH(p[0], p[1]) + 0.45, p[1]); m.scale.set(1.2, 0.8, 1); grp.add(m); }
     return grp;
   },
+  // Weigl Zweiradzentrale, Zimmerstraße 20 (Maps photo 11/2017, viewed only): white plaster ground floor of a two-storey house, blue steel-beam fascia band,
+  // blue-framed shop glazing with teal posters and bikes inside, a recessed glass door, blue pier strips, sandwich board.
+  weigl(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 3.5), M('#f3f0ea')), len * 0.5, 0.1, 1.75);                       // white plaster
+    put(new THREE.Mesh(new THREE.BoxGeometry(len + 0.1, 0.32, 0.3), M('#2f6fb0')), len * 0.5, 0.22, 3.3);               // blue steel beam
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.2, 0.14), M('#8b8d90')), len * 0.5, 0.15, 0.1);                    // plinth
+    const gw = len - 0.8, gh = 2.7, gx = 0.4;
+    const gl = canvasTex(THREE, gw, gh, 50, (g) => {
+      R(g, 0, 0, gw, gh, '#8d9aa0'); R(g, 0.05, 0.05, gw - 0.05, gh - 0.05, '#d9e2e4');                               // bright shop interior
+      R(g, 0.05, 0.05, gw - 0.05, 0.9, '#a8b0b4');
+      const nb = Math.max(2, Math.round(gw / 1.8)), bw = gw / nb;
+      for (let i = 0; i < nb; i++) {
+        const x0 = i * bw;
+        if (i === nb - 1) { R(g, x0 + 0.1, 0.05, x0 + bw - 0.1, 2.2, '#4a5a60'); R(g, x0 + 0.25, 0.1, x0 + bw - 0.25, 2.15, '#c8d8dc'); continue; }      // door
+        R(g, x0 + 0.2, 1.4, x0 + bw * 0.45, 2.3, '#1f8a82');                                                         // teal poster
+        R(g, x0 + bw * 0.55, 1.5, x0 + bw - 0.2, 2.2, '#2a2d30');                                                    // dark poster
+        g.strokeStyle = '#1b1d20'; g.lineWidth = 0.05;                                                              // bike wheels
+        for (const wx of [x0 + 0.4, x0 + bw - 0.45]) { g.beginPath(); g.arc(wx, 0.5, 0.32, 0, 7); g.stroke(); }
+        g.beginPath(); g.moveTo(x0 + 0.4, 0.5); g.lineTo(x0 + bw * 0.5, 0.95); g.lineTo(x0 + bw - 0.45, 0.5); g.stroke();
+      }
+      g.fillStyle = '#2f6fb0'; for (let i = 0; i <= nb; i++) g.fillRect(i * bw - 0.05, 0, 0.1, gh); g.fillRect(0, 0, gw, 0.06); g.fillRect(0, gh - 0.06, gw, 0.06); });
+    put(tex(gl, gw, gh), gx + gw / 2, 0.14, 0.2 + gh / 2);
+    const bn = canvasTex(THREE, len, 0.3, 60, (g) => { g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.2px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('WEIGL ZWEIRADZENTRALE', len / 2, -0.15); g.restore(); });
+    put(tex(bn, len, 0.3, { transparent: true }), len * 0.5, 0.38, 3.3);
+    const sbt = canvasTex(THREE, 0.6, 1.0, 120, (g) => { R(g, 0, 0, 0.6, 1.0, '#2a2d30'); R(g, 0.04, 0.04, 0.56, 0.96, '#1f8a82'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.09px Arial'; g.textAlign = 'center'; g.fillText('E-BIKES', 0.3, -0.55); g.fillText('SERVICE', 0.3, -0.42); g.restore(); }); put(tex(sbt, 0.6, 1.0), len * 0.35, 1.0, 0.55);        // sandwich board
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2219,6 +2253,7 @@ export const SHOPS = [
   { name: 'Körber', custom: 'koerber', hand: true, cover: true, at: [1.5, 12.5], len: 7, h: 3.6 },
   { name: 'Weltladen', custom: 'weltladen', hand: true, cover: true, at: [-164.9, -183.6], len: 8, h: 3.4 },
   { name: 'Burger King', custom: 'burgerking', hand: true, cover: true, at: [1698.9, 310.7], len: 14, h: 4.4 },
+  { name: 'Weigl Zweiradzentrale', custom: 'weigl', hand: true, cover: true, at: [-438.5, -516.2], len: 14, h: 3.4 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
@@ -2316,7 +2351,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=39';
+import AUTO from './shops_auto.js?v=40';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
