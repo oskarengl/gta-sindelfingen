@@ -2357,6 +2357,32 @@ const CUSTOM = {
     for (const u of [0.8, len * 0.5, len - 0.8]) { const p = at(u, 1.6), b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 8), M('#d8d4cc')); b.position.set(p[0], terrH(p[0], p[1]) + 0.45, p[1]); grp.add(b); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.25, 8), M('#c8281f')); t.position.set(p[0], terrH(p[0], p[1]) + 0.78, p[1]); grp.add(t); }
     return grp;
   },
+  // Heininger Farben & mehr..., Hirsauer Straße 4 (Maps photo, viewed only): plain white plastered house wall, large white sign board with blue/red "Heininger" logo and
+  // "Farben & mehr... Autolackier-Fachbetrieb" small print, brown-framed ground-floor window, brown shutters-style window pair upstairs, white utility van at the kerb.
+  heininger(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 5.6), M('#f1efe9')), len * 0.5, 0.1, 2.8);
+    const sw = Math.min(4.2, len - 1.2), sh = 1.3;
+    const sg = canvasTex(THREE, sw, sh, 80, (g) => { R(g, 0, 0, sw, sh, '#c8c8c4'); R(g, 0.04, 0.04, sw - 0.04, sh - 0.04, '#fbfbf9');
+      g.fillStyle = '#1d3f8f'; g.beginPath(); g.moveTo(0.3, 0.3); g.lineTo(0.65, 1.05); g.lineTo(0.8, 1.05); g.lineTo(0.45, 0.3); g.fill(); g.fillStyle = '#c8281f'; g.beginPath(); g.moveTo(0.55, 0.3); g.lineTo(0.9, 1.05); g.lineTo(1.0, 1.05); g.lineTo(0.65, 0.3); g.fill();
+      g.save(); g.scale(1, -1); g.fillStyle = '#1d3f8f'; g.font = 'bold 0.4px Arial'; g.fillText('Heininger', 1.15, -0.75); g.fillStyle = '#444'; g.font = '0.14px Arial'; g.fillText('Farben & mehr...', 1.2, -0.5); g.fillText('Autolackier-Fachbetrieb', 1.2, -0.3); g.restore(); });
+    put(tex(sg, sw, sh), 0.6 + sw / 2, 0.16, 2.9);
+    const wi = (w, h) => canvasTex(THREE, w, h, 50, (g) => { R(g, 0, 0, w, h, '#5a4030'); R(g, 0.08, 0.08, w - 0.08, h - 0.08, '#6a7c88'); R(g, w / 2 - 0.03, 0.08, w / 2 + 0.03, h - 0.08, '#5a4030'); });
+    put(tex(wi(1.4, 1.5), 1.4, 1.5), 0.6 + sw + 0.7 > len - 0.8 ? len - 0.9 : 0.6 + sw + 0.7, 0.14, 1.3);
+    for (const u of [0.9, 2.2]) put(tex(wi(1.0, 1.3), 1.0, 1.3), u, 0.14, 4.6);
+    const vn = new THREE.Group(), vb = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.1, 4.8), M('#dfe3e6')); vb.position.y = 1.0; vn.add(vb);
+    const vc = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.8, 1.6), M('#c8d0d6')); vc.position.set(0, 1.7, 1.2); vn.add(vc);
+    const vg = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.5, 1.2), M('#3a4650')); vg.position.set(0, 1.75, 1.3); vn.add(vg);
+    for (const [wx, wz] of [[-0.9, 1.5], [0.9, 1.5], [-0.9, -1.5], [0.9, -1.5]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.25, 10), M('#1b1d20')); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.38, wz); vn.add(w); }
+    const vp = at(len * 0.5, 3.2); vn.position.set(vp[0], terrH(vp[0], vp[1]), vp[1]); vn.rotation.y = ry + Math.PI / 2; grp.add(vn);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2405,6 +2431,7 @@ export const SHOPS = [
   { name: 'Caffista', custom: 'caffista', hand: true, cover: true, at: [-294.6, 134.8], len: 8, h: 3.4 },
   { name: 'City Elsässer', custom: 'cityelsaesser', hand: true, cover: true, at: [-188.6, 111.1], len: 10, h: 3.6 },
   { name: 'Kunst- und Posterhaus', custom: 'kunsthaus', hand: true, cover: true, at: [-208.2, -315.6], len: 7, h: 3.5 },
+  { name: 'Heininger Farben & mehr', custom: 'heininger', hand: true, cover: true, at: [-271.9, -266.5], len: 8, h: 3.5 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
