@@ -272,3 +272,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - The House of Döner: skipped, food/interior-only gallery.
 - Golden Cut (Lange Str. 16): skipped, no photos at all.
 - Ernsting's family: skipped (Stern-Center).
+- SoHo Brasserie: skipped, interior/food-only gallery.
