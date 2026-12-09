@@ -2055,6 +2055,50 @@ const CUSTOM = {
     for (const u of [len * 0.1, len * 0.5, len * 0.95]) { const p = at(u, 1.6), m = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.7, 10), M('#8a8780')); m.position.set(p[0], terrH(p[0], p[1]) + 0.35, p[1]); grp.add(m); env.addCircle && env.addCircle(p[0], p[1], 0.2); }
     return grp;
   },
+  // J.O. Outlet-Store, Gartenstraße 13 (Maps photo 12/2020 + Street View 09/2023, viewed only): beige polished-granite clad block, ground-floor shop with a blue-grey framed glass front
+  // and a glass door, gold 3D house number "13" at the right, a white box sign "J.O. outlet store" projecting at the left corner, black wrought-iron tree guard around a young tree.
+  jo(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const stone = canvasTex(THREE, 4, 3.4, 60, (g) => { R(g, 0, 0, 4, 3.4, '#cdb99b'); for (let i = 0; i < 700; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(150,120,90,0.25)' : 'rgba(255,240,215,0.25)'; g.fillRect(Math.random() * 4, Math.random() * 3.4, 0.03, 0.03); } g.fillStyle = 'rgba(110,90,70,0.35)'; for (let k = 1; k < 4; k++) g.fillRect(k, 0, 0.012, 3.4); for (let k = 1; k < 6; k++) g.fillRect(0, k * 0.55, 4, 0.012); });
+    stone.wrapS = THREE.RepeatWrapping; stone.repeat.set(len / 4, 1);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 3.4), new THREE.MeshLambertMaterial({ map: stone })), len * 0.5, 0.1, 1.7);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.35, 0.12), M('#7d7366')), len * 0.5, 0.12, 0.175);                         // dark stone plinth
+    // glass front (blue-grey frames, mullions, transom), door in the middle
+    const x0 = 0.7, x1 = len - 0.5, gw = x1 - x0, doorU = x0 + gw * 0.52, doorW = 1.1;
+    put(new THREE.Mesh(new THREE.BoxGeometry(gw + 0.24, 2.5, 0.1), M('#5d6a74')), (x0 + x1) / 2, 0.12, 1.55);                  // frame backing
+    const gl = canvasTex(THREE, gw, 2.3, 60, (g) => {
+      R(g, 0, 0, gw, 2.3, '#3d4650');
+      const pane = (a, b) => { R(g, a, 0.05, b, 2.25, '#8fa0ab'); R(g, a, 1.1, b, 2.25, '#a9bac4'); R(g, a + 0.05, 0.3, b - 0.05, 1.0, '#566069'); };   // sky tint above, dim shop below
+      const dl = doorU - x0 - doorW / 2, dr = dl + doorW; pane(0.04, dl - 0.04); pane(dr + 0.04, gw - 0.04);
+      for (let k = 1; k < 3; k++) { const a = 0.04 + (dl - 0.08) * k / 3; R(g, a - 0.03, 0, a + 0.03, 2.3, '#5d6a74'); }
+      for (let k = 1; k < 3; k++) { const a = dr + 0.04 + (gw - dr - 0.08) * k / 3; R(g, a - 0.03, 0, a + 0.03, 2.3, '#5d6a74'); }
+      R(g, dl, 0.05, dr, 2.25, '#2f3841'); R(g, dl + 0.08, 0.1, dr - 0.08, 2.1, '#a9bac4'); R(g, dl + 0.08, 0.35, dr - 0.08, 1.0, '#566069');  // glass door
+      R(g, dl + 0.08, 1.05, dr - 0.08, 1.1, '#2f3841'); R(g, dr - 0.2, 0.95, dr - 0.14, 1.2, '#c9ccce');                                      // push bar
+      R(g, 0, 1.0, gw, 1.05, '#4a545e');
+    });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(gw, 2.3), new THREE.MeshLambertMaterial({ map: gl })), (x0 + x1) / 2, 0.19, 1.5);
+    // gold 3D house number 13 at the right, above the glass
+    const no = canvasTex(THREE, 0.9, 0.6, 100, (g) => { g.save(); g.scale(1, -1); g.fillStyle = '#d8b25a'; g.font = 'bold 0.55px Arial'; g.textAlign = 'center'; g.fillText('13', 0.45, -0.1); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6), new THREE.MeshLambertMaterial({ map: no, transparent: true })), len - 0.8, 0.14, 3.0);
+    // projecting white box sign, J.O. outlet store with a small photo panel
+    const sg = canvasTex(THREE, 0.9, 1.0, 100, (g) => { R(g, 0, 0, 0.9, 1.0, '#2c3034'); R(g, 0.03, 0.03, 0.87, 0.97, '#f4f4f2'); R(g, 0.06, 0.06, 0.84, 0.48, '#7fb0cf'); R(g, 0.2, 0.06, 0.7, 0.45, '#e7a0a0'); R(g, 0.3, 0.06, 0.55, 0.3, '#f1d9c3');
+      g.save(); g.scale(1, -1); g.fillStyle = '#c0282c'; g.font = 'bold 0.26px Georgia'; g.textAlign = 'center'; g.fillText('J.O.', 0.45, -0.78); g.fillStyle = '#333'; g.font = 'bold 0.085px Arial'; g.fillText('OUTLET STORE', 0.45, -0.92); g.restore(); });
+    const sm = new THREE.MeshLambertMaterial({ map: sg }), bx = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.0, 0.18), [M('#2c3034'), M('#2c3034'), M('#2c3034'), M('#2c3034'), sm, sm]);
+    put(bx, 0.55, 0.2, 2.9);
+    // black wrought-iron tree guard and a young tree in front of the left window
+    const tu = 1.3, tp = at(tu, 1.5);
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, m = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.6, 5), M('#18191b')); m.position.set(tp[0] + Math.cos(a) * 0.5, terrH(tp[0], tp[1]) + 0.8, tp[1] + Math.sin(a) * 0.5); grp.add(m); }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.02, 5, 18), M('#18191b')); ring.rotation.x = Math.PI / 2; ring.position.set(tp[0], terrH(tp[0], tp[1]) + 1.2, tp[1]); grp.add(ring);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 2.6, 7), M('#4a3d30')); tr.position.set(tp[0], terrH(tp[0], tp[1]) + 1.3, tp[1]); grp.add(tr);
+    const cr = new THREE.Mesh(new THREE.SphereGeometry(0.8, 9, 7), M('#5a8a3a')); cr.position.set(tp[0], terrH(tp[0], tp[1]) + 3.1, tp[1]); cr.scale.set(1, 0.85, 1); grp.add(cr);
+    env.addCircle && env.addCircle(tp[0], tp[1], 0.4);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2097,6 +2141,7 @@ export const SHOPS = [
   { name: 'Irene Georgii', custom: 'georgii', hand: true, cover: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
   { name: 'Körber', custom: 'koerber', hand: true, cover: true, at: [1.5, 12.5], len: 7, h: 3.6 },
   { name: 'Weltladen', custom: 'weltladen', hand: true, cover: true, at: [-164.9, -183.6], len: 8, h: 3.4 },
+  { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
   { name: 'Final Cut Barbershop', custom: 'finalcut', hand: true, cover: true, at: [-113.4, 149.6], len: 9, h: 3.6 },
   { name: '1988 Friseur', custom: 'y1988', hand: true, cover: true, at: [-50.3, -52.0], len: 4.6, h: 3.6 },
@@ -2192,7 +2237,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=36';
+import AUTO from './shops_auto.js?v=37';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
