@@ -261,3 +261,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - 1988 Friseur (y1988, Ziegelstr. 15): black front, 19 88 fascia, silver-framed window, door with steps, hanging moon board; shifted/narrowed (len 4.6) to clear the Evren Kebap neighbour. Maps 2016/2026.
 - Haar Cos (Hintere Gasse): only 2022 Street View with scaffolding and a container in front, no usable exterior photos; skip.
 - Enrique's Schnittraum: gallery is hair/interior only; skip.
+- Final Cut Barbershop (finalcut, -113.4,149.6): black front, backlit sign, 3 glowing windows. NOTE: every custom entry needs cover:true or the old LoD2 windows show beside it (user feedback 2026-12-09); added to Gert Held, Körber, 1988, Final Cut, Mornhinweg, Georgii. Still missing cover: Zum Rad, Juwelier-Kutsche, Bierhäusle, Bacchus, Müller, NKD, Amphora, banks, Ideal, hotels, Optiker Mezger, Koch, Firnrohr, terraces etc. (older builds, check each).
