@@ -271,3 +271,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Fielmann: skipped (inside Stern-Center mall). Paul's bar: skipped (bar, few photos).
 - The House of Döner: skipped, food/interior-only gallery.
 - Golden Cut (Lange Str. 16): skipped, no photos at all.
+- Ernsting's family: skipped (Stern-Center).
