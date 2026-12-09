@@ -2605,6 +2605,40 @@ const CUSTOM = {
     addCircle(O[0], O[1], 3.4);
     return grp;
   },
+  // Apotheke im Spitzholz, Spitzholz arcade (Street View 360 06/2023, viewed only): 1960s block, cream plaster upper floor with white-framed windows, deep flat concrete
+  // canopy over a long ribbon display window (brown mullions, white band with red "Wir sorgen uns um Ihre Gesundheit!" lettering) on a dark glazed-brick dado, red apothecary A,
+  // glass-block pier and a recessed glass door at the right, concrete planter with shrubs in front.
+  spitzholz(env, spec) {
+    const { THREE, terrH, addCircle } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    const H = spec.h || 6.5;
+    // cream plaster wall with white-framed windows on the upper floor
+    const wt = canvasTex(THREE, len, H, 40, (g) => { R(g, 0, 0, len, H, '#e6dcb4'); for (let u = 1.0; u < len - 1.4; u += 2.6) { R(g, u, 3.9, u + 1.4, 5.5, '#f4f4f0'); R(g, u + 0.08, 3.98, u + 1.32, 5.42, '#7c929e'); R(g, u + 0.68, 3.98, u + 0.72, 5.42, '#f4f4f0'); } });
+    put(tex(wt, len, H), len * 0.5, 0.1, H / 2);
+    // dark glazed-brick dado + ribbon window
+    const gw = len - 3.2, gh = 2.2;
+    const fg = canvasTex(THREE, gw, gh, 60, (g) => { R(g, 0, 0, gw, gh, '#4a3524');
+      R(g, 0, 0, gw, 0.6, '#2c3038'); for (let x = 0; x < gw; x += 0.24) R(g, x, 0, x + 0.015, 0.6, '#1a1c20'); for (let y = 0.15; y < 0.6; y += 0.15) R(g, 0, y, gw, y + 0.012, '#1a1c20');
+      const n = Math.max(2, Math.round(gw / 2.4)); for (let i = 0; i < n; i++) { const x0 = i * gw / n + 0.05, x1 = (i + 1) * gw / n - 0.05; R(g, x0, 0.65, x1, 1.55, '#c9d6d2'); for (let k = 0; k < 5; k++) R(g, x0 + 0.1 + k * (x1 - x0 - 0.3) / 5, 0.7, x0 + 0.1 + k * (x1 - x0 - 0.3) / 5 + 0.22, 0.7 + 0.35 + (k % 3) * 0.12, ['#e8c040', '#d06a8a', '#8a60c0', '#f0f0e8', '#e0904a'][k]); }
+      R(g, 0, 1.6, gw, gh, '#f6f4ee'); g.save(); g.scale(1, -1); g.fillStyle = '#c4202a'; g.font = 'bold 0.34px Arial'; g.fillText('Wir sorgen uns um Ihre Gesundheit!', 0.25, -1.9); g.restore(); });
+    put(tex(fg, gw, gh), 0.4 + gw / 2, 0.25, 1.1);
+    // glass-block pier + recessed glass door
+    const dg = canvasTex(THREE, 2.4, 2.4, 50, (g) => { R(g, 0, 0, 2.4, 2.4, '#7a8284'); for (let y = 0; y < 2.4; y += 0.2) for (let x = 0; x < 0.8; x += 0.2) R(g, x + 0.01, y + 0.01, x + 0.19, y + 0.19, '#b4c8c4'); R(g, 0.9, 0, 2.3, 2.2, '#26282a'); R(g, 0.98, 0.04, 1.6, 2.1, '#9ab0b4'); R(g, 1.62, 0.04, 2.22, 2.1, '#9ab0b4'); });
+    put(tex(dg, 2.4, 2.4), len - 1.4, 0.5, 1.2);
+    // concrete canopy over everything + planter
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.25, 2.2), M('#bcb8ae')), len * 0.5, 1.1, 2.6);
+    put(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 0.7), M('#a9a69e')), len - 2.4, 1.6, 0.25);
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.4, 7, 6), M(i % 2 ? '#3f6a34' : '#52803f')); put(b, len - 3.3 + i * 0.9, 1.6, 0.9); }
+    // red apothecary A (projecting box sign)
+    const ag = canvasTex(THREE, 0.7, 0.7, 80, (g) => { R(g, 0, 0, 0.7, 0.7, '#f4f4f0'); g.save(); g.scale(1, -1); g.fillStyle = '#d4202a'; g.font = 'bold 0.62px Arial'; g.fillText('A', 0.13, -0.1); g.restore(); R(g, 0, 0, 0.7, 0.03, '#d4202a'); });
+    const sgn = tex(ag, 0.7, 0.7); put(sgn, 1.8 + gw - 1.6, 0.55, 2.0); const sg2 = tex(ag, 0.7, 0.7); sg2.rotation.y = Math.PI / 2; put(sg2, 1.8 + gw - 1.6, 0.55, 2.0); sg2.rotation.y = ry + Math.PI / 2;
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2660,6 +2694,7 @@ export const SHOPS = [
   { name: 'My Hairstyle', custom: 'myhairstyle', hand: true, cover: true, at: [-349.7, -78.1], len: 10, h: 6.0 },
   { name: 'Handy/Zubehör #1', custom: 'handyzubehoer', hand: true, cover: true, at: [-115.9, 182.8], len: 9, h: 6.5 },
   { name: "Bernardo's Café & Eis", custom: 'bernardos', hand: true, cover: true, at: [-309.5, 533.7], ang: 0, len: 6, h: 3.4, free: true },
+  { name: 'Apotheke im Spitzholz', custom: 'spitzholz', hand: true, cover: true, at: [266.4, -1855.4], len: 14, h: 6.5 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
@@ -2757,7 +2792,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=47';
+import AUTO from './shops_auto.js?v=48';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
