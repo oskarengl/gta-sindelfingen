@@ -2130,8 +2130,8 @@ const CUSTOM = {
     const bn = canvasTex(THREE, gw * 0.8, 0.7, 80, (g) => { R(g, 0, 0, gw * 0.8, 0.7, '#14161a'); for (let i = 0; i < 4; i++) { const cx = 0.5 + i * (gw * 0.8 - 1) / 3; g.fillStyle = '#c8802a'; g.beginPath(); g.ellipse(cx, 0.38, 0.28, 0.16, 0, 0, 7); g.fill(); R(g, cx - 0.25, 0.28, cx + 0.25, 0.34, '#5a2a1a'); R(g, cx - 0.22, 0.34, cx + 0.22, 0.38, '#7dbf3a'); g.fillStyle = '#e8c07a'; g.beginPath(); g.ellipse(cx, 0.22, 0.26, 0.12, 0, 0, 7); g.fill(); } });
     put(tex(bn, gw * 0.8, 0.7), gx + gw * 0.42, 0.22, 3.05);
     // red window lettering
-    const rl = canvasTex(THREE, 1.4, 0.3, 80, (g) => { g.save(); g.scale(1, -1); g.fillStyle = '#e03020'; g.font = 'bold 0.15px Arial'; g.textAlign = 'center'; g.fillText('ÖFFNUNGSZEITEN', 0.7, -0.12); g.restore(); });
-    put(new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.3), new THREE.MeshLambertMaterial({ map: rl, transparent: true })), gx + 0.6, 0.27, 1.2);
+    const rl = canvasTex(THREE, 1.4, 0.3, 80, (g) => { g.save(); g.scale(1, -1); g.fillStyle = '#e03020'; g.font = 'bold 0.115px Arial'; g.textAlign = 'center'; g.fillText('ÖFFNUNGSZEITEN', 0.7, -0.12); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.3), new THREE.MeshLambertMaterial({ map: rl, transparent: true })), gx + gw * 0.125, 0.27, 1.2);
     // open door at the right
     const dg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, 0.9), M('#efefed')); put(dg, len - 0.45, 0.6, 1.15);
     return grp;
