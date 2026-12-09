@@ -2383,6 +2383,38 @@ const CUSTOM = {
     const vp = at(len * 0.5, 3.2); vn.position.set(vp[0], terrH(vp[0], vp[1]), vp[1]); vn.rotation.y = ry + Math.PI / 2; grp.add(vn);
     return grp;
   },
+  // Harald Kogel Orthopädie-Technik, Maichinger Str. 54 (Maps photo 07/2017, viewed only): white 3-storey house, single-storey shop box in front with a low flat canopy,
+  // teal "KOGEL  Orthopädie-Technik" lettering on a white fascia, glass door left, big shop window with curtain, white pole sign, bike rack.
+  kogel(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 9), M('#f4f3ee')), len * 0.5, 0.1, 4.5);
+    // shop box front
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 3.0, 0.5), M('#f1f0ea')), len / 2, 0.35, 1.5);
+    const gw = len - 1.0;
+    const fg = canvasTex(THREE, gw, 2.3, 60, (g) => { R(g, 0, 0, gw, 2.3, '#4a5a64');
+      R(g, 0.1, 0.1, 1.2, 2.1, '#7f96a2'); R(g, 0.1, 0.1, 1.2, 0.2, '#2a3238'); R(g, 1.2, 0, 1.3, 2.3, '#e8e8e4');
+      R(g, 1.5, 0.45, gw - 0.1, 2.1, '#8aa0aa'); R(g, 1.5, 0.45, gw - 0.1, 0.6, '#c9b9a6'); R(g, 2.6, 0.6, 3.6, 1.8, '#d8d2c8'); R(g, gw * 0.62, 0.6, gw * 0.62 + 0.04, 2.1, '#e8e8e4'); });
+    put(tex(fg, gw, 2.3), 0.5 + gw / 2, 0.62, 1.2);
+    // canopy
+    put(new THREE.Mesh(new THREE.BoxGeometry(len + 0.4, 0.14, 1.0), M('#dcdcd6')), len / 2, 0.75, 3.05);
+    const fw = len - 0.4, fh = 0.55;
+    const fz = canvasTex(THREE, fw, fh, 80, (g) => { R(g, 0, 0, fw, fh, '#f7f7f4'); g.save(); g.scale(1, -1); g.fillStyle = '#1f6f86'; g.font = 'bold 0.3px Arial'; g.fillText('KOGEL', 0.2, -0.19); g.font = 'bold 0.34px Arial'; g.fillText('Orthopädie-Technik', 1.45, -0.17); g.restore(); R(g, 0.2, 0.04, fw - 0.2, 0.08, '#1f6f86'); });
+    put(tex(fz, fw, fh), len / 2, 1.27, 2.88);
+    // pole sign
+    const sg = canvasTex(THREE, 0.9, 1.6, 60, (g) => { R(g, 0, 0, 0.9, 1.6, '#f6f6f3'); R(g, 0.04, 0.04, 0.86, 1.56, '#1f6f86'); R(g, 0.08, 0.08, 0.82, 1.52, '#f6f6f3'); g.save(); g.scale(1, -1); g.fillStyle = '#1f6f86'; g.font = 'bold 0.14px Arial'; g.fillText('HARALD', 0.18, -1.35); g.fillText('KOGEL', 0.2, -1.2); g.font = '0.07px Arial'; g.fillStyle = '#333'; g.fillText('Orthopädie-Technik', 0.1, -1.0); g.fillText('Sanitätshaus', 0.1, -0.88); g.fillStyle = '#c03020'; g.font = 'bold 0.14px Arial'; g.fillText('rehamobil', 0.12, -0.4); g.restore(); });
+    put(tex(sg, 0.9, 1.6), len + 0.6, 1.4, 0.9);
+    const uw = canvasTex(THREE, 1.4, 1.5, 50, (g) => { R(g, 0, 0, 1.4, 1.5, '#e6e4dc'); R(g, 0.08, 0.08, 1.32, 1.42, '#6f8590'); R(g, 0.08, 0.7, 1.32, 1.42, '#d9d9d6'); for (let y = 0.74; y < 1.4; y += 0.08) R(g, 0.08, y, 1.32, y + 0.02, '#bdbdb8'); R(g, 0.68, 0.08, 0.72, 0.7, '#e6e4dc'); });
+    for (const yy of [5.0, 7.7]) for (const f of [0.22, 0.52, 0.8]) put(tex(uw, 1.4, 1.5), len * f, 0.14, yy);
+    // bike rack
+    for (let i = 0; i < 4; i++) put(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.02, 6, 10, Math.PI), M('#8a8f94')), 1.5 + i * 0.35, 2.4, 0.04);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2432,6 +2464,7 @@ export const SHOPS = [
   { name: 'City Elsässer', custom: 'cityelsaesser', hand: true, cover: true, at: [-188.6, 111.1], len: 10, h: 3.6 },
   { name: 'Kunst- und Posterhaus', custom: 'kunsthaus', hand: true, cover: true, at: [-208.2, -315.6], len: 7, h: 3.5 },
   { name: 'Heininger Farben & mehr', custom: 'heininger', hand: true, cover: true, at: [-271.9, -266.5], len: 8, h: 3.5 },
+  { name: 'Harald Kogel Orthopädie-Technik', custom: 'kogel', hand: true, cover: true, at: [-690.5, -562.8], len: 9, h: 3.3 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
