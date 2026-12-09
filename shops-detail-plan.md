@@ -284,3 +284,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Bäckerei Freitag - Pascals Cafe (Liebenzeller Str. 34/2): skipped, interior/food-only gallery.
 - Bäckerei Celik (Schwertstr. 1): skipped, the exterior is a plain two-storey plaster building with roller shutters and a small sign board, no storefront to build.
 - Burger King (Eschenbrünnlestr. 2) built as CUSTOM.burgerking from the Maps night photo (10/2024): dark cladding, lit glazing with red booths, red fascia with BURGER KING + logo discs, BK emblem, HOME OF THE WHOPPER panel, shrubs; cover:true; auto entry removed. Facade faces west at [1693.5,310.7].
+- McDonald's (Tilsiter Str. 7): skipped, it sits inside Breuningerland (interior hero photo).
