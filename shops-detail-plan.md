@@ -279,3 +279,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - J.O. Outlet-Store (Gartenstr. 13) built as CUSTOM.jo (Maps photo 12/2020 + Street View 09/2023): beige granite cladding, blue-grey framed glass front with door, gold 3D '13', white box sign 'J.O. outlet store', black wrought-iron tree guard with a young tree; cover:true; auto entry removed. Faces east on the building's yard side, a low garage block hides it from the street (as the real passage).
 - Mode Klein: already built earlier (CUSTOM.modeklein at [-76.4,55.4]); a second attempt was reverted. Always grep SHOPS for the name before building.
 - New Yorker: skipped (Stern-Center and Breuningerland, both malls).
+- Euro Fashion Center (Mahdentalstr. 100): skipped, it is a large glass office/showroom block with atrium, not a street storefront, and lies ~2.3 km east of the centre.
