@@ -258,3 +258,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Körber Optik (koerber, Ziegelstr. 6): granite cladding, stone-framed window, black KÖRBER box sign + Augenoptik board, cream shutter door, steps, grating. Maps Street View 2022.
 - Ami Friseursalon: already built, skip.
 - Restaurant Adria: not on Maps any more (probably closed), skip.
+- 1988 Friseur (y1988, Ziegelstr. 15): black front, 19 88 fascia, silver-framed window, door with steps, hanging moon board; shifted/narrowed (len 4.6) to clear the Evren Kebap neighbour. Maps 2016/2026.
