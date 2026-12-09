@@ -265,3 +265,5 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Coiffeur Erdal (erdal, Poststr. 7): glass front between turquoise columns, ERDAL COIFFEUR sign with dark-red text stripes, mannequin displays, 3 shrub tubs. Maps 2018/2023.
 - Café Lagano: gallery interior/food only; skip.
 - Weltladen (weltladen, Corbeil-Essonnes-Platz 10): plaster front tinted to match LoD2 wall (a lighter patch looked like a sticker), green door, orange plate + banner, grid arched window, bollards. Maps photo.
+
+- Marktstüble (pub): skipped, gallery is beer ads/interior/terrace views only, no usable exterior photo.
