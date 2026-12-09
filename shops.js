@@ -2493,6 +2493,46 @@ const CUSTOM = {
     put(tex(sg, sw, sh), 0.3 + sw / 2, 0.2, 3.1);
     return grp;
   },
+  // My Hairstyle, Grabenstraße 25 (Maps photo 05/2019, viewed only): plain light-grey plastered wall with the house number "25", wide window half-covered by a grey roller shutter
+  // with black film and white script "My Hairstyle" + scissors, dark door to its right with a tall black sign panel beside it and a small black hanging sign, grey garage door further right,
+  // shuttered windows on the floor above.
+  myhairstyle(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 6.0), M('#c5c6c4')), len * 0.5, 0.1, 3.0);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.3, 0.2), M('#9a9b99')), len / 2, 0.15, 0.15);
+    // house number
+    const nn = canvasTex(THREE, 0.5, 0.4, 80, (g) => { g.save(); g.scale(1, -1); g.fillStyle = '#222'; g.font = 'bold 0.32px Arial'; g.fillText('25', 0.02, -0.08); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.4), new THREE.MeshLambertMaterial({ map: nn, transparent: true })), 0.7, 0.13, 2.9);
+    // shop window with half-down shutter and film lettering
+    const ww = 3.2, wh = 1.6;
+    const wg = canvasTex(THREE, ww, wh, 80, (g) => { R(g, 0, 0, ww, wh, '#f2f2f0'); R(g, 0.1, 0.1, ww - 0.1, wh - 0.1, '#15171a');
+      R(g, 0.1, 0.8, ww - 0.1, wh - 0.1, '#bfc2c4'); for (let y = 0.82; y < wh - 0.1; y += 0.1) R(g, 0.1, y, ww - 0.1, y + 0.025, '#9fa3a6');
+      g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'italic bold 0.36px Georgia'; g.fillText('My', 0.3, -0.5); g.fillText('Hairstyle', 1.3, -0.5); g.restore();
+      g.strokeStyle = '#fff'; g.lineWidth = 0.03; g.beginPath(); g.moveTo(0.95, 0.25); g.lineTo(1.25, 0.65); g.moveTo(1.25, 0.25); g.lineTo(0.95, 0.65); g.stroke(); });
+    put(tex(wg, ww, wh), 0.9 + ww / 2, 0.14, 1.65);
+    put(new THREE.Mesh(new THREE.BoxGeometry(ww + 0.2, 0.08, 0.25), M('#e4e4e2')), 0.9 + ww / 2, 0.22, 0.85);
+    // door
+    const dg = canvasTex(THREE, 1.0, 2.2, 50, (g) => { R(g, 0, 0, 1.0, 2.2, '#e4e4e2'); R(g, 0.06, 0.0, 0.94, 2.14, '#1a1c1f'); R(g, 0.55, 0.6, 0.65, 1.5, '#6a7480'); });
+    put(tex(dg, 1.0, 2.2), 5.2, 0.14, 1.1);
+    // sign panel next to the door
+    const sp = canvasTex(THREE, 0.6, 1.4, 60, (g) => { R(g, 0, 0, 0.6, 1.4, '#1a1c1f'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'italic bold 0.11px Georgia'; g.fillText('My Hairstyle', 0.05, -1.0); g.font = '0.05px Arial'; g.fillText('Damen · Herren', 0.07, -0.8); g.fillText('Kinder', 0.07, -0.7); g.restore(); R(g, 0.2, 1.1, 0.4, 1.3, '#fff'); });
+    put(tex(sp, 0.6, 1.4), 4.55, 0.15, 1.6);
+    // small hanging sign
+    const hs = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.5), M('#1a1c1f')); put(hs, 5.9, 0.5, 2.6);
+    // garage door
+    put(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.4), M('#a8aaa8')), 7.6, 0.14, 1.2);
+    for (let y = 0.3; y < 2.4; y += 0.3) put(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.02), M('#8a8c8a')), 7.6, 0.15, y);
+    // upper shuttered windows
+    const uw = canvasTex(THREE, 1.5, 1.4, 50, (g) => { R(g, 0, 0, 1.5, 1.4, '#f0f0ee'); R(g, 0.08, 0.08, 1.42, 1.32, '#bdbfbf'); for (let y = 0.12; y < 1.3; y += 0.1) R(g, 0.08, y, 1.42, y + 0.02, '#9a9c9c'); });
+    for (const f of [0.18, 0.55, 0.85]) put(tex(uw, 1.5, 1.4), len * f, 0.14, 4.3);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2545,6 +2585,7 @@ export const SHOPS = [
   { name: 'Harald Kogel Orthopädie-Technik', custom: 'kogel', hand: true, cover: true, at: [-690.5, -562.8], len: 9, h: 3.3 },
   { name: 'Kovas Cevape Burger', custom: 'kovas', hand: true, cover: true, at: [-47, 633], len: 10, h: 6.0 },
   { name: 'Valentino Haircompany', custom: 'valentino', hand: true, cover: true, at: [-147.1, 109.6], len: 9, h: 6.5 },
+  { name: 'My Hairstyle', custom: 'myhairstyle', hand: true, cover: true, at: [-349.7, -78.1], len: 10, h: 6.0 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
@@ -2642,7 +2683,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=46';
+import AUTO from './shops_auto.js?v=47';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
