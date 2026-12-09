@@ -2248,6 +2248,39 @@ const CUSTOM = {
     const bp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), M('#4a8a3a')); bp.position.set(ba[0], terrH(ba[0], ba[1]) + 0.75, ba[1]); grp.add(bp);
     return grp;
   },
+  // Caffista, Wettbachstraße 13 (Maps photos, viewed only): white plaster ground floor of a half-timbered corner house, white-framed shop windows with espresso machines on shelves,
+  // dark glass entrance door at the right, white square sign board with pink "Caffista" lettering and logo, white fascia lettering.
+  caffista(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 3.4), M('#f1eee7')), len * 0.5, 0.1, 1.7);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.2, 0.12), M('#9a9a98')), len * 0.5, 0.15, 0.1);
+    const up = canvasTex(THREE, len, 3.4, 40, (g) => { R(g, 0, 0, len, 3.4, '#f1eee7'); g.fillStyle = '#4a3426';
+      for (const x of [0, len * 0.33, len * 0.66, len - 0.14]) g.fillRect(x, 0, 0.14, 3.4); g.fillRect(0, 0, len, 0.14); g.fillRect(0, 1.7, len, 0.12); g.fillRect(0, 3.26, len, 0.14);
+      for (const x of [len * 0.12, len * 0.45, len * 0.78]) { R(g, x, 2.0, x + 0.8, 3.0, '#e8e8e6'); R(g, x + 0.08, 2.08, x + 0.72, 2.92, '#4a5864'); R(g, x, 0.4, x + 0.8, 1.4, '#e8e8e6'); R(g, x + 0.08, 0.48, x + 0.72, 1.32, '#4a5864'); } });
+    put(tex(up, len, 3.4), len * 0.5, 0.1, 5.1);
+    const gw = len - 2.4, gh = 2.5, gx = 0.3;
+    const gl = canvasTex(THREE, gw, gh, 50, (g) => {
+      R(g, 0, 0, gw, gh, '#f4f4f2'); R(g, 0.05, 0.05, gw - 0.05, gh - 0.05, '#c9ced0'); R(g, 0.05, 0.05, gw - 0.05, 0.8, '#8a6a4a');
+      for (let i = 0; i < Math.floor(gw / 0.8); i++) { const x = 0.15 + i * 0.8; R(g, x, 0.85, x + 0.55, 1.45, i % 2 ? '#3a3d42' : '#b8bcc2'); R(g, x + 0.1, 1.5, x + 0.45, 1.9, '#2a2d30'); }
+      R(g, 0.05, 0.82, gw - 0.05, 0.86, '#5a4028'); R(g, 0.05, 1.47, gw - 0.05, 1.5, '#5a4028');
+      g.fillStyle = '#f4f4f2'; const nm = Math.round(gw / 1.5); for (let i = 0; i <= nm; i++) g.fillRect(i * (gw / nm) - 0.04, 0, 0.08, gh); g.fillRect(0, 0, gw, 0.06); g.fillRect(0, gh - 0.06, gw, 0.06); });
+    put(tex(gl, gw, gh), gx + gw / 2, 0.14, 0.25 + gh / 2);
+    const dw = 1.2, dx = gx + gw + 0.3;
+    const dr = canvasTex(THREE, dw, 2.4, 50, (g) => { R(g, 0, 0, dw, 2.4, '#f4f4f2'); R(g, 0.08, 0.05, dw - 0.08, 2.3, '#1f2326'); R(g, 0.18, 0.6, dw - 0.18, 2.2, '#3b4a52'); R(g, 0.2, 1.0, 0.3, 1.5, '#cfd2d4'); });
+    put(tex(dr, dw, 2.4), dx + dw / 2, 0.16, 1.4);
+    const fa = canvasTex(THREE, gw, 0.4, 60, (g) => { R(g, 0, 0, gw, 0.4, '#f4f4f2'); g.save(); g.scale(1, -1); g.fillStyle = '#d96a8a'; g.font = 'bold 0.26px Arial'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText('Caffista', gw / 2, -0.2); g.restore(); });
+    put(tex(fa, gw, 0.4), gx + gw / 2, 0.17, 3.0);
+    const sg = canvasTex(THREE, 1.0, 1.0, 100, (g) => { R(g, 0, 0, 1, 1, '#c8c8c4'); R(g, 0.03, 0.03, 0.97, 0.97, '#fbfbf8'); g.fillStyle = '#d96a8a'; g.beginPath(); g.arc(0.5, 0.68, 0.14, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0.5, 0.68, 0.07, 0, 7); g.fill();
+      g.save(); g.scale(1, -1); g.fillStyle = '#d96a8a'; g.font = 'bold 0.2px Arial'; g.textAlign = 'center'; g.fillText('Caffista', 0.5, -0.32); g.restore(); });
+    put(tex(sg, 1.0, 1.0), len - 0.7, 0.2, 2.9);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2293,6 +2326,7 @@ export const SHOPS = [
   { name: 'Burger King', custom: 'burgerking', hand: true, cover: true, at: [1698.9, 310.7], len: 14, h: 4.4 },
   { name: 'Weigl Zweiradzentrale', custom: 'weigl', hand: true, cover: true, at: [-438.5, -516.2], len: 14, h: 3.4 },
   { name: 'Blumen Flora', custom: 'blumenflora', hand: true, cover: true, at: [-564, -129], len: 10, h: 3.3 },
+  { name: 'Caffista', custom: 'caffista', hand: true, cover: true, at: [-294.6, 134.8], len: 8, h: 3.4 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
@@ -2390,7 +2424,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=41';
+import AUTO from './shops_auto.js?v=42';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
