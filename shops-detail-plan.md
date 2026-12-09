@@ -287,3 +287,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - McDonald's (Tilsiter Str. 7): skipped, it sits inside Breuningerland (interior hero photo).
 - TUI ReiseCenter (Wurmbergstr. 1): skipped, hero photo is a stock Singapore image and no exterior shots. GEERS, Intersport (interior-only), Deichmann (mall), Volksbank were already handled earlier. Remaining unviewed auto candidates: Caffista, City Elsaesser, Colloseum, Weigl Zweiradzentrale, Piano Hoelzle, Blumen Flora, Lakimii, Fon Saisombat.
 - Weigl Zweiradzentrale (Zimmerstr. 20) built as CUSTOM.weigl from Maps exterior photo (11/2017): white plaster ground floor, blue steel beam band with lettering, blue-framed glazing with bikes and posters, door, sandwich board. cover:true, len 14; auto entry removed.
+- Piano Hoelzle (Bahnhofstr. 43): skipped, large red-brick office block (WiPlus) with vertical banner sign only; interior photos otherwise.
