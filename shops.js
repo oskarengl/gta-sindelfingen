@@ -1625,6 +1625,41 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Hagenlocher Raumausstattung, Ziegelstrasse 13 (Street View 09/2023 + Maps photo 06/2022, viewed only): ochre-cream plastered house, grey-painted ground floor with a dark door with
+  // frosted panes at the left, two tall dark-framed display windows with curtain samples, a glazed double door at the right, a white fascia band with navy "GARDINEN  RAUMGESTALTUNG" and
+  // "HAGENLOCHER" lettering with a blue edge stripe, a vertical "13 ZIEGELSTRASSE" plate, white-framed upper windows with roller-blind boxes, cobbled pavement.
+  hagenlocher(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).hagenlocher = { x: p[0], z: p[1], nx, nz, len }; }
+    const sc = len / 10, GR = '#8b9096', DK = '#2a2c2f', NV = '#1d3a78';
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#dccb92')), len / 2, 0.06, 3.2);                                      // ochre plaster
+    const gt = canvasTex(THREE, len, 3.0, 40, (g) => { R(g, 0, 0, len, 3.0, GR); for (let i = 0; i < 260; i++) { const v = 100 + (i * 37 % 24); g.fillStyle = 'rgb(' + v + ',' + (v + 3) + ',' + (v + 8) + ')'; g.fillRect((i * 0.731) % len, (i * 0.377) % 3.0, 0.06, 0.05); } });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 3.0), new THREE.MeshLambertMaterial({ map: gt })), len / 2, 0.1, 1.5);               // grey ground floor
+    const gl = (w, h, kind) => canvasTex(THREE, w, h, 60, (g) => { R(g, 0, 0, w, h, DK); const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, kind === 'door' ? '#7a8a92' : '#b9c4ca'); gr.addColorStop(1, kind === 'door' ? '#3d474c' : '#6f7e86'); g.fillStyle = gr; g.fillRect(0.07, 0.07, w - 0.14, h - 0.14);
+      if (kind === 'win') { for (let i = 0; i < 5; i++) { g.fillStyle = ['#c9b79a', '#8aa0b4', '#e9e1d3', '#7a8f7a', '#b98f87'][i]; g.fillRect(0.15 + i * (w - 0.3) / 5, h * 0.35, (w - 0.3) / 5 - 0.05, h * 0.5); } R(g, 0.07, h * 0.3, w - 0.07, h * 0.3 + 0.03, DK); }
+      if (kind === 'door') { R(g, w / 2 - 0.02, 0.07, w / 2 + 0.02, h - 0.07, DK); R(g, 0.07, h * 0.45, w - 0.07, h * 0.45 + 0.03, DK); } });
+    const lay = [['dd', 1.3 * sc, 'door', 0.2 * sc + 0.65 * sc], ['w1', 1.7 * sc, 'win', 1.9 * sc + 0.85 * sc], ['w2', 1.7 * sc, 'win', 3.8 * sc + 0.85 * sc], ['rd', 2.4 * sc, 'door', 7.6 * sc + 1.2 * sc]];
+    for (const [, w, kind, cx] of lay) put(new THREE.Mesh(new THREE.PlaneGeometry(w, kind === 'win' ? 2.0 : 2.3), new THREE.MeshBasicMaterial({ map: gl(w, kind === 'win' ? 2.0 : 2.3, kind) })), cx, 0.15, kind === 'win' ? 1.6 : 1.25);   // doors and display windows
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.9, 0.04), M('#e8e6e0')), len * 0.78, 0.14, 1.5);                                  // vertical house number plate
+    const hn = canvasTex(THREE, 0.55, 1.9, 60, (g) => { R(g, 0, 0, 0.55, 1.9, '#ece9e3'); g.save(); g.scale(1, -1); g.fillStyle = '#555'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 0.3px Arial'; g.fillText('13', 0.275, -1.65); g.translate(0.275, -0.85); g.rotate(-Math.PI / 2); g.font = '0.17px Arial'; g.fillText('ZIEGELSTRASSE', 0, 0); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.9), new THREE.MeshBasicMaterial({ map: hn })), len * 0.78, 0.17, 1.5);
+    const fa = canvasTex(THREE, len, 0.85, 60, (g) => { R(g, 0, 0, len, 0.85, '#f6f6f3'); R(g, 0, 0, len, 0.06, NV); R(g, 0, 0.79, len, 0.85, NV); g.save(); g.scale(1, -1); g.fillStyle = NV; g.textBaseline = 'middle'; g.textAlign = 'left';
+      g.font = 'bold 0.24px Arial'; g.fillText('GARDINEN', 0.4 * sc, -0.42); g.fillText('RAUMGESTALTUNG', 2.8 * sc, -0.42); g.font = 'bold 0.36px Arial'; g.fillText('HAGENLOCHER', 7.0 * sc, -0.42); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.85), new THREE.MeshBasicMaterial({ map: fa })), len / 2, 0.15, 3.45);              // fascia band
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.25), M('#c8c8c4')), len / 2, 0.2, 3.9);                                         // cornice ledge
+    for (const c of [0.15, 0.4, 0.65, 0.88]) { const cx = len * c;
+      put(new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.5, 0.07), M('#f3f1ea')), cx, 0.1, 5.25); put(new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.3, 0.09), M('#566470')), cx, 0.1, 5.25); put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.3, 0.1), M('#f3f1ea')), cx, 0.1, 5.25);
+      put(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.28, 0.2), M('#e7e4dc')), cx, 0.18, 6.15); put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.2), M('#b9b6ac')), cx, 0.18, 4.45); }   // upper windows, blind boxes, sills
+    const pw = len + 1.5, cob = canvasTex(THREE, pw, 5, 40, (g) => { R(g, 0, 0, pw, 5, '#7b6f66'); for (let r = 0; r < 20; r++) for (let c = 0; c < Math.ceil(pw / 0.22); c++) { const v = 112 + ((r * 7 + c * 13) % 5) * 8; g.fillStyle = 'rgb(' + v + ',' + (v - 14) + ',' + (v - 22) + ')'; g.fillRect(c * 0.22 + (r % 2) * 0.11, r * 0.25, 0.2, 0.23); } });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(pw, 5), new THREE.MeshLambertMaterial({ map: cob })); put(cp, len / 2, 2.5, 0.16); cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2;   // reddish cobbles
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 2.4, 8), M('#4a3a2c')), len + 0.5, 2.6, 1.2); put(new THREE.Mesh(new THREE.IcosahedronGeometry(1.0, 1), M('#4f7d34')), len + 0.5, 2.6, 3.4);   // street tree at right
+    return grp;
+  },
   // Restaurant Adria (Balkan Grill Café), Planiestrasse 20 (Street View 04/2022, viewed only): a low flat-roofed dark-anthracite glass pavilion in front of the apartment block,
   // big dark-framed glass panes with menu stickers, a white sign band with a round logo and red "ADRIA" lettering (Balkan Grill · Café · Restaurant), a dark roof edge, a red awning
   // at the end, bistro tables and chairs on the cobbles, a round planter and a bare plane tree.
@@ -2336,6 +2371,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Hagenlocher Raumausstattung', custom: 'hagenlocher', hand: true, at: [-48, -44.6], len: 10, h: 3.8 },
   { name: 'Restaurant Adria', custom: 'adria', hand: true, at: [-70.7, -58.6], len: 8, h: 3.8 },
   { name: 'Oliver Britsch Juwelier', custom: 'britsch', hand: true, at: [-54.8, -113.5], len: 9, h: 3.8 },
   { name: 'Haarkultur by Klaudija', custom: 'haarkultur', hand: true, at: [104.6, 191.4], len: 7, h: 3.8 },
