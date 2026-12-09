@@ -273,3 +273,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Golden Cut (Lange Str. 16): skipped, no photos at all.
 - Ernsting's family: skipped (Stern-Center).
 - SoHo Brasserie: skipped, interior/food-only gallery.
+- Sindelfinger Tor (pub): skipped, permanently closed.
