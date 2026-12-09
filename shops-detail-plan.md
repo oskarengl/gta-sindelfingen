@@ -267,3 +267,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Weltladen (weltladen, Corbeil-Essonnes-Platz 10): plaster front tinted to match LoD2 wall (a lighter patch looked like a sticker), green door, orange plate + banner, grid arched window, bollards. Maps photo.
 
 - Marktstüble (pub): skipped, gallery is beer ads/interior/terrace views only, no usable exterior photo.
+- Kindersache (Ziegelstr.): skipped, permanently closed, front changed since 2022.
