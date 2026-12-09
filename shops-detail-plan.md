@@ -281,3 +281,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - New Yorker: skipped (Stern-Center and Breuningerland, both malls).
 - Euro Fashion Center (Mahdentalstr. 100): skipped, it is a large glass office/showroom block with atrium, not a street storefront, and lies ~2.3 km east of the centre.
 - DreamBurger Point (Untere Vorstadt 8) built as CUSTOM.dreamburger from the single exterior Maps photo (02/2025): glass pavilion front, white mullions, wood-slat interior with plant wall, black burger banner, red lettering, open door; cover:true; auto entry removed. Note: __dev.shots y is relative to terrain height.
+- Bäckerei Freitag - Pascals Cafe (Liebenzeller Str. 34/2): skipped, interior/food-only gallery.
