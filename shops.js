@@ -2457,6 +2457,42 @@ const CUSTOM = {
     tp(2.0, 3.6);
     return grp;
   },
+  // Valentino Haircompany, Untere Vorstadt 4 (Maps photo, viewed only): white plastered ground floor under a red-brick upper floor with white-framed windows,
+  // grey rounded sign board "VALENTINO HAIRCOMPANY" with circular VH logo, wide dark-framed windows with a frosted lower band and a portrait poster, glass door at the right
+  // reached by two dark steps, black plinth.
+  valentino(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    // ground floor plaster + brick upper floor
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 3.6), M('#f1efea')), len * 0.5, 0.1, 1.8);
+    const bk = canvasTex(THREE, len, 3.0, 40, (g) => { R(g, 0, 0, len, 3.0, '#a9573f'); for (let y = 0; y < 3.0; y += 0.12) { R(g, 0, y, len, y + 0.02, '#c9b8a8'); for (let x = (Math.round(y / 0.12) % 2) * 0.12; x < len; x += 0.25) R(g, x, y, x + 0.02, y + 0.12, '#c9b8a8'); } });
+    put(tex(bk, len, 3.0), len * 0.5, 0.11, 5.1);
+    const uw = canvasTex(THREE, 1.2, 1.5, 50, (g) => { R(g, 0, 0, 1.2, 1.5, '#f1f1ee'); R(g, 0.1, 0.1, 1.1, 1.4, '#6f8794'); R(g, 0.59, 0.1, 0.61, 1.4, '#f1f1ee'); });
+    for (const f of [0.18, 0.5, 0.82]) put(tex(uw, 1.2, 1.5), len * f, 0.14, 5.0);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, 0.2), M('#e4e2dc')), len / 2, 0.2, 3.65);
+    // plinth
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, 0.3), M('#25272a')), len / 2, 0.25, 0.28);
+    // windows
+    const ww = len - 2.4, wh = 2.2;
+    const wg = canvasTex(THREE, ww, wh, 60, (g) => { R(g, 0, 0, ww, wh, '#2a2f33');
+      for (let x = 0.08; x < ww - 0.3; x += 2.0) { R(g, x, 0.08, Math.min(x + 1.92, ww - 0.08), wh - 0.08, '#6f8794'); R(g, x, 0.08, Math.min(x + 1.92, ww - 0.08), 0.9, '#c8d4da'); R(g, x + 0.96, 0.08, x + 1.0, wh - 0.08, '#2a2f33'); }
+      R(g, 0.35, 0.5, 1.15, 1.9, '#d8d4cc'); R(g, 0.45, 0.6, 1.05, 1.8, '#8a7f74'); R(g, ww * 0.62, 0.6, ww * 0.62 + 0.6, 1.5, '#5f8a55'); });
+    put(tex(wg, ww, wh), 0.2 + ww / 2, 0.16, 1.65);
+    // glass door at the right
+    const dg = canvasTex(THREE, 1.1, 2.3, 50, (g) => { R(g, 0, 0, 1.1, 2.3, '#2a2f33'); R(g, 0.07, 0.07, 1.03, 2.23, '#7f98a4'); R(g, 0.8, 0.9, 0.86, 1.2, '#cfcfcf'); });
+    put(tex(dg, 1.1, 2.3), len - 0.9, 0.16, 1.45);
+    for (let i = 0; i < 2; i++) put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.4), M('#2a2c30')), len - 0.9, 0.5 + (1 - i) * 0.4, 0.07 + i * 0.14);
+    // sign
+    const sw = 3.1, sh = 1.0;
+    const sg = canvasTex(THREE, sw, sh, 70, (g) => { R(g, 0, 0, sw, sh, '#c9cbcc'); R(g, 0.05, 0.05, sw - 0.05, sh - 0.05, '#9ea1a3'); g.fillStyle = '#26282a'; g.beginPath(); g.arc(0.75, 0.52, 0.22, 0, 7); g.fill(); g.strokeStyle = '#9ea1a3'; g.lineWidth = 0.03; g.beginPath(); g.moveTo(0.62, 0.62); g.lineTo(0.72, 0.4); g.lineTo(0.82, 0.62); g.stroke(); g.save(); g.scale(1, -1); g.fillStyle = '#1e2022'; g.font = 'bold 0.2px Arial'; g.fillText('VALENTINO HAIRCOMPANY', 0.12, -0.2); g.restore(); });
+    put(tex(sg, sw, sh), 0.3 + sw / 2, 0.2, 3.1);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2508,6 +2544,7 @@ export const SHOPS = [
   { name: 'Heininger Farben & mehr', custom: 'heininger', hand: true, cover: true, at: [-271.9, -266.5], len: 8, h: 3.5 },
   { name: 'Harald Kogel Orthopädie-Technik', custom: 'kogel', hand: true, cover: true, at: [-690.5, -562.8], len: 9, h: 3.3 },
   { name: 'Kovas Cevape Burger', custom: 'kovas', hand: true, cover: true, at: [-47, 633], len: 10, h: 6.0 },
+  { name: 'Valentino Haircompany', custom: 'valentino', hand: true, cover: true, at: [-147.1, 109.6], len: 9, h: 6.5 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
@@ -2605,7 +2642,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=45';
+import AUTO from './shops_auto.js?v=46';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
