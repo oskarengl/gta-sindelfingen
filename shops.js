@@ -2210,6 +2210,44 @@ const CUSTOM = {
     const sbt = canvasTex(THREE, 0.6, 1.0, 120, (g) => { R(g, 0, 0, 0.6, 1.0, '#2a2d30'); R(g, 0.04, 0.04, 0.56, 0.96, '#1f8a82'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.09px Arial'; g.textAlign = 'center'; g.fillText('E-BIKES', 0.3, -0.55); g.fillText('SERVICE', 0.3, -0.42); g.restore(); }); put(tex(sbt, 0.6, 1.0), len * 0.35, 1.0, 0.55);        // sandwich board
     return grp;
   },
+  // Blumen Flora, Bachstraße 19 (Maps photo 10/2017, viewed only): low cream kiosk-style shop, grey fascia with pink flower logo + "BlumenFlora", big shop window full of flowers
+  // under a green awning, open right bay with tiered flower stands, wooden barrel with plants out front.
+  blumenflora(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 3.3), M('#ece6d6')), len * 0.5, 0.1, 1.65);                      // cream wall
+    const fa = canvasTex(THREE, len, 0.6, 60, (g) => { R(g, 0, 0, len, 0.6, '#6d7276'); R(g, 0, 0, len, 0.05, '#9aa0a4');
+      g.fillStyle = '#e66aa6'; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(1.3 + 0.1 * Math.cos(k * 1.256), 0.3 + 0.1 * Math.sin(k * 1.256), 0.07, 0, 7); g.fill(); }
+      g.save(); g.scale(1, -1); g.fillStyle = '#e8d6e0'; g.font = 'bold 0.34px Arial'; g.textBaseline = 'middle'; g.fillText('BlumenFlora', 1.6, -0.3); g.restore(); });
+    put(tex(fa, len, 0.6), len * 0.5, 0.2, 3.0);
+    // shop window with flowers
+    const ww = Math.min(len * 0.6, 5.5), wh = 1.8;
+    const win = canvasTex(THREE, ww, wh, 60, (g) => {
+      R(g, 0, 0, ww, wh, '#cfd8d6'); R(g, 0.05, 0.05, ww - 0.05, wh - 0.05, '#e9efe9'); R(g, 0.05, 0.05, ww - 0.05, 0.6, '#9aa49e');
+      const cols = ['#e8c93a', '#d63a6a', '#8a4fb0', '#f2f0ea', '#e8772a', '#d62a2a', '#5a8fd8'];
+      for (let i = 0; i < 70; i++) { const h1 = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, h2 = Math.abs(Math.sin(i * 78.233) * 12345.6789) % 1, x = 0.15 + h1 * (ww - 0.3), y = 0.35 + h2 * (wh - 0.6); g.fillStyle = cols[i % cols.length]; g.beginPath(); g.arc(x, y, 0.09 + (i % 3) * 0.03, 0, 7); g.fill(); }
+      for (let i = 0; i < 9; i++) { g.fillStyle = ['#7aa6c8', '#b05a8a', '#4a8a70'][i % 3]; g.fillRect(0.2 + i * (ww - 0.4) / 9, 0.05, 0.28, 0.5); }
+      g.fillStyle = '#58606a'; g.fillRect(0, 0, ww, 0.05); g.fillRect(0, wh - 0.05, ww, 0.05); g.fillRect(0, 0, 0.05, wh); g.fillRect(ww - 0.05, 0, 0.05, wh); });
+    put(tex(win, ww, wh), 0.5 + ww / 2, 0.16, 0.8 + wh / 2);
+    // green striped awning
+    const aw = canvasTex(THREE, ww + 0.4, 0.8, 50, (g) => { for (let i = 0; i < Math.round((ww + 0.4) / 0.3); i++) R(g, i * 0.3, 0, (i + 1) * 0.3, 0.8, i % 2 ? '#f2f0ea' : '#1f6b45'); R(g, 0, 0, ww + 0.4, 0.05, '#17543a'); });
+    const awm = tex(aw, ww + 0.4, 0.8); awm.rotation.order = 'YXZ'; put(awm, 0.5 + ww / 2, 0.5, 2.3); awm.rotation.x = -0.55;
+    // open right bay with tiered stands
+    const bx = 0.5 + ww + 0.4, bw = len - bx - 0.3;
+    if (bw > 1) {
+      const bay = canvasTex(THREE, bw, 2.2, 50, (g) => { R(g, 0, 0, bw, 2.2, '#4a3a2e'); R(g, 0.05, 1.0, bw - 0.05, 2.15, '#8a3a32'); R(g, 0, 0, bw, 0.05, '#2a2420'); });
+      put(tex(bay, bw, 2.2), bx + bw / 2, 0.14, 1.2);
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const p = at(bx + 0.25 + i * (bw - 0.5) / 5, 0.6 + r * 0.35), m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 5), M(['#e8c93a', '#d63a6a', '#8a4fb0', '#f2f0ea', '#e8772a', '#d62a2a'][(i + r) % 6])); m.position.set(p[0], terrH(p[0], p[1]) + 0.35 + r * 0.38, p[1]); grp.add(m); }
+    }
+    const ba = at(0.9, 1.1), bar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.6, 10), M('#7a5a3a')); bar.position.set(ba[0], terrH(ba[0], ba[1]) + 0.3, ba[1]); grp.add(bar);
+    const bp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), M('#4a8a3a')); bp.position.set(ba[0], terrH(ba[0], ba[1]) + 0.75, ba[1]); grp.add(bp);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2254,6 +2292,7 @@ export const SHOPS = [
   { name: 'Weltladen', custom: 'weltladen', hand: true, cover: true, at: [-164.9, -183.6], len: 8, h: 3.4 },
   { name: 'Burger King', custom: 'burgerking', hand: true, cover: true, at: [1698.9, 310.7], len: 14, h: 4.4 },
   { name: 'Weigl Zweiradzentrale', custom: 'weigl', hand: true, cover: true, at: [-438.5, -516.2], len: 14, h: 3.4 },
+  { name: 'Blumen Flora', custom: 'blumenflora', hand: true, cover: true, at: [-564, -129], len: 10, h: 3.3 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
@@ -2351,7 +2390,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=40';
+import AUTO from './shops_auto.js?v=41';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
