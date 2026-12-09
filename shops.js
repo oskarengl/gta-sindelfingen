@@ -2136,6 +2136,46 @@ const CUSTOM = {
     const dg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, 0.9), M('#efefed')); put(dg, len - 0.45, 0.6, 1.15);
     return grp;
   },
+  // Burger King, Eschenbrünnlestraße 2 (Maps photo 10/2024, viewed only): dark-grey clad box with a flat roof slab, tall dark-framed glazing lit warm from inside (yellow pendant lamps, red booths),
+  // a red-lit fascia with big white-outlined "BURGER KING" lettering and an orange bun logo disc at each end, a round BK emblem on the right wall above a dark panel "HOME OF THE WHOPPER".
+  burgerking(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    const disc = (g, cx, cy, r) => { g.fillStyle = '#f2f0ea'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.fillStyle = '#e8772a'; g.beginPath(); g.arc(cx, cy, r * 0.88, 0, 7); g.fill(); g.fillStyle = '#d63a1f'; g.fillRect(cx - r * 0.7, cy - r * 0.2, r * 1.4, r * 0.4); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold ' + (r * 0.3) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BK', cx, -cy); g.restore(); };
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 4.4), M('#32353a')), len * 0.5, 0.1, 2.2);                       // dark cladding
+    put(new THREE.Mesh(new THREE.BoxGeometry(len + 0.3, 0.3, 0.9), M('#25272b')), len * 0.5, 0.45, 4.5);              // roof slab
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.4, 0.14), M('#4a4d52')), len * 0.5, 0.15, 0.2);                   // plinth
+    const gw = len * 0.7, gx = 0.4, gh = 3.2;
+    const gl = canvasTex(THREE, gw, gh, 50, (g) => {
+      R(g, 0, 0, gw, gh, '#3a2a1c'); R(g, 0.05, 0.05, gw - 0.05, gh - 0.05, '#d9a84a');                              // warm lit interior
+      for (let y = 0; y < gh; y += 0.1) { const t = y / gh; g.fillStyle = `rgba(255,${Math.round(220 - 60 * (1 - t))},120,${0.25 * (1 - t)})`; g.fillRect(0, y, gw, 0.1); }
+      R(g, 0.05, 0.05, gw - 0.05, 0.9, '#6b3a22');
+      for (let i = 0; i < Math.floor(gw / 0.9); i++) { R(g, 0.2 + i * 0.9, 0.9, 0.7 + i * 0.9, 1.4, '#c8281f'); R(g, 0.15 + i * 0.9, 1.4, 0.75 + i * 0.9, 1.5, '#7a1810'); }
+      for (let i = 0; i < Math.floor(gw / 1.3); i++) { R(g, 0.5 + i * 1.3, 2.6, 0.58 + i * 1.3, 3.0, '#6a5a2a'); g.fillStyle = '#ffd36a'; g.beginPath(); g.ellipse(0.54 + i * 1.3, 2.55, 0.14, 0.09, 0, 0, 7); g.fill(); }
+      R(g, 0.05, 2.1, gw - 0.05, 2.15, '#e8e0cc');                                                                    // mid rail
+      g.fillStyle = '#1b1d20'; const nm = Math.round(gw / 1.6); for (let i = 0; i <= nm; i++) g.fillRect(i * (gw / nm) - 0.05, 0, 0.1, gh); g.fillRect(0, 0, gw, 0.06); g.fillRect(0, gh - 0.06, gw, 0.06); });
+    put(tex(gl, gw, gh), gx + gw / 2, 0.16, 0.4 + gh / 2);
+    // red fascia with lettering and logo discs
+    const fw = gw + 0.6, fh = 0.9;
+    const fa = canvasTex(THREE, fw, fh, 70, (g) => { R(g, 0, 0, fw, fh, '#a31c14'); R(g, 0, 0, fw, 0.06, '#e8e0cc'); disc(g, 0.55, fh / 2, 0.32); disc(g, fw - 0.55, fh / 2, 0.32);
+      g.save(); g.scale(1, -1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 0.52px Arial'; g.lineWidth = 0.04; g.strokeStyle = '#fff'; g.strokeText('BURGER KING', fw / 2, -fh / 2); g.fillStyle = '#e8281c'; g.fillText('BURGER KING', fw / 2, -fh / 2); g.restore(); });
+    put(tex(fa, fw, fh), gx + gw / 2, 0.2, 3.95);
+    // right wall: round BK emblem + dark panel with slogan
+    const px = gx + gw + 0.5, pw = len - px - 0.3;
+    const em = canvasTex(THREE, 1.0, 1.0, 80, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(0.5, 0.5, 0.5, 0, 7); g.fill(); g.fillStyle = '#e8772a'; g.beginPath(); g.arc(0.5, 0.5, 0.45, 0, 7); g.fill(); g.fillStyle = '#d63a1f'; g.fillRect(0.12, 0.38, 0.76, 0.24);
+      g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 0.16px Arial'; g.fillText('BURGER', 0.5, -0.56); g.fillText('KING', 0.5, -0.4); g.restore(); });
+    put(tex(em, 0.9, 0.9, { transparent: true }), px + pw * 0.55, 0.22, 3.6);
+    const pn = canvasTex(THREE, Math.max(pw, 1.5), 1.6, 50, (g) => { const w = Math.max(pw, 1.5); R(g, 0, 0, w, 1.6, '#1f2125'); R(g, 0.1, 0.1, w - 0.1, 1.5, '#2a2d32'); g.save(); g.scale(1, -1); g.fillStyle = '#d8d8d4'; g.font = 'bold 0.17px Arial'; g.textAlign = 'center'; g.fillText('HOME OF THE WHOPPER', w / 2, -0.75); g.restore(); });
+    put(tex(pn, Math.max(pw, 1.5), 1.6), px + Math.max(pw, 1.5) / 2, 0.14, 1.4);
+    // shrubs along the base
+    for (const u of [0.3, len * 0.45, len * 0.9]) { const p = at(u, 1.3), m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), M('#3f6a30')); m.position.set(p[0], terrH(p[0], p[1]) + 0.45, p[1]); m.scale.set(1.2, 0.8, 1); grp.add(m); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2178,6 +2218,7 @@ export const SHOPS = [
   { name: 'Irene Georgii', custom: 'georgii', hand: true, cover: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
   { name: 'Körber', custom: 'koerber', hand: true, cover: true, at: [1.5, 12.5], len: 7, h: 3.6 },
   { name: 'Weltladen', custom: 'weltladen', hand: true, cover: true, at: [-164.9, -183.6], len: 8, h: 3.4 },
+  { name: 'Burger King', custom: 'burgerking', hand: true, cover: true, at: [1698.9, 310.7], len: 14, h: 4.4 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
@@ -2275,7 +2316,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=38';
+import AUTO from './shops_auto.js?v=39';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
