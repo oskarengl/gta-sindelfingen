@@ -1997,6 +1997,32 @@ const CUSTOM = {
     put(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.75), new THREE.MeshBasicMaterial({ map: wg })), 0.55, 0.19, 1.05);
     return grp;
   },
+  // Coiffeur Erdal, Poststrasse 7 (Maps photos 01/2018 + 05/2023, viewed only): full-height glass shop front between turquoise columns with a pale stone plinth,
+  // dark grey sign "COIFFEUR ERDAL" flanked by dark-red text stripes (Permanent Make Up, Haarverlängerung, Nagelmodellage), glass doors at both ends,
+  // lit window display with mannequins, three big grey tubs with shrubs on the cobbles.
+  erdal(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 3.4), M('#c9cac8')), len * 0.5, 0.1, 1.7);                      // pale grey cladding behind the glass
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.45, 0.15), M('#d9d4c8')), len * 0.5, 0.12, 0.22);               // stone plinth
+    const dsp = canvasTex(THREE, 1, 1, 100, (g) => { const gd = g.createLinearGradient(0, 0, 0, 1); gd.addColorStop(0, '#e8d9bd'); gd.addColorStop(1, '#8a6e52'); g.fillStyle = gd; g.fillRect(0, 0, 1, 1); R(g, 0, 0.0, 1, 0.12, '#5a4636'); R(g, 0.2, 0.15, 0.28, 0.75, '#e8e4dc'); R(g, 0.55, 0.15, 0.63, 0.75, '#d94a8a'); R(g, 0.4, 0.5, 0.5, 0.7, '#9a5ab0'); g.fillStyle = '#f2e6a8'; g.beginPath(); g.arc(0.45, 0.82, 0.07, 0, 7); g.fill(); });
+    const n = Math.max(3, Math.round(len / 2.4)), cw = 0.28, bay = (len - 0.4 - cw * (n + 1)) / n;
+    for (let i = 0; i < n; i++) { const u = 0.2 + cw + i * (bay + cw) + bay / 2;
+      put(new THREE.Mesh(new THREE.BoxGeometry(bay, 2.35, 0.06), M('#2a2e33')), u, 0.15, 1.7);
+      put(new THREE.Mesh(new THREE.PlaneGeometry(bay - 0.12, 2.2), new THREE.MeshBasicMaterial({ map: dsp, transparent: false })), u, 0.2, 1.7); }
+    for (let i = 0; i <= n; i++) put(new THREE.Mesh(new THREE.BoxGeometry(cw, 3.1, 0.25), M('#7fc7bd')), 0.2 + cw / 2 + i * (bay + cw), 0.2, 1.55);   // turquoise columns
+    // sign band and text stripes
+    const sg = canvasTex(THREE, 6, 0.55, 90, (g) => { R(g, 0, 0, 6, 0.55, '#5b5a57'); R(g, 0, 0, 1.9, 0.55, '#6a2a2e'); R(g, 4.1, 0, 6, 0.55, '#6a2a2e'); g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.fillStyle = '#f2efe8'; g.textAlign = 'center'; g.font = 'bold 0.1px Arial'; g.fillText('Permanent Make Up · Haarverlängerung', 0.95, -0.28); g.fillText('Nagelmodellage', 5.05, -0.28); g.font = 'bold 0.2px Georgia'; g.fillText('COIFFEUR', 3.0, -0.4); g.fillText('ERDAL', 3.0, -0.18); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, len / 6 * 0.55), new THREE.MeshLambertMaterial({ map: sg })), len * 0.5, 0.33, 3.15);
+    // planters with shrubs
+    for (let i = 0; i < 3; i++) { const u = len * (0.25 + i * 0.28), p = at(u, 1.1), g = new THREE.Group();
+      const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.33, 0.55, 12), M('#6a6e73')); tub.position.y = 0.28; const sh = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), M('#4f7a42')); sh.position.y = 0.8; sh.scale.set(1, 0.8, 1); g.add(tub, sh); g.position.set(p[0], terrH(p[0], p[1]), p[1]); grp.add(g); env.addCircle && env.addCircle(p[0], p[1], 0.45); }
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2038,6 +2064,7 @@ export const SHOPS = [
   { name: 'Schuhhaus Koch', cover: true, custom: 'koch', hand: true, at: [-101.6, -161.6], len: 6, h: 3.2 },
   { name: 'Irene Georgii', custom: 'georgii', hand: true, cover: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
   { name: 'Körber', custom: 'koerber', hand: true, cover: true, at: [1.5, 12.5], len: 7, h: 3.6 },
+  { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
   { name: 'Final Cut Barbershop', custom: 'finalcut', hand: true, cover: true, at: [-113.4, 149.6], len: 9, h: 3.6 },
   { name: '1988 Friseur', custom: 'y1988', hand: true, cover: true, at: [-50.3, -52.0], len: 4.6, h: 3.6 },
   { name: 'Gert Held', custom: 'held', hand: true, cover: true, at: [-9.4, -9.0], len: 9, h: 3.6 },
@@ -2132,7 +2159,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=34';
+import AUTO from './shops_auto.js?v=35';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
