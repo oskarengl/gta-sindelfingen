@@ -292,3 +292,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Caffista (Wettbachstr. 13) built as CUSTOM.caffista from Maps exterior photos: white plaster ground floor, white-framed windows with espresso machines, dark glass door, pink Caffista fascia lettering, square corner sign, half-timbered upper storey over the LoD2 grey. cover:true; auto entry removed. Gallery viewer was blank, used zoomed thumbnails only.
 - Colloseum: skipped, permanently closed and inside Stern Center.
 - Lakimii (Planiestr. 21): skipped, gallery is tattoo artwork only.
+- City Elsaesser Licht und Wohndesign (Untere Vorstadt 13-15) built as CUSTOM.cityelsaesser from Maps exterior thumbnails: white plaster front, brown timber piers, two lamp-filled lit windows, recessed entrance with canopy, brown fascia with pink city, orange cone lamp. cover:true; auto entry removed.

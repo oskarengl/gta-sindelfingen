@@ -2281,6 +2281,43 @@ const CUSTOM = {
     put(tex(sg, 1.0, 1.0), len - 0.7, 0.2, 2.9);
     return grp;
   },
+  // City Elsässer Licht und Wohndesign, Untere Vorstadt 13-15 (Maps photos, viewed only): white plaster front, dark-brown timber piers, three warm-lit display windows full of lamps,
+  // a recessed entrance with a small flat canopy, pink "city" lettering on a brown band, tall orange cone lamp standing out front.
+  cityelsaesser(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 3.6), M('#efebe2')), len * 0.5, 0.1, 1.8);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.25, 0.12), M('#6a5a4a')), len * 0.5, 0.15, 0.12);
+    const lampWin = (w, h) => canvasTex(THREE, w, h, 50, (g) => {
+      R(g, 0, 0, w, h, '#3a2c20'); R(g, 0.06, 0.06, w - 0.06, h - 0.06, '#f0d28a');
+      for (let y = 0; y < h; y += 0.1) { g.fillStyle = `rgba(255,170,60,${0.3 * (1 - y / h)})`; g.fillRect(0, y, w, 0.1); }
+      R(g, 0.06, 0.06, w - 0.06, 0.5, '#6a4a30');
+      for (let i = 0; i < Math.floor(w / 0.7); i++) { const x = 0.3 + i * 0.7; R(g, x + 0.2, 0.5, x + 0.23, 1.1, '#3a3a3a'); g.fillStyle = ['#fff3c8', '#e8b04a', '#d8d8d4'][i % 3]; g.beginPath(); g.moveTo(x, 1.3); g.lineTo(x + 0.45, 1.3); g.lineTo(x + 0.38, 1.0); g.lineTo(x + 0.07, 1.0); g.fill(); g.fillRect(x + 0.2, 1.3, 0.03, h - 1.4); }
+      g.fillStyle = '#4a3426'; g.fillRect(0, 0, w, 0.06); g.fillRect(0, h - 0.06, w, 0.06); g.fillRect(0, 0, 0.06, h); g.fillRect(w - 0.06, 0, 0.06, h); });
+    const ww = (len - 3.0) / 2, wh = 2.2;
+    put(tex(lampWin(ww, wh), ww, wh), 0.4 + ww / 2, 0.14, 0.3 + wh / 2);
+    const x2 = 0.4 + ww + 1.6;
+    put(tex(lampWin(ww, wh), ww, wh), x2 + ww / 2, 0.14, 0.3 + wh / 2);
+    // recessed entrance with canopy
+    const ex = 0.4 + ww + 0.2;
+    const en = canvasTex(THREE, 1.2, 2.5, 50, (g) => { R(g, 0, 0, 1.2, 2.5, '#2a2018'); R(g, 0.1, 0.05, 1.1, 2.3, '#5a7480'); R(g, 0.15, 0.1, 1.05, 1.0, '#44606c'); R(g, 0.95, 1.0, 1.0, 1.4, '#cfd2d4'); });
+    put(tex(en, 1.2, 2.5), ex + 0.6, 0.14, 1.4);
+    put(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.6), M('#7a7c80')), ex + 0.6, 0.35, 2.75);
+    // brown fascia band with pink "city"
+    const fa = canvasTex(THREE, len - 0.6, 0.55, 60, (g) => { const w = len - 0.6; R(g, 0, 0, w, 0.55, '#5a4030'); g.save(); g.scale(1, -1); g.fillStyle = '#e0508a'; g.font = 'bold 0.34px Arial'; g.textBaseline = 'middle'; g.fillText('city', w * 0.62, -0.28); g.fillStyle = '#e8d8c8'; g.font = '0.2px Arial'; g.fillText('ELSÄSSER · Licht & Wohndesign', w * 0.08, -0.28); g.restore(); });
+    put(tex(fa, len - 0.6, 0.55), len * 0.5, 0.17, 3.0);
+    for (const u of [0.1, len - 0.1]) put(new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.16), M('#4a3426')), u, 0.18, 1.8);
+    const gl2 = new THREE.PointLight('#ffb050', 0.6, 6); const lp = at(len * 0.5, 1.2); gl2.position.set(lp[0], terrH(lp[0], lp[1]) + 2.0, lp[1]); grp.add(gl2);
+    // tall orange cone lamp
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 2.6, 12), new THREE.MeshLambertMaterial({ color: '#e8651a', emissive: '#a03a08' }));
+    const cp = at(-0.7, 0.9); cone.position.set(cp[0], terrH(cp[0], cp[1]) + 1.3, cp[1]); grp.add(cone);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2327,6 +2364,7 @@ export const SHOPS = [
   { name: 'Weigl Zweiradzentrale', custom: 'weigl', hand: true, cover: true, at: [-438.5, -516.2], len: 14, h: 3.4 },
   { name: 'Blumen Flora', custom: 'blumenflora', hand: true, cover: true, at: [-564, -129], len: 10, h: 3.3 },
   { name: 'Caffista', custom: 'caffista', hand: true, cover: true, at: [-294.6, 134.8], len: 8, h: 3.4 },
+  { name: 'City Elsässer', custom: 'cityelsaesser', hand: true, cover: true, at: [-188.6, 111.1], len: 10, h: 3.6 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
@@ -2424,7 +2462,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=42';
+import AUTO from './shops_auto.js?v=43';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
