@@ -314,3 +314,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Shell Neckarstrasse 10: Maps photos are canopy close-ups and interior only, no usable street-side facade -> skipped.
 - Sara's Baeckerei (Nikolaus-Lenau-Platz 20): no Maps photos -> skipped. Bakery sweep: Freitag/Balkan Ideal/Sehne already handled.
 - Blumenhaus Stach (Arthur-Gruber-Str. 32): Maps photos are interior + bouquets only -> skipped. Florist sweep: Flora built, Fink skipped earlier, Blume2000 mall, Blumen Center closed, Hartenbauer/Stierle outside area or cemetery nursery.
+- Travel agencies sweep: Reise Insel (Calwer Str. 10) has no Maps photo gallery -> skipped; TUI/Levent already handled; Euro Lloyd/ADAC/Meiers are Breuningerland mall units; Anders Hirsauer Str. 6 no photos.
