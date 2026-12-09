@@ -124,7 +124,7 @@
   for (let i = 0; i < 4; i++) holes.push(`M${tx + 7 + i * 11} ${G - th + 40}v-16a3.5 3.5 0 0 1 7 0v16Z`);   // belfry arches: the sun shows through
   // Christuskirche: twin slabs with the V cut, brick core, hall with tent roof
   const cx = 1090;
-  L.push(`M${cx} ${G}V${G - 268}L${cx + 24} ${G - 244}V${G}Z`, `M${cx + 31} ${G}V${G - 244}L${cx + 55} ${G - 268}V${G}Z`, R(cx + 22, 246, 11));   // solid core between the slabs: not see-through
+  L.push(`M${cx} ${G}V${G - 268}L${cx + 26.5} ${G - 243}V${G}Z`, `M${cx + 28.5} ${G}V${G - 243}L${cx + 55} ${G - 268}V${G}Z`, R(cx + 25, 243, 5));   // solid core between the slabs: not see-through
   L.push(R(cx + 60, 64, 96), tri(cx + 56, cx + 160, G - 64, G - 104));
   // St. Joseph: campanile with corner fins past the top, cross, low church
   const jx = 1236;
@@ -196,7 +196,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=12';
-import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=249';
+import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=253';
 import { propsTick } from './props.js?v=3';
 import { WATER, setupWater, waterLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=2';
 

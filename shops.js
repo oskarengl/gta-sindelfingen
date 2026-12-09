@@ -1975,6 +1975,28 @@ const CUSTOM = {
     const bl = put(new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.7), new THREE.MeshLambertMaterial({ map: bd, side: THREE.DoubleSide })), len * 0.97, 0.45, 1.6); bl.rotation.y = ry - Math.PI / 2;
     return grp;
   },
+  // Final Cut Barbershop, Bahnhofstrasse area (Maps photo 11/2021, viewed only, night): black front, backlit white-blue sign "FINAL CUT BARBERSHOP /
+  // CUT I SHAVE I TRIM" on a black box, three big black-framed windows glowing warm over dark green subway tiles (barber chairs, mirrors, "BARBERSHOP" wall logo), narrow door at the left.
+  finalcut(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 3.1), M('#17181a')), len * 0.5, 0.1, 1.55);
+    const sg = canvasTex(THREE, 4.2, 0.85, 90, (g) => { R(g, 0, 0, 4.2, 0.85, '#0c0c0e'); g.save(); g.scale(1, -1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e8f3ff'; g.font = 'italic bold 0.29px Arial'; g.fillText('FINAL CUT BARBERSHOP', 2.1, -0.36); g.fillStyle = '#9fd0ff'; g.font = 'bold 0.14px Arial'; g.fillText('CUT  I  SHAVE  I  TRIM', 2.1, -0.68); g.restore(); });
+    const sm = put(new THREE.Mesh(new THREE.PlaneGeometry(len * 0.88, len * 0.88 * 0.85 / 4.2), new THREE.MeshBasicMaterial({ map: sg })), len * 0.5, 0.27, 3.15);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len * 0.9, len * 0.88 * 0.85 / 4.2 + 0.1, 0.12), M('#0c0c0e')), len * 0.5, 0.15, 3.15);
+    const wg = canvasTex(THREE, 1, 1, 100, (g) => { const gd = g.createLinearGradient(0, 0, 0, 1); gd.addColorStop(0, '#f0b45a'); gd.addColorStop(1, '#8a5a2a'); g.fillStyle = gd; g.fillRect(0, 0, 1, 1); R(g, 0, 0.35, 1, 0.8, '#2d5a3c'); for (let i = 0; i < 8; i++) R(g, i / 8 + 0.01, 0.37, (i + 1) / 8 - 0.01, 0.78, '#3a6e48'); R(g, 0.15, 0.4, 0.3, 0.72, '#e0d8c4'); R(g, 0.6, 0.4, 0.78, 0.72, '#d0c8b4'); R(g, 0, 0.0, 1, 0.12, '#6b4a2a'); });
+    const ww = (len - 1.5) / 3;
+    for (let i = 0; i < 3; i++) { const u = 1.2 + ww * (i + 0.5) + 0.1;
+      put(new THREE.Mesh(new THREE.BoxGeometry(ww - 0.05, 1.9, 0.08), M('#0c0c0e')), u, 0.13, 1.25);
+      put(new THREE.Mesh(new THREE.PlaneGeometry(ww - 0.2, 1.75), new THREE.MeshBasicMaterial({ map: wg })), u, 0.19, 1.25); }
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.1, 0.08), M('#0c0c0e')), 0.55, 0.13, 1.05);
+    put(new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.75), new THREE.MeshBasicMaterial({ map: wg })), 0.55, 0.19, 1.05);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2014,11 +2036,12 @@ export const SHOPS = [
   { name: 'Optiker Mezger', custom: 'mezger', hand: true, at: [-73.4, -6.7], len: 8, h: 3.6 },
   { name: 'Sanitätshaus Bächle', custom: 'baechle', hand: true, at: [-72.0, 82.0], len: 9, h: 3.6 },
   { name: 'Schuhhaus Koch', custom: 'koch', hand: true, at: [-101.6, -161.6], len: 6, h: 3.2 },
-  { name: 'Irene Georgii', custom: 'georgii', hand: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
-  { name: 'Körber', custom: 'koerber', hand: true, at: [1.5, 12.5], len: 7, h: 3.6 },
-  { name: '1988 Friseur', custom: 'y1988', hand: true, at: [-50.3, -52.0], len: 4.6, h: 3.6 },
-  { name: 'Gert Held', custom: 'held', hand: true, at: [-9.4, -9.0], len: 9, h: 3.6 },
-  { name: 'Metzgerei Mornhinweg', custom: 'mornhinweg', hand: true, at: [-19.8, -19.6], len: 8, h: 3.6 },
+  { name: 'Irene Georgii', custom: 'georgii', hand: true, cover: true, at: [-9.7, 71.8], len: 9, h: 3.8 },
+  { name: 'Körber', custom: 'koerber', hand: true, cover: true, at: [1.5, 12.5], len: 7, h: 3.6 },
+  { name: 'Final Cut Barbershop', custom: 'finalcut', hand: true, cover: true, at: [-113.4, 149.6], len: 9, h: 3.6 },
+  { name: '1988 Friseur', custom: 'y1988', hand: true, cover: true, at: [-50.3, -52.0], len: 4.6, h: 3.6 },
+  { name: 'Gert Held', custom: 'held', hand: true, cover: true, at: [-9.4, -9.0], len: 9, h: 3.6 },
+  { name: 'Metzgerei Mornhinweg', custom: 'mornhinweg', hand: true, cover: true, at: [-19.8, -19.6], len: 8, h: 3.6 },
   { name: 'Uhren-Schmuck Firnrohr', custom: 'firnrohr', hand: true, at: [-115.3, 125.4], len: 8, h: 3.8 },
   { name: 'Roehm Buch und Buero', custom: 'roehm', hand: true, at: [-59.5, 87.0], len: 11, h: 3.8 },
   { name: 'Tennis Bistro', custom: 'tennis', at: [-1158.7, -524.5], len: 9, h: 3.4, hand: true },
@@ -2109,7 +2132,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=33';
+import AUTO from './shops_auto.js?v=34';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
