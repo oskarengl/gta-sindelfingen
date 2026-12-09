@@ -308,3 +308,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - La Belle Friseur Beauty (Untere Vorstadt 1): gallery interior only (red chairs, mirrors) -> skipped.
 - My Hairstyle (Grabenstr. 25) built as CUSTOM.myhairstyle from Maps photo 05/2019: grey plaster wall, house number 25, half-shuttered window with white script film, black door + sign panel, grey garage door, shuttered upper windows. Auto entry removed. Remaining hair salons: Haarkultur by Klaudija (Boeblinger Str. 13), Star Style (Mercedesstr. 11/1, Stern Center area).
 - Haarkultur by Klaudija (Boeblinger Str. 13): hero photo is an interior logo wall, photo viewer shows no exterior -> skipped.
+- Handy/Zubehoer #1 (Mercedesstr. 1) built as CUSTOM.handyzubehoer from Maps photo 03/2025: grey house, dark granite pilaster, dark canopy, black sign band, purple variatel panels, REPARATUR window, glass door. Other phone shops: Handy Doktor-BB already handled, o2/Telekom are mall units.
