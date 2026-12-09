@@ -263,3 +263,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Enrique's Schnittraum: gallery is hair/interior only; skip.
 - Final Cut Barbershop (finalcut, -113.4,149.6): black front, backlit sign, 3 glowing windows. NOTE: every custom entry needs cover:true or the old LoD2 windows show beside it (user feedback 2026-12-09); added to Gert Held, Körber, 1988, Final Cut, Mornhinweg, Georgii. Still missing cover: Zum Rad, Juwelier-Kutsche, Bierhäusle, Bacchus, Müller, NKD, Amphora, banks, Ideal, hotels, Optiker Mezger, Koch, Firnrohr, terraces etc. (older builds, check each).
 - Coiffeur Erdal (erdal, Poststr. 7): glass front between turquoise columns, ERDAL COIFFEUR sign with dark-red text stripes, mannequin displays, 3 shrub tubs. Maps 2018/2023.
+- Café Lagano: gallery interior/food only; skip.
