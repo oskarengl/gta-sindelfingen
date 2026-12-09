@@ -313,3 +313,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Bernardo's Cafe & Eis (Hanns-Martin-Schleyer-Str. 9) built as free-standing kiosk CUSTOM.bernardos (new SHOPS flag free:true: planShops now keeps entries with no nearby wall, use for stand-alone kiosks): wooden slat box, dark roof overhang, white sign band, serving hatch, red parasol, yellow/red chairs. Position from Maps pin, facing +z (south); not verified against Street View orientation.
 - Shell Neckarstrasse 10: Maps photos are canopy close-ups and interior only, no usable street-side facade -> skipped.
 - Sara's Baeckerei (Nikolaus-Lenau-Platz 20): no Maps photos -> skipped. Bakery sweep: Freitag/Balkan Ideal/Sehne already handled.
+- Blumenhaus Stach (Arthur-Gruber-Str. 32): Maps photos are interior + bouquets only -> skipped. Florist sweep: Flora built, Fink skipped earlier, Blume2000 mall, Blumen Center closed, Hartenbauer/Stierle outside area or cemetery nursery.
