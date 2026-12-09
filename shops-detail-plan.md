@@ -270,3 +270,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Kindersache (Ziegelstr.): skipped, permanently closed, front changed since 2022.
 - Fielmann: skipped (inside Stern-Center mall). Paul's bar: skipped (bar, few photos).
 - The House of Döner: skipped, food/interior-only gallery.
+- Golden Cut (Lange Str. 16): skipped, no photos at all.
