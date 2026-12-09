@@ -1625,6 +1625,39 @@ const CUSTOM = {
     const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), new THREE.MeshBasicMaterial({ map: sg, side: THREE.DoubleSide })); put(sp, cxD + 2.2 * sc, 1.9, 0.62);   // pavement sign
     return grp;
   },
+  // Hörakustik J. u. M. Hundt, Bahnhofstrasse 2 (Maps photo 12/2020, viewed only): white plastered corner house under a red-tile roof, five white-framed curtained upper windows, a long
+  // white fascia with blue "HUNDT" + dark "HÖRAKUSTIK" lettering and a red dot, a glazed door up two steps, light display panes at the left and three tall red-and-green shop windows at the
+  // right, a blue parking sign on a pole, grey pavement and street.
+  hundt(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const D = 0.9, put = (m, u, d, y) => { const p = at(u, d + D); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    { const p = at(len / 2, 0); (window.__sw = window.__sw || {}).hundt = { x: p[0], z: p[1], nx, nz, len }; }
+    const sc = len / 12, DK = '#33363a';
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 6.4, 0.06), M('#eceae4')), len / 2, 0.06, 3.2);                                      // white plaster
+    const rf = new THREE.Mesh(new THREE.BoxGeometry(len + 0.4, 0.5, 1.2), new THREE.MeshLambertMaterial({ color: '#c26a46', emissive: '#4a2012' })); put(rf, len / 2, 0.55, 6.5); rf.rotation.order = 'YXZ'; rf.rotation.x = -0.35;   // red-tile eave
+    const gp = (w, h, kind) => canvasTex(THREE, w, h, 60, (g) => { R(g, 0, 0, w, h, DK);
+      if (kind === 'red') { { const rg = g.createLinearGradient(0, h, 0, 0); rg.addColorStop(0, '#8e1a22'); rg.addColorStop(1, '#d4343b'); g.fillStyle = rg; g.fillRect(0.07, 0.07, w - 0.14, h - 0.14); R(g, w / 2 - 0.02, 0.07, w / 2 + 0.02, h - 0.07, DK); } R(g, 0.07, h * 0.62, w - 0.07, h - 0.07, '#d9d6ce'); R(g, w - 0.07 - 0.1, 0.07, w - 0.07, h - 0.07, '#2f8a5a'); }
+      else { const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#c4ced3'); gr.addColorStop(1, '#6b7a83'); g.fillStyle = gr; g.fillRect(0.07, 0.07, w - 0.14, h - 0.14); if (kind === 'door') { R(g, w / 2 - 0.02, 0.07, w / 2 + 0.02, h, DK); } else { R(g, 0.07, h * 0.5, w - 0.07, h * 0.5 + 0.03, DK); R(g, w / 2 - 0.02, 0.07, w / 2 + 0.02, h * 0.5, DK); } } });
+    const lay = [[3.0 * sc, 'light', 0.3 * sc + 1.5 * sc], [1.7 * sc, 'door', 3.5 * sc + 0.85 * sc], [1.7 * sc, 'red', 5.6 * sc + 0.85 * sc], [1.7 * sc, 'red', 7.5 * sc + 0.85 * sc], [1.7 * sc, 'red', 9.4 * sc + 0.85 * sc]];
+    for (const [w, k, cx] of lay) put(new THREE.Mesh(new THREE.PlaneGeometry(w, 2.15), new THREE.MeshBasicMaterial({ map: gp(w, 2.15, k) })), cx, 0.2, 1.3 + 0.2);   // shop glazing
+    for (let s = 0; s < 2; s++) put(new THREE.Mesh(new THREE.BoxGeometry(2.0 * sc, 0.12, 0.35 + (1 - s) * 0.3), M('#b0aea8')), 4.35 * sc, 0.2 + (1 - s) * 0.15, 0.06 + s * 0.12);   // door steps
+    const fa = canvasTex(THREE, len, 0.7, 60, (g) => { R(g, 0, 0, len, 0.7, '#f7f6f2'); R(g, 0, 0, len, 0.06, DK); R(g, 0, 0.64, len, 0.7, '#8a8d90');
+      g.save(); g.scale(1, -1); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#1b4aa8'; g.font = 'bold 0.3px Arial'; g.fillText('HUNDT', 0.6 * sc, -0.33); g.fillStyle = '#c9211b'; g.beginPath(); g.arc(2.15 * sc + 0.3, -0.33, 0.07, 0, 7); g.fill();
+      g.fillStyle = '#3a3c40'; g.font = 'bold 0.26px Arial'; g.fillText('HÖRAKUSTIK', 2.9 * sc, -0.33); g.restore(); });
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.7), new THREE.MeshBasicMaterial({ map: fa })), len / 2, 0.14, 3.15);               // fascia band
+    for (const c of [0.12, 0.31, 0.5, 0.69, 0.88]) { const cx = len * c;
+      put(new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, 0.07), M('#f6f5f1')), cx, 0.1, 5.0); put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.4, 0.09), M('#6a7580')), cx, 0.1, 5.0);
+      put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.3, 0.1), M('#efe9dc')), cx - 0.25, 0.12, 5.0); put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.4, 0.1), M('#f6f5f1')), cx, 0.12, 5.0); put(new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.2), M('#cfccc4')), cx, 0.16, 4.1); }   // curtained upper windows
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.15, 0.2), M('#d6d3cb')), len / 2, 0.14, 3.6);                                        // cornice
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6), M('#6e7276')), len + 0.4, 1.8, 1.3); put(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.04), M('#1f5fb0')), len + 0.4, 1.8, 2.7);   // parking sign
+    const pw = len + 1.5, pv = canvasTex(THREE, pw, 5, 40, (g) => { R(g, 0, 0, pw, 5, '#8b8a86'); for (let r = 0; r < 20; r++) for (let c = 0; c < Math.ceil(pw / 0.5); c++) { const v = 130 + ((r * 7 + c * 13) % 5) * 5; g.fillStyle = 'rgb(' + v + ',' + v + ',' + (v - 4) + ')'; g.fillRect(c * 0.5, r * 0.25, 0.47, 0.22); } });
+    const cp = new THREE.Mesh(new THREE.PlaneGeometry(pw, 5), new THREE.MeshLambertMaterial({ map: pv })); put(cp, len / 2, 2.5, 0.16); cp.rotation.order = 'YXZ'; cp.rotation.x = -Math.PI / 2;   // pavement
+    return grp;
+  },
   // Hagenlocher Raumausstattung, Ziegelstrasse 13 (Street View 09/2023 + Maps photo 06/2022, viewed only): ochre-cream plastered house, grey-painted ground floor with a dark door with
   // frosted panes at the left, two tall dark-framed display windows with curtain samples, a glazed double door at the right, a white fascia band with navy "GARDINEN  RAUMGESTALTUNG" and
   // "HAGENLOCHER" lettering with a blue edge stripe, a vertical "13 ZIEGELSTRASSE" plate, white-framed upper windows with roller-blind boxes, cobbled pavement.
@@ -2371,6 +2404,7 @@ export const SHOPS = [
   { name: 'Bierhäusle', custom: 'bierhaeusle', hand: true, at: [-108.0, -128.5], len: 9, h: 3.6 },
   { name: 'Weinhaus Bacchus', custom: 'bacchus', hand: true, at: [-98.7, -18.4], len: 9, h: 6.0 },
   { name: 'Müller', custom: 'mueller', hand: true, at: [-51.5, 131.2], len: 12, h: 3.6 },
+  { name: 'Hörakustik Hundt', custom: 'hundt', hand: true, at: [-82, 170], len: 12, h: 3.8 },
   { name: 'Hagenlocher Raumausstattung', custom: 'hagenlocher', hand: true, at: [-48, -44.6], len: 10, h: 3.8 },
   { name: 'Restaurant Adria', custom: 'adria', hand: true, at: [-70.7, -58.6], len: 8, h: 3.8 },
   { name: 'Oliver Britsch Juwelier', custom: 'britsch', hand: true, at: [-54.8, -113.5], len: 9, h: 3.8 },

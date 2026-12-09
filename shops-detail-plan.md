@@ -261,3 +261,4 @@ Maps pin (-119.7, 243.8) lies inside the large Stern Center volume in the game (
 - Restaurant Adria (Planiestrasse 20): built (dark glass pavilion, ADRIA sign band). Café Lagano skipped: only interior photos.
 - Kindersache skipped (permanently closed). Hagenlocher Raumausstattung (Ziegelstrasse 13) built.
 - Skipped: Caliente Cafe-Bar (only night/interior photos), Pizzeria La Fontana (closed, food/interior only).
+- Baradona skipped (dark arcade, no facade). Hörakustik Hundt (Bahnhofstrasse 2) built.
