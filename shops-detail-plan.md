@@ -312,3 +312,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Loewen-Apotheke (Hirsauer Str. 8): closed (window notice, last day 27.3.2024) -> skipped. Pharmacy sweep: Apotheke am Marktplatz/Rotbuehl/Staufer/Sonnen already handled; Stern/Breuningerland ones are mall units.
 - Bernardo's Cafe & Eis (Hanns-Martin-Schleyer-Str. 9) built as free-standing kiosk CUSTOM.bernardos (new SHOPS flag free:true: planShops now keeps entries with no nearby wall, use for stand-alone kiosks): wooden slat box, dark roof overhang, white sign band, serving hatch, red parasol, yellow/red chairs. Position from Maps pin, facing +z (south); not verified against Street View orientation.
 - Shell Neckarstrasse 10: Maps photos are canopy close-ups and interior only, no usable street-side facade -> skipped.
+- Sara's Baeckerei (Nikolaus-Lenau-Platz 20): no Maps photos -> skipped. Bakery sweep: Freitag/Balkan Ideal/Sehne already handled.
