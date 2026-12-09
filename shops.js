@@ -2571,6 +2571,40 @@ const CUSTOM = {
     for (const f of [0.28, 0.62]) put(tex(uw, 1.3, 1.5), len * f, 0.14, 5.3);
     return grp;
   },
+  // Bernardo's Café & Eis, Hanns-Martin-Schleyer-Str. 9 (Maps photo 2024/25, viewed only): free-standing wooden-slat kiosk on the plaza, dark flat roof with a deep overhang,
+  // white "BERNARDO'S CAFÉ" sign band, serving hatch facing the square, big red parasol over a few tables with yellow and red chairs, ice-cream menu board.
+  bernardos(env, spec) {
+    const { THREE, scene, terrH, addCircle } = env, grp = new THREE.Group(); scene.add(grp);
+    const O = spec.at, ang = spec.ang ?? 0, ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux, M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    const at = (u, v) => [O[0] + ux * u + vx * v, O[1] + uz * u + vz * v], ry = Math.atan2(vx, vz);
+    const put = (m, u, v, y, rot) => { const p = at(u, v); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry + (rot || 0); grp.add(m); return m; };
+    const tex = (m, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m }));
+    // body: wooden slat box 6 x 3 x 2.6, front faces +v
+    const sl = canvasTex(THREE, 6, 2.6, 40, (g) => { R(g, 0, 0, 6, 2.6, '#8a5a30'); for (let x = 0; x < 6; x += 0.14) R(g, x, 0, x + 0.02, 2.6, '#6b4524'); });
+    put(new THREE.Mesh(new THREE.BoxGeometry(6, 2.6, 3), M('#8a5a30')), 0, 0, 1.3);
+    put(tex(sl, 6, 2.6), 0, 1.52, 1.3);
+    // serving hatch with counter
+    const hg = canvasTex(THREE, 3.4, 1.3, 60, (g) => { R(g, 0, 0, 3.4, 1.3, '#1a1a1c'); R(g, 0.1, 0.1, 3.3, 1.2, '#59451f'); R(g, 0.1, 0.1, 3.3, 0.5, '#d8d4c8'); for (let i = 0; i < 6; i++) R(g, 0.3 + i * 0.5, 0.55, 0.65 + i * 0.5, 0.95, ['#e8c8d8', '#f4e8a0', '#c8a070', '#a0d0a0', '#e0a0a0', '#f4f4f0'][i]); });
+    put(tex(hg, 3.4, 1.3), 0.4, 1.55, 1.5);
+    put(new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 0.5), M('#3a3a3c')), 0.4, 1.7, 0.95);
+    // roof overhang
+    put(new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.22, 4.4), M('#2c2e32')), 0, 0.4, 2.7);
+    // sign band
+    const sg = canvasTex(THREE, 3.6, 0.55, 80, (g) => { R(g, 0, 0, 3.6, 0.55, '#f6f4ee'); g.save(); g.scale(1, -1); g.fillStyle = '#7a1f1f'; g.font = 'bold 0.3px Arial'; g.fillText("BERNARDO'S CAFÉ", 0.2, -0.2); g.font = '0.1px Arial'; g.fillText('Kaffee · Eis · Snacks', 0.25, -0.42); g.restore(); });
+    put(tex(sg, 3.6, 0.55), -0.4, 2.2, 2.35);
+    // menu board
+    const mb = canvasTex(THREE, 0.7, 1.0, 60, (g) => { R(g, 0, 0, 0.7, 1.0, '#202224'); for (let y = 0.15; y < 0.9; y += 0.12) R(g, 0.08, y, 0.6, y + 0.04, '#e8e8e4'); });
+    put(tex(mb, 0.7, 1.0), -2.4, 1.56, 1.4);
+    // parasol + tables + chairs
+    const pp = at(1.0, 4.4);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6), M('#7a7a78')); pole.position.set(pp[0], terrH(pp[0], pp[1]) + 1.3, pp[1]); grp.add(pole);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.4, 0.6, 14), M('#c8202a')); cone.position.set(pp[0], terrH(pp[0], pp[1]) + 2.75, pp[1]); grp.add(cone);
+    for (const du of [-1.0, 1.0]) { const tp = at(1.0 + du * 0.6, 4.4 + du * 0.3); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 10), M('#2a2a2c')); t.position.set(tp[0], terrH(tp[0], tp[1]) + 0.75, tp[1]); grp.add(t); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 6), M('#2a2a2c')); l.position.set(tp[0], terrH(tp[0], tp[1]) + 0.37, tp[1]); grp.add(l); }
+    const ccol = ['#e6b820', '#c8202a', '#e6b820', '#c8202a', '#e6b820'];
+    for (let i = 0; i < 5; i++) { const a = i * 1.26, cp = at(1.0 + Math.cos(a) * 1.3, 4.4 + Math.sin(a) * 1.3); const c = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.42), M(ccol[i])); c.position.set(cp[0], terrH(cp[0], cp[1]) + 0.46, cp[1]); grp.add(c); const b = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.05), M(ccol[i])); b.position.set(cp[0] + Math.cos(a) * 0.2, terrH(cp[0], cp[1]) + 0.7, cp[1] + Math.sin(a) * 0.2); grp.add(b); }
+    addCircle(O[0], O[1], 3.4);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2625,6 +2659,7 @@ export const SHOPS = [
   { name: 'Valentino Haircompany', custom: 'valentino', hand: true, cover: true, at: [-147.1, 109.6], len: 9, h: 6.5 },
   { name: 'My Hairstyle', custom: 'myhairstyle', hand: true, cover: true, at: [-349.7, -78.1], len: 10, h: 6.0 },
   { name: 'Handy/Zubehör #1', custom: 'handyzubehoer', hand: true, cover: true, at: [-115.9, 182.8], len: 9, h: 6.5 },
+  { name: "Bernardo's Café & Eis", custom: 'bernardos', hand: true, cover: true, at: [-309.5, 533.7], ang: 0, len: 6, h: 3.4, free: true },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
@@ -2748,7 +2783,7 @@ export function planShops(env) {
     all.push({ name, sign: name, sub: '', at: [x, z], len: 8, h: 3.4, frame: '#2b2f31', glassFrame: '#2b2f31', glow: 0.8, signH: 0.7, bayW: 2.7, door: 0.5, rows: 1, tables: 0, weight: 'bold', fontFamily: 'Georgia, serif', fascia: p[0], text: p[1], glass: p[2], ppm: 32, fontSize: long ? 0.3 : undefined });
   }
   for (const sp of all) {
-    const wl = pickWall(env, sp.at[0], sp.at[1]); if (!wl) continue;
+    const wl = pickWall(env, sp.at[0], sp.at[1]); if (!wl) { if (sp.free) SHOPS_ALL.push(sp); continue; }   // free: stand-alone kiosk, no wall needed
     const key = wl.id + ':' + Math.round(wl.ax) + ',' + Math.round(wl.az) + ':' + Math.round(wl.bx) + ',' + Math.round(wl.bz);
     const tx = wl.nz, tz = -wl.nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
     const len = Math.min(sp.len || 8, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (sp.at[0] - s0[0]) * tx + (sp.at[1] - s0[1]) * tz - len / 2));
