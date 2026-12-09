@@ -260,3 +260,4 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Restaurant Adria: not on Maps any more (probably closed), skip.
 - 1988 Friseur (y1988, Ziegelstr. 15): black front, 19 88 fascia, silver-framed window, door with steps, hanging moon board; shifted/narrowed (len 4.6) to clear the Evren Kebap neighbour. Maps 2016/2026.
 - Haar Cos (Hintere Gasse): only 2022 Street View with scaffolding and a container in front, no usable exterior photos; skip.
+- Enrique's Schnittraum: gallery is hair/interior only; skip.
