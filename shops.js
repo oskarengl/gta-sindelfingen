@@ -2415,6 +2415,48 @@ const CUSTOM = {
     for (let i = 0; i < 4; i++) put(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.02, 6, 10, Math.PI), M('#8a8f94')), 1.5 + i * 0.35, 2.4, 0.04);
     return grp;
   },
+  // Kovas Cevape · Burger · Chicken, Bahnhofstraße/Altinger Str. (Maps photo, viewed only): light-grey rendered 2-storey house, dark-framed glass shopfront with "NEU" stickers,
+  // yellow sign board "Kovas Cevape. Burger. Chicken." above the door, open glass door at the top of 4 concrete steps with steel railing, tall orange banners left and right,
+  // green A-frame board "TÄGLICH 11:30 20:30", wood-top steel picnic table + benches on the paving, a tree.
+  kovas(env, spec) {
+    const { THREE, terrH } = env, grp = new THREE.Group(); env.scene.add(grp);
+    const wl = pickWall(env, spec.at[0], spec.at[1]); if (!wl) return grp;
+    const nx = wl.nx, nz = wl.nz, tx = nz, tz = -nx, same = ((wl.bx - wl.ax) * tx + (wl.bz - wl.az) * tz) > 0, s0 = same ? [wl.ax, wl.az] : [wl.bx, wl.bz];
+    const len = Math.min(spec.len, wl.L - 0.4), u0 = Math.max(0.2, Math.min(wl.L - len - 0.2, (spec.at[0] - s0[0]) * tx + (spec.at[1] - s0[1]) * tz - len / 2));
+    const at = (u, d) => [s0[0] + tx * (u0 + u) + nx * d, s0[1] + tz * (u0 + u) + nz * d], M = (c) => new THREE.MeshLambertMaterial({ color: c }), ry = Math.atan2(nx, nz);
+    const put = (m, u, d, y) => { const p = at(u, d); m.position.set(p[0], terrH(p[0], p[1]) + y, p[1]); m.rotation.y = ry; grp.add(m); return m; };
+    const tex = (m, w, h, extra) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: m, ...(extra || {}) }));
+    put(new THREE.Mesh(new THREE.PlaneGeometry(len, 7.0), M('#d9dcdc')), len * 0.5, 0.1, 3.5);
+    // glass shopfront (raised on a plinth, steps in the middle)
+    const gw = len - 1.8, gh = 3.0;
+    const doorU = gw * 0.55;
+    const fg = canvasTex(THREE, gw, gh, 60, (g) => { R(g, 0, 0, gw, gh, '#23303a');
+      for (let x = 0.15; x < gw - 0.3; x += 1.45) { if (Math.abs(x + 0.7 - doorU) < 1.0) continue; R(g, x, 0.15, x + 1.3, gh - 0.15, '#5f7686'); R(g, x, gh - 0.55, x + 1.3, gh - 0.15, '#4a6070'); R(g, x + 0.65, 0.15, x + 0.69, gh - 0.15, '#23303a'); }
+      R(g, doorU - 0.55, 0.0, doorU + 0.55, gh - 0.15, '#17202a'); R(g, doorU - 0.5, 0.1, doorU + 0.5, gh - 0.55, '#3a2a22'); R(g, doorU - 0.5, gh - 0.55, doorU + 0.5, gh - 0.15, '#4a6070');
+      g.save(); g.scale(1, -1); g.fillStyle = '#e03020'; g.font = 'bold 0.2px Arial'; g.fillText('NEU', 0.35, -(gh - 0.35)); g.fillText('NEU', gw - 1.0, -(gh - 0.35)); g.restore(); });
+    put(tex(fg, gw, gh), 0.9 + gw / 2, 0.55, 2.2);
+    put(new THREE.Mesh(new THREE.BoxGeometry(len, 0.6, 0.6), M('#b9bcbc')), len / 2, 0.4, 0.3);
+    // open door leaf
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.3, 0.9), M('#2a3640')), 0.9 + doorU + 0.45, 0.9, 1.9).rotation.y = ry + 0.0;
+    // steps
+    for (let i = 0; i < 4; i++) put(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.15, 0.45), M('#c9c9c6')), 0.9 + doorU, 0.8 + (3 - i) * 0.45, 0.075 + i * 0.15 - 0.0 + 0.0);
+    for (const sx of [-1.35, 1.35]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.9), M('#7a8088')); put(r, 0.9 + doorU + sx, 1.35, 0.95); }
+    // yellow sign
+    const sw = 2.8, sh = 0.9;
+    const sg = canvasTex(THREE, sw, sh, 70, (g) => { R(g, 0, 0, sw, sh, '#f2c21a'); g.save(); g.scale(1, -1); g.fillStyle = '#4a2a10'; g.font = 'italic bold 0.4px Georgia'; g.fillText('Kovas', 0.3, -0.55); g.font = 'bold 0.14px Arial'; g.fillStyle = '#222'; g.fillText('Cevape. Burger. Chicken.', 0.35, -0.8); g.restore(); R(g, 2.1, 0.45, 2.5, 0.75, '#6a8a2a'); });
+    put(tex(sg, sw, sh), 0.9 + doorU, 0.2, 4.1);
+    // orange banners
+    const bw = 0.9, bh = 2.4;
+    const bg = canvasTex(THREE, bw, bh, 60, (g) => { R(g, 0, 0, bw, bh, '#e8892a'); R(g, 0.08, 0.08, bw - 0.08, bh - 0.08, '#f0a040'); R(g, 0.15, 1.2, bw - 0.15, 1.9, '#5a2a14'); R(g, 0.2, 1.3, bw - 0.2, 1.8, '#d88a30'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.14px Arial'; g.fillText('CEVAPE', 0.15, -0.5); g.fillText('& BURGER', 0.1, -0.7); g.restore(); });
+    put(tex(bg, bw, bh), 0.45, 0.2, 2.2); put(tex(bg, bw, bh), len - 0.45, 0.2, 2.2);
+    // green A-frame board
+    const ag = canvasTex(THREE, 1.0, 1.4, 60, (g) => { R(g, 0, 0, 1.0, 1.4, '#e8e8e4'); R(g, 0.05, 0.05, 0.95, 1.35, '#1f7a4a'); g.save(); g.scale(1, -1); g.fillStyle = '#fff'; g.font = 'bold 0.14px Arial'; g.fillText('TÄGLICH', 0.2, -1.0); g.font = 'bold 0.13px Arial'; g.fillText('11:30', 0.3, -0.75); g.fillText('20:30', 0.3, -0.55); g.restore(); R(g, 0.3, 0.12, 0.7, 0.3, '#e8a030'); });
+    put(tex(ag, 1.0, 1.4), len - 1.8, 3.2, 0.7);
+    // picnic table + benches
+    const tp = (u, d) => { put(new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.06, 0.8), M('#8a5a30')), u, d, 0.78); for (const sd of [-0.65, 0.65]) put(new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.06, 0.28), M('#8a5a30')), u, d + sd, 0.46); for (const su of [-0.8, 0.8]) put(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.78, 1.5), M('#22262a')), u + su, d, 0.39); };
+    tp(2.0, 3.6);
+    return grp;
+  },
 };
 
 export const SHOPS = [
@@ -2465,6 +2507,7 @@ export const SHOPS = [
   { name: 'Kunst- und Posterhaus', custom: 'kunsthaus', hand: true, cover: true, at: [-208.2, -315.6], len: 7, h: 3.5 },
   { name: 'Heininger Farben & mehr', custom: 'heininger', hand: true, cover: true, at: [-271.9, -266.5], len: 8, h: 3.5 },
   { name: 'Harald Kogel Orthopädie-Technik', custom: 'kogel', hand: true, cover: true, at: [-690.5, -562.8], len: 9, h: 3.3 },
+  { name: 'Kovas Cevape Burger', custom: 'kovas', hand: true, cover: true, at: [-47, 633], len: 10, h: 6.0 },
   { name: 'DreamBurger Point', custom: 'dreamburger', hand: true, cover: true, at: [-187.3, 84.0], len: 6.5, h: 3.5 },
   { name: 'J.O. Outlet-Store', custom: 'jo', hand: true, cover: true, at: [-33.9, 239.2], len: 8, h: 3.6 },
   { name: 'Coiffeur Erdal', custom: 'erdal', hand: true, cover: true, at: [-157.1, 157.4], len: 10, h: 3.6 },
@@ -2562,7 +2605,7 @@ export const SHOPS = [
 ];
 
 // ---- basic storefronts for every named shop/eatery in OpenStreetMap that stands on a loaded LGL building
-import AUTO from './shops_auto.js?v=44';
+import AUTO from './shops_auto.js?v=45';
 import { registerShopProps } from './props.js?v=3';
 const PAL = {
   bakery: ['#7a4a22', '#fbefd6', ['#e8c690', '#c49a5c', '#6a4a2a']], ice_cream: ['#d8587a', '#fffaf2', ['#f1d0bc', '#d7a88e', '#7a5a4a']], cafe: ['#2d3b34', '#f4ecd8', ['#e0b980', '#b98f58', '#6a4e32']],
