@@ -560,14 +560,14 @@ async function setupLGL() {
   // bushes only when they stand on the track itself
   const railL = (CITY.rail || []).filter((rl) => !rl.b && rl.pts.length > 1).map((rl) => rl.pts), brL = CITY.roads.filter((q) => q.b && !q.tu && q.pts.length > 1);
   const treeOff = lineCells([...railL.map((P) => [P, 3.2]), ...brL.map((q) => [q.pts, q.w / 2 + 1.5])]), bushOff = lineCells([...railL.map((P) => [P, 1.8]), ...brL.map((q) => [q.pts, q.w / 2 + 0.5])]);
-  LGL.trees2 = cellClear(cutClear(poolClear(zobClear(new Float32Array(tr2)), 9, 2), 9), 9, treeOff);   // x, gy, z, h, r, type, RGB: the trees that are drawn (and collide, see lglTreeCollision)
+  LGL.trees2 = artClear(cellClear(cutClear(poolClear(zobClear(new Float32Array(tr2)), 9, 2), 9), 9, treeOff), 9);   // x, gy, z, h, r, type, RGB: the trees that are drawn (and collide, see lglTreeCollision)
   LGL.treeMeshes = buildFoliageTrees(scene, LGL.trees2, terrH, (i, bm, id, x, gy, z, h) => { TREE_INST[i] = [bm, bm, id, x, gy, z, h]; }).map((r) => r.bm);
   LT('trees');
-  buildBushes(scene, cellClear(cutClear(poolClear(new Float32Array(bu), 7, 1), 7), 7, bushOff), terrH);
+  buildBushes(scene, artClear(cellClear(cutClear(poolClear(new Float32Array(bu), 7, 1), 7), 7, bushOff), 7), terrH);
   LT('bushes');
   {                                                                 // grass and flowers near the camera: heights at 2 m for the GPU
     const hw = Math.ceil(meta.W / 2), hh = Math.ceil(meta.H / 2), hd = new Float32Array(hw * hh);
-    for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) { const x = X0 + i * 2 + 1, z = Z0 + j * 2 + 1, wl = waterLevel(x, z); hd[j * hw + i] = Math.abs(x - TRAMP.x) < 3 && Math.abs(z - TRAMP.z) < 3 || CUTCELLS.has(Math.round(z + meta.NMAX - meta.N0 - 0.5) * meta.W + Math.round(x + meta.E0 - meta.EMIN - 0.5)) ? -9999 : wl === null ? terrH(x, z) : lakeLevel(x, z) === null ? -9999 : Math.max(terrH(x, z), wl); }   // nothing grows under the water surface; in streams none at all (blades sink out of sight)
+    for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) { const x = X0 + i * 2 + 1, z = Z0 + j * 2 + 1, wl = waterLevel(x, z); hd[j * hw + i] = Math.abs(x - TRAMP.x) < 3 && Math.abs(z - TRAMP.z) < 3 || artNear(x, z) || CUTCELLS.has(Math.round(z + meta.NMAX - meta.N0 - 0.5) * meta.W + Math.round(x + meta.E0 - meta.EMIN - 0.5)) ? -9999 : wl === null ? terrH(x, z) : lakeLevel(x, z) === null ? -9999 : Math.max(terrH(x, z), wl); }   // nothing grows under the water surface; in streams none at all (blades sink out of sight)
     const hTex = new THREE.DataTexture(hd, hw, hh, THREE.RedFormat, THREE.FloatType);
     hTex.magFilter = hTex.minFilter = renderer.extensions.has('OES_texture_float_linear') ? THREE.LinearFilter : THREE.NearestFilter; hTex.needsUpdate = true;
     LGL.grass = buildGrass(scene, { vegTex, colTex: vegColTex, hTex, rect: vegRect });
@@ -5771,23 +5771,46 @@ function koenigsknollSchool() {
   }
 }
 // ---- public art (Kunst im öffentlichen Raum): Blender-made GLBs in assets/art/ (blender/art.py), each at its real spot.
-// x, z = game metres; heading = compass direction the sculpture's front faces (0 = north, 90 = east); r = collision circle;
+// x, z = game metres; heading = compass direction the sculpture's front faces (0 = north, 90 = east); r = collision circle; s = scale;
+// pave = textured ground decal (paving/cobble/gravel/lawn, radius pr); clear = radius without trees, bushes and grass;
 // water = stands in the lake, so it is lifted to the water level (WATER_Y if known).
 const ART = [
-  { f: 'meteorit', x: 19.1, z: 64.3, heading: 200, r: 1.0 },
-  { f: 'brunnenszene', x: -209.7, z: -27.0, heading: 205, r: 0.9 },
-  { f: 'martin', x: -108.6, z: -194.7, heading: 90, r: 1.3 },
-  { f: 'dorf', x: 170, z: -73, heading: 180, r: 2.4 },
-  { f: 'grosser_bug', x: 451, z: -90, heading: 180, r: 2.2 },
+  { f: 'meteorit', x: 19.4, z: 66.6, heading: 200, r: 1.0, pave: 'cobble', clear: 4 },
+  { f: 'brunnenszene', x: -209.7, z: -27.0, heading: 205, r: 0.9, pave: 'cobble', clear: 4 },
+  { f: 'martin', x: -107.5, z: -205.5, heading: 180, r: 1.3, s: 1.12, pave: 'cobble', clear: 4 },
+  { f: 'dorf', x: 170, z: -73, heading: 180, r: 2.4, pave: 'lawn', clear: 5, pr: 7 },
+  { f: 'grosser_bug', x: 451, z: -90, heading: 180, r: 2.2, clear: 5 },
   { f: 'ballspieler', x: 316, z: 363, heading: 180, r: 0.9 },
-  { f: 'ullmann', x: -221.6, z: -189, heading: 180, r: 1.5 },
-  { f: 'flamingo', x: 87, z: -237, heading: 180, r: 0.8, water: true },
-  { f: 'neun_stelen', x: -92, z: -158, heading: 180, r: 1.0 },
-  { f: 'putti', x: -703.5, z: 162.5, heading: 180, r: 0.7 },
-  { f: 'cuborama', x: 106, z: 321, heading: 180, r: 1.9 },
-  { f: 'harlekin', x: 133, z: 11.8, heading: 180, r: 1.0 },
-  { f: 'speakers_corner', x: 116.8, z: -0.5, heading: 180, r: 0 },
+  { f: 'ullmann', x: -224.5, z: -187, heading: 180, r: 1.5 },
+  { f: 'flamingo', x: 87, z: -237, heading: 180, r: 0.8, water: true, clear: 5 },
+  { f: 'neun_stelen', x: -88.5, z: -154.5, heading: 220, r: 1.0, pave: 'gravel', clear: 3, pr: 5 },
+  { f: 'putti', x: -703.2, z: 163.7, heading: 180, r: 0.7, clear: 3 },
+  { f: 'cuborama', x: 106, z: 321, heading: 180, r: 1.9, clear: 3 },
+  { f: 'harlekin', x: 133, z: 11.8, heading: 180, r: 1.0, pave: 'paving', clear: 7, pr: 10 },
+  { f: 'speakers_corner', x: 116.28, z: -7.72, heading: 197, r: 0, pave: 'paving', clear: 6, pr: 16 },
 ];
+const artNear = (x, z) => ART.some((a) => a.clear && Math.hypot(x - a.x, z - a.z) < a.clear);
+function artClear(T, stride) {                      // drop trees / bushes standing inside an artwork's cleared zone
+  const zi = stride === 9 ? 2 : 1, keep = [];
+  for (let o = 0; o < T.length; o += stride) if (!artNear(T[o], T[o + zi])) for (let q = 0; q < stride; q++) keep.push(T[o + q]);
+  return new Float32Array(keep);
+}
+function groundDecal(a, R) {                        // textured paving / cobbles / gravel disc that hides the smeared aerial photo under a work
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), mpp = (2 * R) / N;
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  if (a.pave === 'paving') { x.fillStyle = '#6f7174'; x.fillRect(0, 0, N, N); const S = Math.round(0.6 / mpp); for (let j = 0; j < N; j += S) for (let i = 0; i < N; i += S) { const v = 118 + rnd() * 26; x.fillStyle = `rgb(${v},${v + 1},${v + 4})`; x.fillRect(i + 1, j + 1, S - 2, S - 2); } }
+  else if (a.pave === 'cobble') { x.fillStyle = '#5b574f'; x.fillRect(0, 0, N, N); const S = Math.round(0.14 / mpp); for (let j = 0; j < N; j += S) for (let i = 0; i < N; i += S) { const v = 96 + rnd() * 38; x.fillStyle = `rgb(${v},${v - 3},${v - 10})`; x.beginPath(); x.ellipse(i + S / 2 + (j / S % 2) * S / 2, j + S / 2, S * 0.46, S * 0.4, 0, 0, 7); x.fill(); } }
+  else if (a.pave === 'lawn') { x.fillStyle = '#62803a'; x.fillRect(0, 0, N, N); for (let k = 0; k < 9000; k++) { const v = rnd(); x.fillStyle = v < 0.5 ? '#557334' : v < 0.85 ? '#6d8c40' : '#7f9a4a'; x.fillRect(rnd() * N, rnd() * N, 2, 4); } }
+  else { x.fillStyle = '#b3aa96'; x.fillRect(0, 0, N, N); for (let k = 0; k < 4000; k++) { const v = 140 + rnd() * 70; x.fillStyle = `rgb(${v},${v - 6},${v - 22})`; x.fillRect(rnd() * N, rnd() * N, 3, 3); } }
+  x.globalCompositeOperation = 'destination-in'; const gr = x.createRadialGradient(N / 2, N / 2, N * 0.28, N / 2, N / 2, N / 2); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, N, N);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.PlaneGeometry(2 * R, 2 * R, 48, 48); geo.rotateX(-Math.PI / 2);
+  const grounds = scene.children.filter((o) => o.isMesh && o.material && o.material.map && /ground_/.test(o.material.map.image?.src || '')), rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), v = new THREE.Vector3();
+  const P = geo.attributes.position;                // sit on the drawn terrain mesh (it can bulge above terrH between samples)
+  for (let i = 0; i < P.count; i++) { const x = a.x + P.getX(i), z = a.z + P.getZ(i), t = terrH(x, z); rc.set(v.set(x, t + 5, z), dn); const h = grounds.length ? rc.intersectObjects(grounds, false)[0] : null; P.setY(i, Math.max(t + 0.06, h ? h.point.y + 0.04 : -1e9)); }
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  m.position.set(a.x, 0, a.z); m.receiveShadow = true; scene.add(m); return m;
+}
 // dev helper: await __artSheet(['meteorit', ...], [0, 130]) draws a contact sheet (names x view angles) over the page, then take one screenshot.
 window.__artSheet = async function (names, angles = [0, 130], opts = {}) {
   const D = { meteorit: [4, 0.8], brunnenszene: [4, 0.9], harlekin: [9, 2.2], speakers_corner: [8, 0.3], cuborama: [7, 1.3], dorf: [8, 0.5], martin: [5, 1.1], grosser_bug: [9, 1], ballspieler: [9, 2.5], ullmann: [6, 1.1], flamingo: [5, 1], neun_stelen: [4, 1], putti: [3.5, 0.8] };
@@ -5802,15 +5825,30 @@ window.__artSheet = async function (names, angles = [0, 130], opts = {}) {
   let o = document.getElementById('artsheet'); if (!o) { o = document.createElement('img'); o.id = 'artsheet'; o.style.cssText = 'position:fixed;left:0;top:0;width:800px;z-index:99999'; document.body.appendChild(o); }
   o.src = c.toDataURL('image/jpeg', 0.9); return cells.length;
 };
+// dev helper: await __artQuad('harlekin') shows a 2x2 sheet (close front, wide +40°, close side, wide -40°) over the page for one screenshot
+window.__artQuad = async function (nm) {
+  const D = { meteorit: [4, 0.8], brunnenszene: [4, 0.9], harlekin: [9, 2.2], speakers_corner: [8, 0.3], cuborama: [7, 1.3], dorf: [8, 0.5], martin: [5, 1.1], grosser_bug: [9, 1], ballspieler: [9, 2.5], ullmann: [6, 1.1], flamingo: [6, 1.2], neun_stelen: [4, 1], putti: [3.5, 0.8] };
+  const cells = [], g = window.__art.find((x) => x.f === nm).g, [d, h] = D[nm] || [6, 1], gy = g.position.y - terrH(g.position.x, g.position.z);
+  for (const [sc, da] of [[1, 0], [2.4, 40], [1, 70], [2.4, -40]]) {
+    const th = g.rotation.y + da * Math.PI / 180;
+    __dev.cam([g.position.x + Math.sin(th) * d * sc, gy + 1.7 + (sc > 1 ? 2 : 0), g.position.z + Math.cos(th) * d * sc], [g.position.x, gy + h, g.position.z]);
+    await __dev.frames(5); cells.push(await __dev.grab());
+  }
+  const W = 400, H = 300, c = document.createElement('canvas'); c.width = 2 * W; c.height = 2 * H; const x = c.getContext('2d');
+  for (let i = 0; i < 4; i++) { const im = new Image(); im.src = cells[i]; await im.decode(); x.drawImage(im, (i % 2) * W, (i >> 1) * H, W, H); x.fillStyle = '#000a'; x.fillRect((i % 2) * W, (i >> 1) * H, 170, 16); x.fillStyle = '#fff'; x.font = '12px sans-serif'; x.fillText(nm + ' ' + ['close', 'wide', 'side', 'wide2'][i], (i % 2) * W + 3, (i >> 1) * H + 12); }
+  let o = document.getElementById('artsheet'); if (!o) { o = document.createElement('img'); o.id = 'artsheet'; o.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:contain;background:#000;z-index:99999'; document.body.appendChild(o); }
+  o.src = c.toDataURL('image/jpeg', 0.9); await o.decode(); return nm;
+};
 function publicArt() {
   if (/noart/.test(location.search)) return;
   const loader = new GLTFLoader(); window.__art = [];
   for (const a of ART) {
     if (a.off) continue;
+    if (a.pave && !/nodecal/.test(location.search)) groundDecal(a, a.pr || (a.clear || 4) + 2);
     loader.load(`assets/art/${a.f}.glb`, (gl) => {
       const g = new THREE.Group(); g.name = 'art_' + a.f;
       gl.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.map ? 0xffffff : m.color }); o.castShadow = true; o.receiveShadow = true; });
-      g.add(gl.scene); g.position.set(a.x, a.y ?? (a.water ? waterLevel(a.x, a.z) ?? spawnY(a.x, a.z) : spawnY(a.x, a.z)), a.z); g.rotation.y = Math.PI - a.heading * Math.PI / 180; scene.add(g);
+      g.add(gl.scene); g.position.set(a.x, a.y ?? (a.water ? waterLevel(a.x, a.z) ?? spawnY(a.x, a.z) : spawnY(a.x, a.z)), a.z); g.rotation.y = Math.PI - a.heading * Math.PI / 180; if (a.s) g.scale.setScalar(a.s); scene.add(g);
       if (a.r) addCircle(a.x, a.z, a.r);
       window.__art.push({ f: a.f, g });
     }, undefined, (e) => console.warn('art failed', a.f, e));
