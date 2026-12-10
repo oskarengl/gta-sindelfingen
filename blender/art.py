@@ -137,15 +137,16 @@ def meteorit():
     sand = M('met_sand', '#8f8b82', 0.98)
     stone = M('met_stone', '#6b737b', 0.9)
     dark = M('met_dark', '#4b4e52', 0.9)
-    blob('slab', (0.0, 0.0, 0.12), (1.45, 1.05, 0.16), M('met_sand', '#a59d8e', 0.98), amp=0.12, seed=4.0, sub=2)
+    blob('slab', (0.0, 0.0, 0.3), (1.25, 0.95, 0.34), M('met_sand', '#a59d8e', 0.98), amp=0.1, seed=4.0, sub=2)
+    box('slab_core', -0.95, -0.7, 0.0, 0.95, 0.7, 0.55, M('met_sand', '#a59d8e', 0.98))
     pass
-    blob('rock', (0.0, 0.0, 0.8), (1.0, 0.75, 0.68), stone, amp=0.42, seed=2.0, sub=2, rot=0.35)
-    blob('knot3', (0.1, -0.55, 0.60), (0.45, 0.35, 0.35), stone, amp=0.3, seed=9.0, sub=1)
-    blob('knot4', (-0.2, 0.45, 0.45), (0.4, 0.3, 0.3), stone, amp=0.3, seed=11.0, sub=1)
-    blob('knot', (-0.55, -0.15, 0.47), (0.4, 0.3, 0.3), stone, amp=0.25, seed=5.0, sub=1)
-    blob('knot2', (0.55, 0.25, 0.55), (0.38, 0.3, 0.3), stone, amp=0.25, seed=7.0, sub=1)
-    for i, (x, y, z) in enumerate([(-0.45, -0.5, 0.95), (0.0, -0.45, 0.90), (0.4, -0.55, 0.78), (-0.1, 0.1, 1.13), (0.3, 0.0, 1.2), (-0.75, 0.0, 0.8)]):
-        blob(f'hole{i}', (x, y, z), (0.08, 0.08, 0.04), dark, amp=0.1, sub=1)
+    blob('rock', (0.0, 0.0, 1.2), (1.05, 0.75, 0.62), stone, amp=0.42, seed=2.0, sub=2, rot=0.35)
+    blob('knot3', (0.1, -0.55, 1.00), (0.45, 0.35, 0.35), stone, amp=0.3, seed=9.0, sub=1)
+    blob('knot4', (-0.2, 0.45, 0.85), (0.4, 0.3, 0.3), stone, amp=0.3, seed=11.0, sub=1)
+    blob('knot', (-0.55, -0.15, 0.87), (0.4, 0.3, 0.3), stone, amp=0.25, seed=5.0, sub=1)
+    blob('knot2', (0.55, 0.25, 0.95), (0.38, 0.3, 0.3), stone, amp=0.25, seed=7.0, sub=1)
+    for i, (x, y, z) in enumerate([(-0.45, -0.52, 1.2), (0.0, -0.5, 1.3), (0.4, -0.58, 1.03), (-0.1, 0.1, 1.53), (0.3, 0.0, 1.45), (-0.75, 0.0, 1.05)]):
+        blob(f'hole{i}', (x, y, z), (0.11, 0.11, 0.05), dark, amp=0.1, sub=1)
     return [((2.6, -3.2, 1.9), (0, 0, 0.7)), ((-3.2, 1.0, 1.6), (0, 0, 0.6))]
 
 
@@ -172,7 +173,7 @@ def brunnenszene():
 
 def harlekin():
     """Matschinsky-Denninghoff, "Harlekin" (1972), Rathausplatz: a tangle of bright steel tubes with a few hollow boxes, on a grey plate."""
-    steel = M('hk_steel', '#c2c8ce', 0.35, 0.8)
+    steel = M('hk_steel', '#9fa6ad', 0.4, 0.8)
     plate = M('hk_plate', '#b4b6b6', 0.9)
     pass
     slab_poly('plate', [(-1.5, -1.3), (1.5, -1.3), (1.5, 1.3), (-1.5, 1.3)], 0.05, 0.3, plate)
@@ -196,9 +197,9 @@ def harlekin():
 
 def speakers_corner():
     """"Speakers Corner" (1993), Rathausplatz: a flat round granite disc, one half light grey and one half black, with a stout granite stump on the line between them."""
-    light = M('sc_light', '#b9bcbd', 0.6)
-    black = M('sc_black', '#24272a', 0.45)
-    pil = M('sc_pil', '#b4b6b3', 0.7)
+    light = M('sc_light', '#a7aaab', 0.6)
+    black = M('sc_black', '#35383b', 0.45)
+    pil = M('sc_pil', '#9d9f9c', 0.7)
     pass
     R, RY, H = 2.6, 1.65, 0.28
     for name, mat, a0 in (('disc_l', light, 90), ('disc_d', black, -90)):
@@ -211,7 +212,7 @@ def speakers_corner():
         for i in range(14): bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
         bm.faces.new((lo[14], c, c2, hi[14])); bm.faces.new((c, lo[0], hi[0], c2))
         _solid(bm); obj_from_bm(name, bm, mat)
-    limb('stump', (0.0, 1.25, H), (0.0, 1.25, H + 1.05), 0.42, 0.42, pil, 10, caps=False)
+    box('stump', -0.4, 0.85, H, 0.4, 1.55, H + 1.0, pil)
     bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=True, segments=28, radius=1.0)
     for v in bm.verts: v.co.x *= R + 0.12; v.co.y *= RY + 0.12
     ext = bmesh.ops.extrude_face_region(bm, geom=bm.faces[:]); bmesh.ops.translate(bm, vec=(0, 0, 0.1), verts=[e for e in ext['geom'] if isinstance(e, bmesh.types.BMVert)])
@@ -245,7 +246,7 @@ def dorf():
     slate = M('dorf_slate', '#4b5661', 0.9)
     teal = M('dorf_teal', '#2f6f67', 0.9)
     block = M('dorf_block', '#a8a69e', 0.95)
-    W, Hb, Z0 = 0.4, 0.4, 0.24
+    W, Hb, Z0 = 0.46, 0.44, 0.26
     def baulk(nm, p0, p1, side, top, edge=None):
         (x0, y0), (x1, y1) = p0, p1
         L = math.hypot(x1 - x0, y1 - y0); a = math.atan2(y1 - y0, x1 - x0); cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -259,8 +260,8 @@ def dorf():
     baulk('dA', (-2.6, -0.5), (-0.3, 0.9), yel, rus, teal)
     baulk('dB', (-0.3, 0.9), (2.3, 0.9), yel, rus)
     baulk('dC', (2.3, 0.9), (2.9, -1.9), slate, slate, teal)
-    tilted_box('dA_up', (-2.75, -0.6, Z0 + 0.55), (0.42, 0.3, 1.0), 0.25, 0, math.atan2(1.4, 2.3), yel)
-    tilted_box('dA_up_e', (-2.9, -0.5, Z0 + 0.55), (0.1, 0.3, 1.0), 0.25, 0, math.atan2(1.4, 2.3), teal)
+    tilted_box('dA_up', (-2.75, -0.6, Z0 + 0.65), (0.46, 0.34, 1.25), 0.25, 0, math.atan2(1.4, 2.3), yel)
+    tilted_box('dA_up_e', (-2.9, -0.5, Z0 + 0.65), (0.1, 0.34, 1.25), 0.25, 0, math.atan2(1.4, 2.3), teal)
     return [((0, -6.5, 3.0), (0, 0.8, 0.4)), ((6.0, 4.5, 3.5), (0, 0.5, 0.4))]
 
 
@@ -338,7 +339,7 @@ def ullmann():
     dark = M('ul_dark', '#44484b', 0.8)
     edge = M('ul_edge', '#9c9c96', 0.9)
     base = M('ul_base', '#38393b', 0.85)
-    pad('ul', 7, 5, '#4a3b2c', cy=0.0)
+    pad('ul', 7, 5, '#8b8a85', cy=0.0)
     for hx in (-3.0, 3.1):
         box(f'hedge{hx}', hx - 0.55, -0.4, 0.0, hx + 0.55, 0.8, 1.0, M('ul_hedge', '#35602e', 0.95))
     slab_poly('base', [(-2.0, -1.4), (2.1, -1.4), (2.1, 1.4), (-2.0, 1.4)], 0, 0.1, M('ul_base', '#7c7c78', 0.9))
@@ -352,7 +353,7 @@ def ullmann():
 
 def flamingo():
     """Erich Glauer, "Flamingo und Pelikan" (Klostersee): two bronze-green birds on a boulder. Origin at the water line, the boulder is mostly dry."""
-    br = M('fl_bronze', '#34503f', 0.55, 0.35)
+    br = M('fl_bronze', '#3e6b5c', 0.55, 0.35)
     rock = M('fl_rock', '#6b675d', 0.95)
     slab_poly('slab', [(-0.8, -0.6), (0.75, -0.62), (0.8, 0.6), (-0.75, 0.62)], -0.4, 0.12, rock)
     T = 0.12

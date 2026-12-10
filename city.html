@@ -5520,7 +5520,7 @@ function koenigsknollSchool() {
 // pave = textured ground decal (paving/cobble/gravel/lawn, radius pr); clear = radius without trees, bushes and grass;
 // water = stands in the lake, so it is lifted to the water level (WATER_Y if known).
 const ART = [
-  { f: 'meteorit', x: 18.6, z: 65.7, heading: 200, r: 1.0, pave: 'cobble', clear: 4 },
+  { f: 'meteorit', x: 19.4, z: 66.6, heading: 200, r: 1.0, pave: 'cobble', clear: 4 },
   { f: 'brunnenszene', x: -209.7, z: -27.0, heading: 205, r: 0.9, pave: 'cobble', clear: 4 },
   { f: 'martin', x: -107.5, z: -205.5, heading: 180, r: 1.3, s: 1.12, pave: 'cobble', clear: 4 },
   { f: 'dorf', x: 170, z: -73, heading: 180, r: 2.4, pave: 'lawn', clear: 5, pr: 7 },
@@ -5531,7 +5531,7 @@ const ART = [
   { f: 'neun_stelen', x: -88.5, z: -154.5, heading: 220, r: 1.0, pave: 'gravel', clear: 3, pr: 5 },
   { f: 'putti', x: -703.2, z: 163.7, heading: 180, r: 0.7, clear: 3 },
   { f: 'cuborama', x: 106, z: 321, heading: 180, r: 1.9, clear: 3 },
-  { f: 'harlekin', x: 133, z: 11.8, heading: 180, r: 1.0, pave: 'paving', clear: 7, pr: 14 },
+  { f: 'harlekin', x: 133, z: 11.8, heading: 180, r: 1.0, pave: 'paving', clear: 7, pr: 10 },
   { f: 'speakers_corner', x: 116.28, z: -7.72, heading: 197, r: 0, pave: 'paving', clear: 6, pr: 16 },
 ];
 const artNear = (x, z) => ART.some((a) => a.clear && Math.hypot(x - a.x, z - a.z) < a.clear);
