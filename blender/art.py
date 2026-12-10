@@ -138,7 +138,7 @@ def meteorit():
     stone = M('met_stone', '#5c636b', 0.9)
     dark = M('met_dark', '#4b4e52', 0.9)
     slab_poly('slab', [(-1.15, -0.8), (0.25, -0.95), (1.15, -0.55), (1.2, 0.6), (-0.2, 0.9), (-1.1, 0.7)], 0, 0.45, sand)
-    pad('met', 3.6, 3.0, '#7d7a76')
+    pass
     blob('rock', (0.0, 0.0, 0.95), (1.0, 0.75, 0.68), stone, amp=0.42, seed=2.0, sub=2, rot=0.35)
     blob('knot3', (0.1, -0.55, 0.75), (0.45, 0.35, 0.35), stone, amp=0.3, seed=9.0, sub=1)
     blob('knot4', (-0.2, 0.45, 0.6), (0.4, 0.3, 0.3), stone, amp=0.3, seed=11.0, sub=1)
@@ -154,7 +154,7 @@ def brunnenszene():
     bronze = M('bs_bronze', '#4a3b2b', 0.55, 0.3)
     patina = M('bs_patina', '#4f6150', 0.6, 0.2)
     setts = M('bs_setts', '#8a8f93', 0.95)
-    pad('bs', 3.4, 2.4, '#6e6a64')
+    pass
     slab_poly('setts', [(-1.15, -0.5), (1.15, -0.55), (1.2, 0.45), (-1.1, 0.5)], 0.05, 0.08, setts)
     W = dict(pelvis=(-0.55, 0, 0.95), chest=(-0.55, 0.0, 1.38), neck=(-0.55, 0.0, 1.52), head=(-0.55, 0.0, 1.66),
              shL=(-0.72, 0, 1.46), shR=(-0.38, 0, 1.46), elL=(-0.78, 0, 1.14), haL=(-0.8, 0.0, 0.85),
@@ -174,7 +174,7 @@ def harlekin():
     """Matschinsky-Denninghoff, "Harlekin" (1972), Rathausplatz: a tangle of bright steel tubes with a few hollow boxes, on a grey plate."""
     steel = M('hk_steel', '#c2c8ce', 0.35, 0.8)
     plate = M('hk_plate', '#b4b6b6', 0.9)
-    pad('hk', 5, 5, '#7b7d80')
+    pass
     slab_poly('plate', [(-1.5, -1.3), (1.5, -1.3), (1.5, 1.3), (-1.5, 1.3)], 0.05, 0.3, plate)
     # a tube path snaking up (x, y, z) with boxes clamped on
     path = [(-0.6, -0.3, 0.1), (-0.7, 0.3, 1.0), (-0.1, 0.5, 1.9), (0.5, 0.1, 2.5), (0.3, -0.5, 3.1), (-0.3, -0.4, 3.7), (-0.5, 0.2, 4.2)]
@@ -195,7 +195,7 @@ def speakers_corner():
     light = M('sc_light', '#a3a8ab', 0.7)
     black = M('sc_black', '#24272a', 0.45)
     pil = M('sc_pil', '#86898c', 0.7)
-    pad('sc', 6.4, 6.4, '#7b7d80')
+    pass
     R, H = 2.7, 0.2
     for name, mat, a0 in (('disc_l', light, 90), ('disc_d', black, -90)):
         bm = bmesh.new()
@@ -252,7 +252,7 @@ def martin():
     bronze = M('mn_bronze', '#53422f', 0.6, 0.3)
     plate = M('mn_plate', '#454a44', 0.7, 0.2)
     base = M('mn_base', '#303437', 0.8)
-    pad('mn', 3.4, 2.4, '#6e6a64')
+    pass
     slab_poly('base', [(-1.3, -0.3), (0.4, -0.3), (0.4, 0.45), (-1.3, 0.45)], 0.05, 0.28, base)
     slab_poly('plate', [(-1.45, -0.85), (1.45, -0.85), (1.45, 0.4), (-1.45, 0.4)], 0, 0.12, plate)
     Mj = dict(pelvis=(-0.6, 0.0, 1.05), chest=(-0.6, 0.0, 1.65), neck=(-0.6, 0.0, 1.82), head=(-0.6, -0.04, 1.97),
