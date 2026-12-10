@@ -16,8 +16,16 @@ PREV = os.path.join(B, 'preview')
 
 
 # ---------------------------------------------------------------- helpers
+def _lin(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
 def M(name, col, rough=0.7, metal=0.0):
-    return material(name, color=col, rough=rough, metal=metal)
+    """Material whose hex colour is sRGB (as in the photos): converted to linear for the glTF base colour."""
+    m = material(name, color=col, rough=rough, metal=metal)
+    c = hexcol(col)
+    m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = [_lin(c[0]), _lin(c[1]), _lin(c[2]), 1.0]
+    return m
 
 
 def limb(name, p0, p1, r0, r1, mat, seg=8, caps=True):
@@ -120,8 +128,8 @@ def finish(name, views, only, nopreview):
 # ---------------------------------------------------------------- works
 def meteorit():
     """Adochi, "Meteorit" (1985), Marktplatz: a rounded, knotted grey limestone boulder with relief and small holes on a rough sandstone slab."""
-    sand = M('met_sand', '#b8ab90', 0.95)
-    stone = M('met_stone', '#7c8085', 0.8)
+    sand = M('met_sand', '#a89c86', 0.98)
+    stone = M('met_stone', '#5c636b', 0.9)
     dark = M('met_dark', '#4b4e52', 0.9)
     slab_poly('slab', [(-1.15, -0.8), (0.25, -0.95), (1.15, -0.55), (1.2, 0.6), (-0.2, 0.9), (-1.1, 0.7)], 0, 0.3, sand)
     blob('rock', (0.0, 0.0, 0.78), (1.0, 0.72, 0.5), stone, amp=0.42, seed=2.0, sub=2, rot=0.35)
@@ -136,8 +144,8 @@ def meteorit():
 
 def brunnenszene():
     """Martin Kirstein, "Brunnenszene" (1989?), bronze: a woman with a jug and a boy reaching for it, on a patch of small granite setts, in front of the Altes Rathaus."""
-    bronze = M('bs_bronze', '#4a4a42', 0.55, 0.3)
-    patina = M('bs_patina', '#55705f', 0.6, 0.2)
+    bronze = M('bs_bronze', '#2f2d27', 0.55, 0.3)
+    patina = M('bs_patina', '#3f5a4c', 0.6, 0.2)
     setts = M('bs_setts', '#8a8f93', 0.95)
     slab_poly('setts', [(-1.15, -0.5), (1.15, -0.55), (1.2, 0.45), (-1.1, 0.5)], 0, 0.03, setts)
     W = dict(pelvis=(-0.55, 0, 0.95), chest=(-0.55, 0.0, 1.38), neck=(-0.55, 0.0, 1.52), head=(-0.55, 0.0, 1.66),
@@ -156,16 +164,16 @@ def brunnenszene():
 
 def harlekin():
     """Matschinsky-Denninghoff, "Harlekin" (1972), Rathausplatz: a tangle of bright steel tubes with a few hollow boxes, on a grey plate."""
-    steel = M('hk_steel', '#c3c8cd', 0.35, 0.8)
+    steel = M('hk_steel', '#a9afb5', 0.4, 0.8)
     plate = M('hk_plate', '#9a9d9e', 0.9)
     slab_poly('plate', [(-1.2, -1.0), (1.3, -1.0), (1.3, 1.1), (-1.2, 1.1)], 0, 0.1, plate)
     # a tube path snaking up (x, y, z) with boxes clamped on
     path = [(-0.6, -0.3, 0.1), (-0.7, 0.3, 1.0), (-0.1, 0.5, 1.9), (0.5, 0.1, 2.5), (0.3, -0.5, 3.1), (-0.3, -0.4, 3.7), (-0.5, 0.2, 4.2)]
-    for i in range(len(path) - 1): limb(f'tube{i}', path[i], path[i + 1], 0.11, 0.11, steel, 8)
+    for i in range(len(path) - 1): limb(f'tube{i}', path[i], path[i + 1], 0.15, 0.15, steel, 10)
     path2 = [(0.7, 0.5, 0.1), (0.9, -0.2, 1.1), (0.3, -0.5, 1.7), (-0.4, -0.3, 2.3), (-0.8, 0.3, 3.0), (-0.5, 0.7, 3.6)]
-    for i in range(len(path2) - 1): limb(f'tubeb{i}', path2[i], path2[i + 1], 0.1, 0.1, steel, 8)
+    for i in range(len(path2) - 1): limb(f'tubeb{i}', path2[i], path2[i + 1], 0.14, 0.14, steel, 10)
     path3 = [(0.2, 0.8, 0.1), (0.2, 0.2, 1.4), (0.8, 0.0, 2.2), (1.0, -0.4, 3.0), (0.5, -0.7, 3.5)]
-    for i in range(len(path3) - 1): limb(f'tubec{i}', path3[i], path3[i + 1], 0.09, 0.09, steel, 8)
+    for i in range(len(path3) - 1): limb(f'tubec{i}', path3[i], path3[i + 1], 0.13, 0.13, steel, 10)
     tilted_box('b1', (0.0, 0.1, 1.5), (0.55, 0.4, 1.0), 0.2, 0.3, 0.4, steel)
     tilted_box('b2', (0.0, -0.1, 2.9), (0.5, 0.35, 0.8), 0.3, -0.4, 0.8, steel)
     tilted_box('b3', (-0.2, 0.3, 3.5), (0.45, 0.35, 0.7), -0.3, 0.3, 0.2, steel)
@@ -195,8 +203,8 @@ def speakers_corner():
 
 def cuborama():
     """Mary Vieira, "Cuborama" (Boeblinger Strasse): weathered grey timber beams forming tilted square frames that rest on their corners."""
-    wood = M('cb_wood', '#6e6a5d', 0.95)
-    S, W = 2.6, 0.24
+    wood = M('cb_wood', '#4a3b30', 0.95)
+    S, W = 2.6, 0.38
     def frame(name, c, ax_u, ax_v, tw):
         u, v = Vector(ax_u).normalized(), Vector(ax_v).normalized()
         c = Vector(c); h = S / 2
@@ -213,7 +221,7 @@ def cuborama():
 def dorf():
     """Ulrich Kittel, "Dorf" (1991), Wolboldstrasse: hollowed square timbers painted yellow, orange, brown and blue-green, bent into an open zigzag bench-like line on small blocks."""
     cols = ['#d3b12a', '#d99a2b', '#9a4a28', '#365a50']
-    pts = [(-2.6, 0.1), (-2.1, 1.5), (0.0, 1.8), (1.9, 1.3), (2.6, -0.3)]
+    pts = [(-2.8, 1.6), (-1.4, 0.7), (0.0, 0.0), (1.2, 1.2), (2.4, 2.1)]
     block = M('dorf_block', '#6a645a', 0.95)
     for i in range(4):
         (x0, y0), (x1, y1) = pts[i], pts[i + 1]
@@ -229,7 +237,7 @@ def dorf():
 
 def martin():
     """Fritz Nuss, "Martin teilt seinen Mantel" (1983), Martinskirche: two gaunt bronze figures on a bronze plate on stone steps. Martin (left, caped) holds the cloak, the beggar (right) reaches for it."""
-    bronze = M('mn_bronze', '#3c3a35', 0.6, 0.3)
+    bronze = M('mn_bronze', '#24221e', 0.6, 0.3)
     plate = M('mn_plate', '#454a44', 0.7, 0.2)
     base = M('mn_base', '#303437', 0.8)
     slab_poly('base', [(-1.3, -0.3), (0.4, -0.3), (0.4, 0.45), (-1.3, 0.45)], 0, 0.28, base)
@@ -250,7 +258,7 @@ def martin():
 
 def grosser_bug():
     """Christoph Freimann, "Grosser Bug" (1984/85), Stadthallenpark: rust-red painted steel plates and bars piled and leaning, on a patch of stone paving."""
-    red = M('gb_red', '#b8432b', 0.6, 0.4)
+    red = M('gb_red', '#d8321a', 0.6, 0.3)
     stone = M('gb_stone', '#9a9788', 0.95)
     slab_poly('paving', [(-3.2, -1.8), (0.0, -2.4), (3.2, -1.7), (3.4, 1.5), (0.4, 2.3), (-3.0, 1.7)], 0, 0.06, stone)
     tilted_box('wall', (-2.0, 0.6, 1.0), (2.8, 0.1, 1.9), 0, 0.0, 0.25, red)           # big upright plate at the back left
@@ -266,7 +274,7 @@ def grosser_bug():
 
 def ballspieler():
     """Herbert Gebauer, "Ballspieler" (Dronfieldpark): three bronze players in a human tower, the top one catching the ball; a second ball lies on the granite plinth."""
-    bronze = M('bsp_bronze', '#44504a', 0.5, 0.3)
+    bronze = M('bsp_bronze', '#2c352f', 0.5, 0.3)
     gran = M('bsp_gran', '#8e8f90', 0.9)
     slab_poly('plinth', [(-0.95, -0.65), (0.95, -0.65), (0.95, 0.65), (-0.95, 0.65)], 0, 0.42, gran)
     z0 = 0.42
@@ -307,9 +315,9 @@ def ullmann():
 
 def flamingo():
     """Erich Glauer, "Flamingo und Pelikan" (Klostersee): two bronze-green birds on a boulder. Origin at the water line, the boulder is mostly dry."""
-    br = M('fl_bronze', '#4b6b5a', 0.5, 0.3)
+    br = M('fl_bronze', '#3a3a30', 0.6, 0.3)
     rock = M('fl_rock', '#7a7a70', 0.95)
-    blob('rock', (0, 0, 0.1), (0.85, 0.6, 0.45), rock, amp=0.2, seed=3.0, sub=2)
+    blob('rock', (0, 0, 0.3), (0.95, 0.65, 0.5), rock, amp=0.2, seed=3.0, sub=2)
     blob('rock_base', (0, 0, -0.55), (0.7, 0.5, 0.7), rock, amp=0.15, seed=4.0, sub=1)
     # flamingo: long legs, S neck, small head with a hooked beak
     limb('fl_leg', (0.0, 0.0, 0.3), (0.05, 0.0, 1.05), 0.03, 0.025, br, 6)
