@@ -6,7 +6,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const FOL = { time: { value: 0 }, cam: { value: new THREE.Vector3() }, see: { value: new THREE.Vector4(0, 0, 0, 0) }, trees: [], bushCells: [], lodT: 0 };
+// fwd: the view direction on the ground (x, z) and the cosine of half the view angle plus a margin (-2 = no culling)
+export const FOL = { time: { value: 0 }, cam: { value: new THREE.Vector3() }, fwd: { value: new THREE.Vector3(0, 0, -2) },
+  see: { value: new THREE.Vector4(0, 0, 0, 0) }, trees: [], bushCells: [], lodT: 0 };
 const NOISE = /* glsl */`
 float fhash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float fnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -323,9 +325,43 @@ export function buildTrees(scene, data, terrH, onTree) {
       onTree?.(i, bm, id, x, gy, z, h);
     });
     bm.computeBoundingSphere(); bm.computeBoundingBox?.();
+    fastTreeCull(info);
     scene.add(bm); FOL.trees.push(info);
   }
   return FOL.trees;
+}
+// Fast culling (Oskar 2026-12-10, performance): three.js tests every tree of a batch against the view with a matrix
+// read and a sphere transform, once for the view and once for the shadow map: 17 % of the frame. Trees only move when
+// one is knocked over, so each tree's sphere (big enough for all its LODs) is kept in a flat array, updated in
+// setMatrixAt, and tested against the frustum planes directly. The tree batches sit at the origin (world = local).
+function fastTreeCull(info) {
+  if (/[?&]noperf/.test(location.search)) return;
+  const bm = info.bm, n = bm._instanceInfo.length, S = new Float32Array(n * 4), pos = new Float32Array(info.ids.length * 2);
+  const m = new THREE.Matrix4(), sp = new THREE.Sphere(), rOf = new Map();
+  const radius = (sel) => { if (!rOf.has(sel)) { let r = 0; for (const g of sel) r = Math.max(r, bm.getBoundingSphereAt(g, sp).center.length() + sp.radius); rOf.set(sel, r); } return rOf.get(sel); };
+  const selOf = new Map(); info.ids.forEach((_, j) => selOf.set(info.inst[j], info.sel[j]));
+  const put = (id) => { bm.getMatrixAt(id, m); const e = m.elements, sc = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]));
+    S[id * 4] = e[12]; S[id * 4 + 1] = e[13]; S[id * 4 + 2] = e[14]; S[id * 4 + 3] = radius(selOf.get(id)) * sc; };
+  for (let j = 0; j < info.ids.length; j++) { put(info.inst[j]); pos[j * 2] = S[info.inst[j] * 4]; pos[j * 2 + 1] = S[info.inst[j] * 4 + 2]; }
+  info.pos = pos;
+  bm.setMatrixAt = function (id, mm) { THREE.BatchedMesh.prototype.setMatrixAt.call(this, id, mm); if (selOf.has(id)) put(id); return this; };
+  const fr = new THREE.Frustum(), pm = new THREE.Matrix4();
+  info.fastCull = bm.onBeforeRender = function (renderer, scene, camera, geometry) {
+    pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm, renderer.coordinateSystem);
+    const P = fr.planes, a0 = P[0].normal, a1 = P[1].normal, a2 = P[2].normal, a3 = P[3].normal, a4 = P[4].normal, a5 = P[5].normal;
+    const c0 = P[0].constant, c1 = P[1].constant, c2 = P[2].constant, c3 = P[3].constant, c4 = P[4].constant, c5 = P[5].constant;
+    const index = geometry.getIndex(), bpe = index === null ? 1 : index.array.BYTES_PER_ELEMENT;
+    const inst = this._instanceInfo, gi = this._geometryInfo, starts = this._multiDrawStarts, counts = this._multiDrawCounts, ind = this._indirectTexture.image.data;
+    let k = 0;
+    for (let i = 0, l = inst.length; i < l; i++) {
+      const I = inst[i]; if (!I.visible || !I.active) continue;
+      const x = S[i * 4], y = S[i * 4 + 1], z = S[i * 4 + 2], r = -S[i * 4 + 3];
+      if (a0.x * x + a0.y * y + a0.z * z + c0 < r || a1.x * x + a1.y * y + a1.z * z + c1 < r || a2.x * x + a2.y * y + a2.z * z + c2 < r ||
+          a3.x * x + a3.y * y + a3.z * z + c3 < r || a4.x * x + a4.y * y + a4.z * z + c4 < r || a5.x * x + a5.y * y + a5.z * z + c5 < r) continue;
+      const G = gi[I.geometryIndex]; starts[k] = G.start * bpe; counts[k] = G.count; ind[k] = i; k++;
+    }
+    this._indirectTexture.needsUpdate = true; this._multiDrawCount = k; this._visibilityChanged = false;
+  };
 }
 // near / mid / far geometry by distance (cheap: runs a few times a second)
 export function treeLods(cam, near = 90, mid = 320) {
@@ -335,8 +371,10 @@ export function treeLods(cam, near = 90, mid = 320) {
       if (R.allFar) continue; R.allFar = true;
     } else R.allFar = false;
     for (let j = 0; j < R.ids.length; j++) {
-      const id = R.inst[j]; R.bm.getMatrixAt(id, tmp); v.setFromMatrixPosition(tmp);
-      const d = Math.hypot(v.x - cam.x, v.z - cam.z), l = d < near ? 0 : d < mid ? 1 : 2;
+      const id = R.inst[j]; let d;
+      if (R.pos) d = Math.hypot(R.pos[j * 2] - cam.x, R.pos[j * 2 + 1] - cam.z);      // cached positions (fastTreeCull)
+      else { R.bm.getMatrixAt(id, tmp); v.setFromMatrixPosition(tmp); d = Math.hypot(v.x - cam.x, v.z - cam.z); }
+      const l = d < near ? 0 : d < mid ? 1 : 2;
       if (l !== R.lod[j]) { R.lod[j] = l; R.bm.setGeometryIdAt(id, R.sel[j][l]); }
     }
   }
@@ -478,9 +516,9 @@ export function buildGrass(scene, opts) {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
-      Object.assign(sh.uniforms, { uVeg: { value: vegTex }, uCol: { value: colTex }, uH: { value: hTex }, uRect: { value: new THREE.Vector4(...rect) }, uTime: FOL.time, uCam: FOL.cam });
+      Object.assign(sh.uniforms, { uVeg: { value: vegTex }, uCol: { value: colTex }, uH: { value: hTex }, uRect: { value: new THREE.Vector4(...rect) }, uTime: FOL.time, uCam: FOL.cam, uFwd: FOL.fwd });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        uniform sampler2D uVeg, uCol, uH; uniform vec4 uRect; uniform float uTime; uniform vec3 uCam;
+        uniform sampler2D uVeg, uCol, uH; uniform vec4 uRect; uniform float uTime; uniform vec3 uCam; uniform vec3 uFwd;
         attribute vec2 aOff; attribute vec2 bt; varying vec3 vGC; varying float vT; varying float vFl; varying float vCen;
         ${NOISE}${GRASS_CLASSES}`)
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = vec3(0.0, 1.0, 0.0);')
@@ -490,6 +528,13 @@ export function buildGrass(scene, opts) {
           vec2 idx = floor(cell / SP + 0.5);
           float h1 = fhash2(idx), h2 = fhash2(idx + 17.3), h3 = fhash2(idx + 41.9);
           vec2 wp = cell + (vec2(h1, h2) - 0.5) * SP;
+          // early out (Oskar 2026-12-10, performance: the three layers are 1.7 M triangles a frame, each vertex with three
+          // texture reads): blades behind or beside the view, outside the layer's ring or beyond its radius collapse to a
+          // point before any texture is read
+          vec2 dv0 = wp - uCam.xz; float d0 = length(dv0);
+          bool gSkip = d0 > R || (d0 > 3.0 && dot(dv0, uFwd.xy) < uFwd.z * d0)${ring > 0 ? ` || d0 < ${ring}.0 - 3.0` : ring < 0 ? ` || d0 > ${-ring}.0` : ''};
+          vec3 transformed = vec3(uCam.x, -1e4, uCam.z); vGC = vec3(0.0); vT = 0.0; vFl = 0.0; vCen = 0.0;
+          if (!gSkip) {
           vec2 uvm = (wp - uRect.xy) / uRect.zw;
           vec2 uvj = (wp + (vec2(fhash2(idx + 5.1), fhash2(idx + 9.7)) - 0.5) * 1.3 - uRect.xy) / uRect.zw;   // dithered class edges
           float cls = floor(texture2D(uVeg, uvj).r * 255.0 + 0.5);
@@ -509,7 +554,7 @@ export function buildGrass(scene, opts) {
           float wind = (sin(uTime * 1.7 + wp.x * 0.35 + wp.y * 0.2) * 0.6 + sin(uTime * 3.1 + wp.x * 1.3) * 0.25) * bt.y * bt.y * hh * 0.35;
           lp.x += wind; lp.z += wind * 0.4;
           float gy = texture2D(uH, uvm).r - ${lily ? '-0.04' : '0.03'};
-          vec3 transformed = vec3(wp.x, gy, wp.y) + lp;
+          transformed = vec3(wp.x, gy, wp.y) + lp;
           vec3 pc = texture2D(uCol, uvm).rgb;
           vec3 base = cls > 3.5 && cls < 4.5 ? vec3(0.32, 0.26, 0.12) : cls > 1.5 && cls < 3.5 ? vec3(0.17, 0.2, 0.06) : vec3(0.09, 0.17, 0.04);
           float lpc = dot(pc, vec3(0.3, 0.55, 0.15)), lb = dot(base, vec3(0.3, 0.55, 0.15));
@@ -525,6 +570,7 @@ export function buildGrass(scene, opts) {
           ${lily ? 'pc = vec3(0.034, 0.062, 0.022) * (0.85 + 0.3 * h2);' : ''}
           vGC = pc * tc; vT = bt.y; vFl = min(bt.x, 1.0) * step(0.5, on); vCen = step(1.5, bt.x);
           vFl *= ${lily ? '1.0 + step(0.5, h2) * 3.0' : '1.0 + floor(h1 * 4.0)'};                                  // flower colour pick
+          }
         `);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGC; varying float vT; varying float vFl; varying float vCen;')
         .replace('#include <color_fragment>', `#include <color_fragment>

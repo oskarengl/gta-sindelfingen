@@ -72,6 +72,7 @@ function segGrid(lines, C = 25) {
   return near;
 }
 
+const TILE = (m, far = 700) => { m.userData.tile = 1; m.userData.far = far; return m; };   // static: city.html cuts it into tiles, not drawn beyond far metres
 export function buildInfra(env) {
   const { scene, CITY, terrH } = env, I = CITY.infra || {};
   const root = new THREE.Group(); root.name = 'infra'; scene.add(root);
@@ -140,8 +141,9 @@ export function buildInfra(env) {
   }
   sleepers.count = si; sleepers.castShadow = sleepers.receiveShadow = true;
   const railMat = VC(); railMat.polygonOffset = true; railMat.polygonOffsetFactor = -1;
-  for (const g of [ballast, rails, deck, masts]) if (g.p.length) root.add(g.mesh(railMat));
-  root.add(sleepers);
+  // static, city-wide: cut into tiles by city.html (userData.tile; sleepers hidden beyond 250 m: the ballast shows there)
+  for (const g of [ballast, rails, deck, masts]) if (g.p.length) root.add(TILE(g.mesh(railMat), g === masts ? 700 : Infinity));   // track beds and decks show from far
+  root.add(TILE(sleepers, 250));
   for (const wp of wires) root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(wp), wireMat));
   out.stats.railKm = +(RL.reduce((a, L) => a + L.s[L.s.length - 1], 0) / 1000).toFixed(1);
 
@@ -158,7 +160,7 @@ export function buildInfra(env) {
     lampPos.push([px - ux * 0.21, yy + 4.95, pz - uz * 0.21, ux, uz]);
   }
   for (const [x, z] of I.sw || []) { const s = railAt(x, z, 8); if (!s) continue; const yy = s.L.y[s.i]; sigG.box(s.px - s.uz * 1.9, s.pz + s.ux * 1.9, yy, yy + 0.4, s.ux, s.uz, 0.45, 0.25, YEL); }
-  if (sigG.p.length) root.add(sigG.mesh(VC()));
+  if (sigG.p.length) root.add(TILE(sigG.mesh(VC()), 500));
   if (lampPos.length) {
     const lamps = new THREE.InstancedMesh(new THREE.CircleGeometry(0.11, 12), new THREE.MeshBasicMaterial(), lampPos.length);
     lampPos.forEach(([x, y, z, ux, uz], k) => { e.set(0, Math.atan2(-ux, -uz), 0); q.setFromEuler(e); m4.compose(v3.set(x, y, z), q, sc); lamps.setMatrixAt(k, m4); lamps.setColorAt(k, new THREE.Color(0x30ff60)); });
@@ -273,7 +275,7 @@ export function buildInfra(env) {
       root.add(boom); out.barriers.push({ x, z, boom, closed: false, k: 0 });
     }
   }
-  if (lxG.p.length) root.add(lxG.mesh(VC()));
+  if (lxG.p.length) root.add(TILE(lxG.mesh(VC()), 500));
   out.stats.levelCrossings = out.barriers.length / 2;
 
   // ================================================================= traffic lights
@@ -331,8 +333,8 @@ export function buildInfra(env) {
       nsig++;
     }
   }
-  if (lightG.p.length) root.add(lightG.mesh(VC()));
-  if (marks.p.length) { const mm = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); const mm2 = marks.mesh(mm); mm2.castShadow = false; mm2.renderOrder = 14; root.add(mm2); }   // drawn after all ground decals: never covered by paving
+  if (lightG.p.length) root.add(TILE(lightG.mesh(VC())));
+  if (marks.p.length) { const mm = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); const mm2 = marks.mesh(mm); mm2.castShadow = false; mm2.renderOrder = 14; root.add(TILE(mm2, 400)); }   // drawn after all ground decals: never covered by paving
   let lampMesh = null;
   if (lampList.length) {
     lampMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.11, 12), new THREE.MeshBasicMaterial(), lampList.length);
@@ -416,8 +418,8 @@ export function buildInfra(env) {
     for (const dz of [-3.6, 4.1]) for (const s2 of [-1, 1]) g.box(s2 * 1.1, dz, 0, 0.95, 0, 1, 0.48, 0.15, TY);
     const m = g.mesh(VC()); m.position.set(x, y + 0.02, z); m.rotation.y = Math.atan2(ux, uz); root.add(m);
   }
-  if (stopG.p.length) root.add(stopG.mesh(VC()));
-  if (glass.p.length) { const gm = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }); const g2 = glass.mesh(gm); g2.castShadow = false; root.add(g2); }
+  if (stopG.p.length) root.add(TILE(stopG.mesh(VC()), 500));
+  if (glass.p.length) { const gm = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }); const g2 = glass.mesh(gm); g2.castShadow = false; root.add(TILE(g2, 500)); }
   if (signs.length) {
     const sg = new THREE.InstancedMesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshLambertMaterial({ map: sign, side: THREE.DoubleSide }), signs.length);
     signs.forEach(([x, y, z, a], k) => { e.set(0, a, 0); q.setFromEuler(e); m4.compose(v3.set(x, y, z), q, sc); sg.setMatrixAt(k, m4); }); root.add(sg);

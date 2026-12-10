@@ -199,10 +199,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=21';
-import { buildInfra } from './infra.js?v=10';
+import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=23';
+import { buildInfra } from './infra.js?v=12';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=264';
-import { propsTick, addProp } from './props.js?v=6';
+import { propsTick, addProp } from './props.js?v=7';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=14';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -230,7 +230,7 @@ for (const r of CITY.buildings) for (const [x, z] of r.pts) { minX = Math.min(mi
 minX = Math.floor(minX) - 60; minZ = Math.floor(minZ) - 60; maxX = Math.ceil(maxX) + 60; maxZ = Math.ceil(maxZ) + 60;
 
 // ---------------------------------------------------------------- renderer
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });   // laptops with two GPUs: ask for the fast one
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -355,7 +355,8 @@ async function setupLGL() {
   const photoUV = (q, x, z) => [(x - X0 - (q % P.TX) * QW) / QW, 1 - (z - Z0 - Math.floor(q / P.TX) * QH) / QH];
   LGL.photoTop = { mats: photoMats, quadOf, photoUV };                                  // tunnel lids reuse the ground photo
   // the city is split into CELL-sized blocks, so the GPU skips blocks outside the view (and the shadow pass only draws near the car)
-  const CELL = 160, cellOf = (x, z) => clamp(Math.floor((x - X0) / CELL), 0, 99) + clamp(Math.floor((z - Z0) / CELL), 0, 99) * 100;
+  // 320 m (was 160: 2.5x the draw calls; this PC's frame is bound by the CPU cost per draw, Oskar 2026-12-10)
+  const CELL = 320, cellOf = (x, z) => clamp(Math.floor((x - X0) / CELL), 0, 99) + clamp(Math.floor((z - Z0) / CELL), 0, 99) * 100;
   const rangeSphere = (pos, from, to) => {            // bounding sphere of vertices [from, to)
     const b = new THREE.Box3(), v = new THREE.Vector3();
     for (let i = from; i < to; i++) b.expandByPoint(v.fromArray(pos, i * 3));
@@ -383,7 +384,7 @@ async function setupLGL() {
   };
 
   // terrain: one grid per photo tile, 2.5 m steps (5 m in the coarse outer tiles), cut into blocks of SUB x SUB steps
-  const SUB = 64;
+  const SUB = 128;                                    // 320 m blocks at 2.5 m (was 64: 4x the draw calls)
   LGL.terrainMeshes = [];
   for (let q = 0; q < P.TX * P.TY; q++) {
     const STEP = P.mpp && P.mpp[q] > 0.5 ? 5 : 2.5;
@@ -400,20 +401,39 @@ async function setupLGL() {
         nor[k * 3] = -gx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = -gz / l;
         uv[k * 2] = (i0 + i) / nx; uv[k * 2 + 1] = 1 - (j0 + j) / nz;
       }
-      const idx = new Uint32Array(sx * sz * 6); k = 0;
+      const idx = new Uint32Array(sx * sz * 6), hole = new Uint8Array(sx * sz); k = 0;
       for (let j = 0; j < sz; j++) for (let i = 0; i < sx; i++) {
         const a = j * (sx + 1) + i, b = a + 1, c = a + sx + 1, d = c + 1;
         if (GAR.on) { const vx = (ii) => qx + (i0 + ii) * QW / nx, vz = (jj) => qz + (j0 + jj) * QH / nz;   // open garage ramps: no quad with a corner over the cut (its edge vertices keep the natural ground)
-          if (garHole(vx(i + 0.5), vz(j + 0.5)) || garHole(vx(i), vz(j)) || garHole(vx(i + 1), vz(j)) || garHole(vx(i), vz(j + 1)) || garHole(vx(i + 1), vz(j + 1))) continue; }
+          if (garHole(vx(i + 0.5), vz(j + 0.5)) || garHole(vx(i), vz(j)) || garHole(vx(i + 1), vz(j)) || garHole(vx(i), vz(j + 1)) || garHole(vx(i + 1), vz(j + 1))) { hole[j * sx + i] = 1; continue; } }
         idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
       }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      g.setIndex(new THREE.BufferAttribute(k < idx.length ? idx.slice(0, k) : idx, 1));
-      g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, photoMats[q]); m.receiveShadow = true; scene.add(m); LGL.terrainMeshes.push(m);
+      // detail levels (Oskar 2026-12-10, performance: the terrain was 1.2 M of the 3.2 M triangles in a view): every 2nd
+      // and every 4th grid line, sharing the vertices; a 3 m skirt hangs from their borders so no gap opens where a coarse
+      // block meets a finer one. perfTick picks the level by distance (5 m steps beyond 300 m, 10 m beyond 800 m).
+      const nv = (sx + 1) * (sz + 1), border = [];
+      for (let i = 0; i <= sx; i++) border.push([i, 0], [i, sz]); for (let j = 1; j < sz; j++) border.push([0, j], [sx, j]);
+      const P2 = new Float32Array((nv + border.length) * 3), N2 = new Float32Array(P2.length), U2 = new Float32Array((nv + border.length) * 2), skirtOf = new Map();
+      P2.set(pos); N2.set(nor); U2.set(uv);
+      border.forEach(([i, j], e) => { const v = j * (sx + 1) + i, w = nv + e; skirtOf.set(v, w); P2.set([pos[v * 3], pos[v * 3 + 1] - 3, pos[v * 3 + 2]], w * 3); N2.set(nor.subarray(v * 3, v * 3 + 3), w * 3); U2.set(uv.subarray(v * 2, v * 2 + 2), w * 2); });
+      const attrs = { position: new THREE.BufferAttribute(P2, 3), normal: new THREE.BufferAttribute(N2, 3), uv: new THREE.BufferAttribute(U2, 2) };
+      const geoOf = (ix) => { const g = new THREE.BufferGeometry(); for (const a in attrs) g.setAttribute(a, attrs[a]); g.setIndex(new THREE.BufferAttribute(ix, 1)); return g; };
+      const g = geoOf(k < idx.length ? idx.slice(0, k) : idx); g.computeBoundingSphere();
+      const lods = [g];
+      for (const st of [2, 4]) {
+        const cut = (n) => { const o = []; for (let t = 0; t < n; t += st) o.push(t); o.push(n); return o; }, I = cut(sx), J = cut(sz), L = [];
+        for (let b = 0; b < J.length - 1; b++) for (let a = 0; a < I.length - 1; a++) {
+          let h = false; for (let j = J[b]; j < J[b + 1] && !h; j++) for (let i = I[a]; i < I[a + 1]; i++) if (hole[j * sx + i]) { h = true; break; }
+          if (h) continue;
+          const v00 = J[b] * (sx + 1) + I[a], v10 = J[b] * (sx + 1) + I[a + 1], v01 = J[b + 1] * (sx + 1) + I[a], v11 = J[b + 1] * (sx + 1) + I[a + 1];
+          L.push(v00, v01, v10, v10, v01, v11);
+        }
+        const skirt = (u, v) => { const su = skirtOf.get(u), sv = skirtOf.get(v); L.push(u, v, sv, u, sv, su, u, sv, v, u, su, sv); };   // both windings
+        for (let a = 0; a < I.length - 1; a++) { skirt(I[a], I[a + 1]); skirt(sz * (sx + 1) + I[a], sz * (sx + 1) + I[a + 1]); }
+        for (let b = 0; b < J.length - 1; b++) { skirt(J[b] * (sx + 1), J[b + 1] * (sx + 1)); skirt(J[b] * (sx + 1) + sx, J[b + 1] * (sx + 1) + sx); }
+        const gl2 = geoOf(new Uint32Array(L)); gl2.boundingSphere = g.boundingSphere; lods.push(gl2);
+      }
+      const m = new THREE.Mesh(g, photoMats[q]); m.receiveShadow = true; m.userData.lods = lods; m.userData.lod = 0; scene.add(m); LGL.terrainMeshes.push(m);
     }
   }
   // a far ground plane, so the world doesn't end in the void
@@ -1252,7 +1272,7 @@ function buildBarriers() {
   };
   const geo = (A, uv) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(A.uv, 2)); g.computeVertexNormals(); return g; };
   const grp = new THREE.Group(); grp.name = 'barriers';
-  const add = (m, shadow = true) => { m.castShadow = shadow; m.receiveShadow = true; grp.add(m); BAR.m++; };
+  const add = (m, shadow = true) => { m.castShadow = shadow; m.receiveShadow = true; m.userData.tile = 1; m.userData.far = 450; grp.add(m); BAR.m++; };   // static: cut into tiles (perfPass), not drawn beyond 450 m
   if (WALL.p.length) { const wt = tex(128, 128, (g, w, h) => { g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, w, h); let s = 3; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
       for (let row = 0; row < 4; row++) { let x = row % 2 ? -20 : 0; while (x < w) { const bw = 26 + r() * 24, v = 200 + r() * 55; g.fillStyle = `rgb(${v},${v},${v * 0.98})`; g.fillRect(x + 2, row * 32 + 2, bw - 3, 29); x += bw; } } });
     wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(1 / 1.6, 1 / 1.6);
@@ -1270,7 +1290,7 @@ function buildBarriers() {
     const S = POSTS.filter((p) => p[4] === kind); if (!S.length) continue;
     const im = new THREE.InstancedMesh(postGeo, new THREE.MeshLambertMaterial({ color: col }), S.length), M = new THREE.Matrix4();
     S.forEach(([x, y, z, h], i) => { M.makeScale(w, h, w); M.setPosition(x, y - 0.05, z); im.setMatrixAt(i, M); });
-    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); add(im, false);
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); add(im, false); im.userData.far = 260;
   }
   scene.add(grp); BAR.posts = POSTS.length;
 }
@@ -1577,7 +1597,7 @@ function buildStreamBanks() {
   for (const [q, o] of per) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
     g.computeVertexNormals(); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, PT.mats[q]); m.receiveShadow = true; g0.add(m);
+    const m = new THREE.Mesh(g, PT.mats[q]); m.receiveShadow = true; m.userData.tile = 1; g0.add(m);
   }
   scene.add(g0); WX.banks = g0;
 }
@@ -2067,7 +2087,7 @@ function buildBridgeMeshes() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
   const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#2c2b28' }));
-  m.castShadow = true; m.receiveShadow = true; m.name = 'bridges'; scene.add(m); BRIDGES.mesh = m;
+  m.castShadow = true; m.receiveShadow = true; m.name = 'bridges'; m.userData.tile = 1; scene.add(m); BRIDGES.mesh = m;
 }
 const DECALDROP = (window.__decalDrop = {});
 let GROUND_VEG = null;      // class map + rect, so ground decals can step aside where the green map says lawn or trees
@@ -2855,7 +2875,7 @@ function buildFacades() {
   const t0 = performance.now();
   const { polys } = wallPolys(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
   const pos = LGL.wallGeo.attributes.position.array, list = LGL.list, kinds = LGL.kinds, street = streetRaster();
-  const X0 = CM.EMIN - CM.E0, Z0 = CM.N0 - CM.NMAX, CELL = 160;
+  const X0 = CM.EMIN - CM.E0, Z0 = CM.N0 - CM.NMAX, CELL = 320;           // facade blocks (was 160: draw calls)
   const blocks = new Map();
   const block = (x, z) => {
     const k = clamp(Math.floor((x - X0) / CELL), 0, 99) + clamp(Math.floor((z - Z0) / CELL), 0, 99) * 100;
@@ -7634,7 +7654,7 @@ function removePed(p) { scene.remove(p.mesh); peds.splice(peds.indexOf(p), 1); }
 function animateWalker(mesh, phase, moving, down, air = 0, dt = 0, run = false, gy = 0) {
   setAnim(mesh, down ? 'die' : moving ? (run ? 'sprint' : 'walk') : 'idle');
   mesh.position.y = gy + air;
-  mesh.userData.mixer.update(dt);
+  if (!mesh.userData.perfHid) mesh.userData.mixer.update(dt);                   // far away (perfTick): not drawn, not animated
 }
 function pedGround(p, force) {
   if (!REAL) { p.gy = 0; p.gyUnknown = false; return; }
@@ -8185,9 +8205,12 @@ function updateAttrib() {
 }
 let shownTileErr = false, tileFrame = 0;
 // foliage: wind time, the grass field follows the camera, tree and bush detail by distance a few times a second
+const _fwdV = new THREE.Vector3();
 function foliageTick(t, force) {
   if (!FOL.trees.length) return;
   FOL.time.value = t / 1000; FOL.cam.value.copy(camera.position);
+  { const v = camera.getWorldDirection(_fwdV), hl = Math.hypot(v.x, v.z), half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);   // grass: skip blades outside the view
+    FOL.fwd.value.set(v.x / (hl || 1), v.z / (hl || 1), PERF.on && hl > 0.8 ? Math.cos(Math.min(Math.PI, half + 0.35)) : -2); }
   if (force || t - FOL.lodT > 300) { FOL.lodT = t; treeLods(camera.position); bushLods(camera.position); CEM.lod(camera.position); }
 }
 // FPS counter (Oskar 2026-12-08: performance must be watched): frames per second over the last half second, the worst
@@ -8241,6 +8264,182 @@ function batchAll() {
   for (const o of [...scene.children]) if (o.userData.batch && !o.userData.batched) { o.userData.batched = true; batchGroup(o); BATCH.units++; }
   BATCH.ms += performance.now() - t;
 }
+// ---- frame cost (Oskar 2026-12-10: "another major effort in making it run faster", measure fps before and after).
+// Fixed benchmark (scratchpad bench.js: 8 views at 1280x720, pixel ratio 1, GPU picked by its LUID): this PC's Intel
+// UHD 630 took 134 ms GPU and 130 ms CPU a frame for 2150 draws and 6.4 M triangles, and almost as long at 320x180:
+// the frame was bound by the CPU work in renderer.render, not by pixels. Profile: per-tree culling twice a frame 17 %
+// (now foliage.js fastTreeCull), the shadow pass 18 %, matrices of 24 700 objects 10 %; plus city-wide meshes nothing
+// could cull (54 000 railway sleepers, rails, barriers, bridges: 1.3 M triangles, drawn twice).
+//   tiles:   meshes marked userData.tile are cut into 400 m tiles (culled by the view and by the shadow box) and hidden
+//            beyond userData.far metres;
+//   freeze:  objects whose transform stayed the same over two scans 1.5 s apart stop recomputing their matrix; a check
+//            before every frame unfreezes any that moved since, so nothing is ever drawn out of place;
+//   shadows: the shadow map is redrawn every second frame (moving shadows lag one frame);
+//   actors:  cars and people further than 260 m are hidden and skip their matrices, props (chairs, bins) beyond 200 m;
+//   terrain: coarser grids with distance (see the terrain builder);
+//   grass:   blades outside the view skip their texture reads (foliage.js buildGrass);
+//   merge:   static buildings are merged per 160 m cell and material (cellMerge).
+// ?noperf = all of it off.
+const PERF = (window.__perf = { on: !QS.has('noperf'), props: [], orig: [], merged: [], mergedFrom: 0, tiles: [], split: 0, made: 0, frozen: [], sig: [], cand: new Map(), unfrozen: 0, hidden: 0, t: 0, f: 0 });
+if (PERF.on) { scene.matrixAutoUpdate = false; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
+function tileSplit(o, cell = 400) {
+  const g = o.geometry; if (!g || !g.attributes.position || Array.isArray(o.material) || g.morphAttributes.position || g.drawRange.start) return 0;
+  o.updateMatrixWorld(true);
+  const W = o.matrixWorld, v = new THREE.Vector3(), cells = new Map(), key = (x, z) => Math.floor(x / cell) * 8192 + Math.floor(z / cell), parts = [];
+  if (o.isInstancedMesh) {
+    if (Object.values(g.attributes).some((a) => a.isInstancedBufferAttribute)) return 0;
+    const M = new THREE.Matrix4(), C = new THREE.Color();
+    for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); v.setFromMatrixPosition(M).applyMatrix4(W); const k = key(v.x, v.z); let L = cells.get(k); if (!L) cells.set(k, (L = [])); L.push(i); }
+    if (cells.size < 2) return 0;
+    for (const ids of cells.values()) {
+      const m = new THREE.InstancedMesh(g, o.material, ids.length);
+      ids.forEach((i, j) => { o.getMatrixAt(i, M); m.setMatrixAt(j, M); if (o.instanceColor) { o.getColorAt(i, C); m.setColorAt(j, C); } });
+      m.computeBoundingSphere(); parts.push(m);
+    }
+  } else {
+    const P = g.attributes.position, I = g.index, n = Math.floor(Math.min(I ? I.count : P.count, g.drawRange.count) / 3), at = (k) => (I ? I.getX(k) : k);
+    for (let t = 0; t < n; t++) {
+      const a = at(t * 3), b = at(t * 3 + 1), c = at(t * 3 + 2);
+      v.set((P.getX(a) + P.getX(b) + P.getX(c)) / 3, (P.getY(a) + P.getY(b) + P.getY(c)) / 3, (P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3).applyMatrix4(W);
+      const k = key(v.x, v.z); let L = cells.get(k); if (!L) cells.set(k, (L = [])); L.push(a, b, c);
+    }
+    if (cells.size < 2) return 0;
+    for (const L of cells.values()) {                    // the tiles share the original vertex buffers: only a new index each
+      const ng = new THREE.BufferGeometry(); for (const k in g.attributes) ng.setAttribute(k, g.attributes[k]);
+      ng.setIndex(new THREE.BufferAttribute(P.count > 65535 ? new Uint32Array(L) : new Uint16Array(L), 1));
+      const bb = new THREE.Box3(); for (const k of L) bb.expandByPoint(v.fromBufferAttribute(P, k));
+      ng.boundingBox = bb; ng.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); parts.push(new THREE.Mesh(ng, o.material));
+    }
+  }
+  const par = o.parent, far = o.userData.far ?? Infinity;
+  for (const m of parts) {
+    m.name = o.name; m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder; m.frustumCulled = o.frustumCulled; m.visible = o.visible;
+    m.customDepthMaterial = o.customDepthMaterial; m.customDistanceMaterial = o.customDistanceMaterial; m.layers.mask = o.layers.mask; m.onBeforeRender = o.onBeforeRender;
+    m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); m.userData = { ...o.userData, tile: 0, tiled: 1 };
+    par.add(m); m.updateMatrixWorld(true);
+    const bs = (m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere).clone().applyMatrix4(m.matrixWorld);
+    PERF.tiles.push({ m, x: bs.center.x, z: bs.center.z, r: bs.radius, far, on: true });
+  }
+  par.remove(o); PERF.orig.push({ o, par, parts });
+  PERF.split++; PERF.made += parts.length; return parts.length;
+}
+// objects that kept their transform since the last scan stop recomputing their matrix (cars, people, the player, the
+// mission markers and the sun are never frozen; anything caught moving later is never frozen again)
+function freezeScan() {
+  const dyn = new Set([arrow, markerGroup, sun, sun.target]); for (const c of cars) dyn.add(c.mesh); for (const p of peds) dyn.add(p.mesh); if (player.mesh) dyn.add(player.mesh);
+  const seen = new Map(), F = [], S = [];
+  for (let i = 0; i < PERF.frozen.length; i++) { const o = PERF.frozen[i]; if (o && o.parent) { F.push(o); for (let k = 0; k < 10; k++) S.push(PERF.sig[i * 10 + k]); } }
+  PERF.frozen = F; PERF.sig = S;
+  const visit = (o) => {
+    if (dyn.has(o)) return;
+    if (o.matrixAutoUpdate && !o.isBone && !o.userData.moves) {
+      const p = o.position, q = o.quaternion, s = o.scale, w = PERF.cand.get(o);
+      if (w && w[0] === p.x && w[1] === p.y && w[2] === p.z && w[3] === q.x && w[4] === q.y && w[5] === q.z && w[6] === q.w && w[7] === s.x && w[8] === s.y && w[9] === s.z) {
+        o.updateMatrix(); o.matrixAutoUpdate = false; F.push(o); S.push(...w);
+      } else seen.set(o, [p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z]);
+    }
+    for (const c of o.children) visit(c);
+  };
+  for (const c of scene.children) visit(c);
+  PERF.cand = seen;
+}
+// before every frame: a frozen object that was moved gets its automatic matrix back at once
+function perfWatch() {
+  const F = PERF.frozen, S = PERF.sig;
+  for (let i = 0, n = F.length; i < n; i++) {
+    const o = F[i]; if (!o) continue; const p = o.position, q = o.quaternion, s = o.scale, k = i * 10;
+    if (p.x !== S[k] || p.y !== S[k + 1] || p.z !== S[k + 2] || q.x !== S[k + 3] || q.y !== S[k + 4] || q.z !== S[k + 5] || q.w !== S[k + 6] || s.x !== S[k + 7] || s.y !== S[k + 8] || s.z !== S[k + 9]) {
+      o.matrixAutoUpdate = true; o.userData.moves = 1; F[i] = null; PERF.unfrozen++; }
+  }
+}
+// switch everything off and on again in a running game, for A/B measurements under the same load (__perf.set(false))
+PERF.set = (on) => {
+  if (on === PERF.on) return on; PERF.on = on;
+  for (const R of PERF.orig) { if (on) { R.par.remove(R.o); for (const m of R.parts) R.par.add(m); } else { for (const m of R.parts) R.par.remove(m); R.par.add(R.o); } }
+  for (const T of PERF.tiles) if (!on && !T.on) { T.on = true; T.m.visible = true; }
+  if (!on) for (const m of LGL.terrainMeshes) if (m.userData.lods) { m.userData.lod = 0; m.geometry = m.userData.lods[0]; }
+  if (!on) for (const o of PERF.props) if (o.userData.perfHid) { o.visible = true; o.userData.perfHid = 0; }
+  for (const R of PERF.merged) { if (on) { for (const [o, par] of R.parts) par.remove(o); scene.add(R.mesh); } else { scene.remove(R.mesh); for (const [o, par] of R.parts) par.add(o); } }
+  for (const info of FOL.trees) if (info.fastCull) { if (on) info.bm.onBeforeRender = info.fastCull; else delete info.bm.onBeforeRender; }
+  for (const o of PERF.frozen) if (o) { if (on) { o.updateMatrix(); o.matrixAutoUpdate = false; } else o.matrixAutoUpdate = true; }
+  scene.matrixAutoUpdate = !on; renderer.shadowMap.autoUpdate = !on; renderer.shadowMap.needsUpdate = true;
+  if (!on) for (const m of [...cars.map((c) => c.mesh), ...peds.map((p) => p.mesh)]) if (m.userData.perfHid) { m.visible = true; m.matrixWorldAutoUpdate = true; m.userData.perfHid = 0; }
+  PERF.t = 0; return on;
+};
+// static buildings merged across buildings: after batching every restyled building, shop front and landmark is still
+// 2-4 draws of its own (500 draws in a view). Once a unit and its meshes are frozen (they never moved), its meshes join
+// one mesh per 160 m cell and material. Units marked movable (props.js: chairs, bins) and anything that moved stay out.
+const _fnId = new Map();
+function matKey(m) {
+  if (m.map || m.alphaMap || m.emissiveMap || m.normalMap || m.userData.live || !m.vertexColors) return m.uuid;
+  const fid = (f) => { if (!f) return 0; if (!_fnId.has(f)) _fnId.set(f, _fnId.size + 1); return _fnId.get(f); };
+  return [m.type, m.side, m.transparent, m.opacity, m.flatShading, m.emissive ? m.emissive.getHex() : 0, m.emissiveIntensity, m.roughness, m.metalness, m.depthWrite, m.depthTest,
+    m.alphaTest, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.fog, m.color ? m.color.getHex() : 0, m.shininess, m.specular ? m.specular.getHex() : 0, fid(m.onBeforeCompile), m.customProgramCacheKey ? m.customProgramCacheKey() : ''].join('|');
+}
+function cellMerge() {
+  // units: batched buildings, anonymous static groups (half-timbered houses, bollard rows) and loose static meshes (road
+  // and path surfaces); a unit joins once nothing in it is still waiting to be frozen (parts that move stay apart)
+  const skip = new Set(); for (const k in LGL) { const v = LGL[k]; if (Array.isArray(v)) for (const o of v) if (o && o.isObject3D) skip.add(o); }
+  for (const B of FAC.blocks) { for (const o of B.near) skip.add(o); if (B.bands) skip.add(B.bands); }
+  const units = [];
+  for (const o of scene.children) {
+    if (o.userData.cmerged || skip.has(o) || o.userData.movable || o.userData.moves || o.matrixAutoUpdate || o.userData.tiled || o.userData.wheels || o.userData.hero || o.userData.lods) continue;
+    if (!(o.userData.batched || (!o.name && o.isGroup) || (!o.name && o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh))) continue;
+    let ok = true; o.traverse((x) => { if (x.isLight || x.isSkinnedMesh || x.isBone || x.isCamera || (x.matrixAutoUpdate && !x.userData.moves)) ok = false; });
+    if (ok) units.push(o);
+  }
+  if (!units.length) return;
+  const buckets = new Map(), v = new THREE.Vector3(), C = 160;
+  for (const u of units) {
+    u.userData.cmerged = 1;
+    u.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.visible || o.matrixAutoUpdate || o.userData.moves || Array.isArray(o.material)) return;
+      const g = o.geometry, m = o.material; if (!g.attributes.position || g.morphAttributes.position || g.drawRange.start || g.drawRange.count !== Infinity || m.userData.live) return;
+      if (Object.values(g.attributes).some((at) => at.usage !== THREE.StaticDrawUsage || at.isInterleavedBufferAttribute) || (g.index && g.index.usage !== THREE.StaticDrawUsage)) return;   // updated later: keep
+      for (let p = o.parent; p && p !== u; p = p.parent) if (!p.visible || p.userData.noBatch || p.matrixAutoUpdate) return;
+      if (o.userData.noBatch || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
+      if (!g.boundingSphere) g.computeBoundingSphere(); v.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
+      const key = Math.floor(v.x / C) + ',' + Math.floor(v.z / C) + '|' + matKey(m) + '|' + (+o.castShadow) + (+o.receiveShadow) + '|' + o.renderOrder + '|' + Object.keys(g.attributes).sort().map((k) => k + g.attributes[k].itemSize + g.attributes[k].array.constructor.name + (+g.attributes[k].normalized)).join(',') + '|' + (g.index ? 1 : 0) + (o.frustumCulled ? 1 : 0) + (o.customDepthMaterial ? o.customDepthMaterial.uuid : '');
+      let B = buckets.get(key); if (!B) buckets.set(key, (B = [])); B.push(o);
+    });
+  }
+  for (const L of buckets.values()) {
+    if (L.length < 2) continue;
+    const geos = L.map((o) => { const g = o.geometry.clone(); g.morphAttributes = {}; g.applyMatrix4(o.matrixWorld); return g; });
+    const merged = mergeGeometries(geos, false); for (const g of geos) g.dispose(); if (!merged) continue;
+    merged.computeBoundingSphere();
+    const o0 = L[0], mesh = new THREE.Mesh(merged, o0.material); mesh.castShadow = o0.castShadow; mesh.receiveShadow = o0.receiveShadow; mesh.renderOrder = o0.renderOrder; mesh.frustumCulled = o0.frustumCulled; mesh.customDepthMaterial = o0.customDepthMaterial; mesh.name = 'cellMerged';
+    mesh.matrixAutoUpdate = false; scene.add(mesh); mesh.updateMatrixWorld(true);
+    const R = { mesh, parts: L.map((o) => [o, o.parent]) }; for (const [o, par] of R.parts) { par.remove(o); o.geometry.dispose(); }   // the GPU copies go; uploaded again only if __perf.set(false)
+    PERF.merged.push(R); PERF.mergedFrom += L.length;
+  }
+}
+function perfPass() {                                   // every 1.5 s (with batchAll): new tiles, new frozen objects
+  if (!PERF.on) return;
+  const marked = []; scene.traverse((o) => { if (o.isMesh && o.userData.tile && !o.userData.tiled) marked.push(o); });
+  for (const o of marked) { o.userData.tiled = 1; if (!tileSplit(o, o.userData.cell || 400) && o.userData.far) { o.updateMatrixWorld(true); const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const bs = (o.isInstancedMesh ? (o.boundingSphere || (o.computeBoundingSphere(), o.boundingSphere)) : g.boundingSphere).clone().applyMatrix4(o.matrixWorld); PERF.tiles.push({ m: o, x: bs.center.x, z: bs.center.z, r: bs.radius, far: o.userData.far, on: true }); } }
+  freezeScan(); cellMerge();
+  PERF.props = scene.children.filter((o) => o.userData.movable);
+}
+function perfTick(t) {                                  // before every frame
+  if (!PERF.on) return;
+  PERF.f++; renderer.shadowMap.needsUpdate = PERF.f % 2 === 0 || !!window.__cam;
+  perfWatch();
+  if (t - PERF.t < 250) return; PERF.t = t;
+  const cx = camera.position.x, cz = camera.position.z;
+  for (const T of PERF.tiles) if (T.far < Infinity) { const on = Math.hypot(T.x - cx, T.z - cz) - T.r < T.far; if (on !== T.on) { T.on = on; T.m.visible = on; } }
+  for (const m of LGL.terrainMeshes) { const L = m.userData.lods; if (!L) continue; const bs = L[0].boundingSphere, d = Math.hypot(bs.center.x - cx, bs.center.z - cz) - bs.radius, l = d < 300 ? 0 : d < 800 ? 1 : 2;
+    if (l !== m.userData.lod) { m.userData.lod = l; m.geometry = L[l]; } }
+  let h = 0;
+  const far = (m) => { const d = Math.hypot(m.position.x - cx, m.position.z - cz);
+    if (d > 260 && !window.__cam) { if (m.visible) { m.visible = false; m.matrixWorldAutoUpdate = false; m.userData.perfHid = 1; } if (m.userData.perfHid) h++; }
+    else if (m.userData.perfHid) { m.visible = true; m.matrixWorldAutoUpdate = true; m.userData.perfHid = 0; } };
+  for (const c of cars) if (c.driver !== 'player') far(c.mesh);
+  for (const p of peds) far(p.mesh);
+  PERF.hidden = h;
+  for (const o of PERF.props) { const on = Math.hypot(o.position.x - cx, o.position.z - cz) < 200 || !!window.__cam;   // chairs, bins, parasols: 1-3 draws each
+    if (on !== !o.userData.perfHid) { o.visible = on; o.userData.perfHid = on ? 0 : 1; } }
+}
 const FPS = { n: 0, t0: 0, worst: 0, cpu: 0, log: [], el: null,
   // ms per frame of each part of frame(), smoothed (window.__prof; also PR.mark inside update for its parts)
   prof: (window.__prof = { acc: {}, last: 0, mark(k, from) { const n = performance.now(); this.acc[k] = (this.acc[k] || 0) * 0.95 + (n - (from ?? this.last)) * 0.05; this.last = n; } }) };
@@ -8278,11 +8477,12 @@ function frame(t) {
     const [cx, , cz] = window.__cam.p; camera.position.set(...window.__cam.p); camera.lookAt(...window.__cam.t); camera.updateMatrixWorld();
     sun.position.copy(SUN_OFF).add(new THREE.Vector3(cx, 0, cz)); sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); }
   const PR = FPS.prof; PR.mark('update', t0);
-  foliageTick(t); PR.mark('foliage'); deferTick(); if (t - (BATCH.t || 0) > 1500) { BATCH.t = t; batchAll(); } PR.mark('defer');   // deferred restyles, late shop props
+  foliageTick(t); PR.mark('foliage'); deferTick(); if (t - (BATCH.t || 0) > 1500) { BATCH.t = t; batchAll(); perfPass(); } PR.mark('defer');   // deferred restyles, late shop props
   if (INFRA) { INFRA.tick(Math.min(0.05, dt), t / 1000); if (started) trainPush(); } PR.mark('infra');
   FIRE.tick(t / 1000); WASH.tick(Math.min(0.05, dt));
   waterTick(Math.min(0.05, dt), t / 1000); PR.mark('water'); streamTick(t); PR.mark('streams'); shopsTick(t); PR.mark('shops');
   if (FAC.on) facadeTick(); PR.mark('facades');
+  perfTick(t); PR.mark('perf');
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
     gMaskOnU.value = 0;
     for (const r of LGL.wallMeshes) r.visible = false; for (const r of LGL.roofMeshes) r.visible = false;
