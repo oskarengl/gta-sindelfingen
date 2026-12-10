@@ -196,7 +196,7 @@ def speakers_corner():
     black = M('sc_black', '#24272a', 0.45)
     pil = M('sc_pil', '#86898c', 0.7)
     pass
-    R, H = 2.7, 0.2
+    R, H = 2.7, 0.32
     for name, mat, a0 in (('disc_l', light, 90), ('disc_d', black, -90)):
         bm = bmesh.new()
         c = bm.verts.new((0, 0, 0)); c2 = bm.verts.new((0, 0, H))
@@ -207,7 +207,7 @@ def speakers_corner():
         for i in range(14): bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
         bm.faces.new((lo[14], c, c2, hi[14])); bm.faces.new((c, lo[0], hi[0], c2))
         _solid(bm); obj_from_bm(name, bm, mat)
-    limb('stump', (0.0, 2.0, H), (0.0, 2.0, H + 1.0), 0.5, 0.5, pil, 6, caps=False)
+    limb('stump', (0.0, 2.0, H), (0.0, 2.0, H + 1.3), 0.55, 0.55, pil, 6, caps=False)
     return [((0, -6.5, 3.0), (0, 0, 0.5)), ((5.0, 3.0, 3.0), (0, 0, 0.5))]
 
 
@@ -297,18 +297,18 @@ def ballspieler():
              shL=(-0.45, 0, z0 + 1.52), shR=(-0.2, 0, z0 + 1.52), elL=(-0.62, 0.0, z0 + 1.95), haL=(-0.62, 0.0, z0 + 2.4),
              elR=(-0.12, 0, z0 + 1.9), haR=(0.08, 0.0, z0 + 2.3),
              hipL=(-0.4, 0, z0 + 0.95), hipR=(-0.28, 0, z0 + 0.95), knL=(-0.38, 0.0, z0 + 0.5), knR=(-0.15, -0.25, z0 + 0.75), ftL=(-0.4, 0, z0 + 0.04), ftR=(-0.05, -0.1, z0 + 0.55))
-    figure('pa', A, bronze, None, 1.25)
+    figure('pa', A, bronze, None, 1.6)
     Bq = dict(pelvis=(0.5, 0.1, z0 + 0.95), chest=(0.5, 0.1, z0 + 1.45), neck=(0.5, 0.1, z0 + 1.6), head=(0.5, 0.1, z0 + 1.74),
               shL=(0.38, 0.1, z0 + 1.52), shR=(0.62, 0.1, z0 + 1.52), elL=(0.2, 0.1, z0 + 1.95), haL=(0.05, 0.1, z0 + 2.35),
               elR=(0.72, 0.1, z0 + 1.95), haR=(0.7, 0.1, z0 + 2.4),
               hipL=(0.43, 0.1, z0 + 0.95), hipR=(0.58, 0.1, z0 + 0.95), knL=(0.38, 0.05, z0 + 0.5), knR=(0.62, 0.1, z0 + 0.5), ftL=(0.3, 0.1, z0 + 0.04), ftR=(0.65, 0.1, z0 + 0.04))
-    figure('pb', Bq, bronze, None, 1.25)
+    figure('pb', Bq, bronze, None, 1.6)
     top0 = z0 + 1.5
     T = dict(pelvis=(-0.05, 0.05, top0 + 0.95), chest=(-0.05, 0.05, top0 + 1.45), neck=(-0.05, 0.05, top0 + 1.6), head=(-0.05, 0.05, top0 + 1.74),
              shL=(-0.18, 0.05, top0 + 1.52), shR=(0.08, 0.05, top0 + 1.52), elL=(-0.3, 0.05, top0 + 1.85), haL=(-0.35, 0.05, top0 + 2.2),
              elR=(0.08, 0.05, top0 + 2.0), haR=(0.05, 0.05, top0 + 2.45),
              hipL=(-0.1, 0.05, top0 + 0.95), hipR=(0.04, 0.05, top0 + 0.95), knL=(-0.2, -0.05, top0 + 0.5), knR=(0.28, 0.12, top0 + 0.6), ftL=(-0.24, 0.05, top0 + 0.05), ftR=(0.4, 0.1, top0 + 0.12))
-    figure('pc', T, bronze, None, 1.25)
+    figure('pc', T, bronze, None, 1.6)
     blob('ball_top', (0.05, 0.05, top0 + 2.62), (0.17, 0.17, 0.17), bronze, amp=0.0, sub=1)
     blob('ball_low', (-0.5, -0.4, z0 + 0.2), (0.2, 0.2, 0.2), bronze, amp=0.0, sub=1)
     return [((0.0, -9.0, 3.0), (0, 0, 2.6)), ((6.5, 4.0, 3.5), (0, 0, 2.6))]
@@ -337,19 +337,22 @@ def flamingo():
     rock = M('fl_rock', '#5d5a52', 0.95)
     blob('rock', (0, 0, 0.15), (1.1, 0.7, 0.3), rock, amp=0.2, seed=3.0, sub=2)
     blob('rock_base', (0, 0, -0.55), (0.7, 0.5, 0.7), rock, amp=0.15, seed=4.0, sub=1)
-    # flamingo: long legs, S neck, small head with a hooked beak
-    limb('fl_leg', (0.0, 0.0, 0.3), (0.05, 0.0, 1.05), 0.03, 0.025, br, 6)
-    blob('fl_body', (0.05, 0.0, 1.2), (0.32, 0.17, 0.15), br, amp=0.05, sub=1, rot=0.0)
-    for i, (a, b) in enumerate([((0.25, 0, 1.28), (0.34, 0, 1.55)), ((0.34, 0, 1.55), (0.28, 0, 1.85)), ((0.28, 0, 1.85), (0.34, 0, 2.05))]):
-        limb(f'fl_neck{i}', a, b, 0.035, 0.03, br, 6)
-    blob('fl_head', (0.38, 0, 2.08), (0.06, 0.05, 0.05), br, amp=0.0, sub=1)
-    limb('fl_beak', (0.42, 0, 2.07), (0.5, 0, 2.0), 0.03, 0.012, br, 5)
+    # flamingo: long legs, S neck, small head with a hooked beak, one raised wing
+    limb('fl_leg', (0.0, 0.0, 0.3), (0.05, 0.0, 1.05), 0.06, 0.05, br, 6)
+    blob('fl_body', (0.05, 0.0, 1.25), (0.42, 0.24, 0.22), br, amp=0.05, sub=1, rot=0.0)
+    blob('fl_wing', (-0.05, -0.2, 1.45), (0.4, 0.07, 0.3), br, amp=0.04, sub=1, rot=0.0)
+    blob('fl_tail', (-0.4, 0.0, 1.2), (0.25, 0.1, 0.07), br, amp=0.03, sub=1)
+    for i, (a_, b_) in enumerate([((0.3, 0, 1.3), (0.42, 0, 1.6)), ((0.42, 0, 1.6), (0.34, 0, 1.9)), ((0.34, 0, 1.9), (0.42, 0, 2.15))]):
+        limb(f'fl_neck{i}', a_, b_, 0.075, 0.065, br, 6)
+    blob('fl_head', (0.46, 0, 2.2), (0.11, 0.08, 0.08), br, amp=0.0, sub=1)
+    limb('fl_beak', (0.52, 0, 2.18), (0.68, 0, 2.06), 0.06, 0.02, br, 5)
     # pelican (lower, with the big pouch beak)
-    limb('pe_leg', (-0.35, 0.1, 0.3), (-0.35, 0.1, 0.55), 0.04, 0.035, br, 6)
-    blob('pe_body', (-0.38, 0.1, 0.8), (0.34, 0.2, 0.25), br, amp=0.05, sub=1)
-    limb('pe_neck', (-0.1, 0.1, 0.88), (0.0, 0.1, 1.12), 0.07, 0.05, br, 6)
-    blob('pe_head', (0.04, 0.1, 1.2), (0.09, 0.07, 0.08), br, amp=0.0, sub=1)
-    limb('pe_beak', (0.1, 0.1, 1.18), (0.45, 0.1, 1.05), 0.05, 0.02, br, 6)
+    limb('pe_leg', (-0.45, 0.2, 0.3), (-0.45, 0.2, 0.6), 0.08, 0.07, br, 6)
+    blob('pe_body', (-0.48, 0.2, 0.9), (0.46, 0.28, 0.32), br, amp=0.05, sub=1)
+    blob('pe_wing', (-0.5, 0.0, 0.98), (0.4, 0.07, 0.26), br, amp=0.04, sub=1)
+    limb('pe_neck', (-0.15, 0.2, 0.98), (0.0, 0.2, 1.28), 0.12, 0.09, br, 6)
+    blob('pe_head', (0.05, 0.2, 1.36), (0.14, 0.1, 0.11), br, amp=0.0, sub=1)
+    limb('pe_beak', (0.14, 0.2, 1.33), (0.62, 0.2, 1.15), 0.09, 0.03, br, 6)
     for ob in bpy.data.objects:
         if ob.type == 'MESH':
             ob.scale = (1.7, 1.7, 1.7); ob.location = ob.location * 1.7
