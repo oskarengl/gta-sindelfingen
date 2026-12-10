@@ -135,24 +135,24 @@ def finish(name, views, only, nopreview):
 def meteorit():
     """Adochi, "Meteorit" (1985), Marktplatz: a rounded, knotted grey limestone boulder with relief and small holes on a rough sandstone slab."""
     sand = M('met_sand', '#8f8b82', 0.98)
-    stone = M('met_stone', '#5c636b', 0.9)
+    stone = M('met_stone', '#6b737b', 0.9)
     dark = M('met_dark', '#4b4e52', 0.9)
-    slab_poly('slab', [(-1.15, -0.8), (0.25, -0.95), (1.15, -0.55), (1.2, 0.6), (-0.2, 0.9), (-1.1, 0.7)], 0, 0.45, sand)
+    blob('slab', (0.0, 0.0, 0.12), (1.45, 1.05, 0.16), M('met_sand', '#a59d8e', 0.98), amp=0.12, seed=4.0, sub=2)
     pass
-    blob('rock', (0.0, 0.0, 0.95), (1.0, 0.75, 0.68), stone, amp=0.42, seed=2.0, sub=2, rot=0.35)
-    blob('knot3', (0.1, -0.55, 0.75), (0.45, 0.35, 0.35), stone, amp=0.3, seed=9.0, sub=1)
-    blob('knot4', (-0.2, 0.45, 0.6), (0.4, 0.3, 0.3), stone, amp=0.3, seed=11.0, sub=1)
-    blob('knot', (-0.55, -0.15, 0.62), (0.4, 0.3, 0.3), stone, amp=0.25, seed=5.0, sub=1)
-    blob('knot2', (0.55, 0.25, 0.7), (0.38, 0.3, 0.3), stone, amp=0.25, seed=7.0, sub=1)
-    for i, (x, y, z) in enumerate([(-0.45, -0.5, 0.95), (0.0, -0.45, 1.05), (0.4, -0.55, 0.78), (-0.1, 0.1, 1.28), (0.3, 0.0, 1.2), (-0.75, 0.0, 0.8)]):
+    blob('rock', (0.0, 0.0, 0.8), (1.0, 0.75, 0.68), stone, amp=0.42, seed=2.0, sub=2, rot=0.35)
+    blob('knot3', (0.1, -0.55, 0.60), (0.45, 0.35, 0.35), stone, amp=0.3, seed=9.0, sub=1)
+    blob('knot4', (-0.2, 0.45, 0.45), (0.4, 0.3, 0.3), stone, amp=0.3, seed=11.0, sub=1)
+    blob('knot', (-0.55, -0.15, 0.47), (0.4, 0.3, 0.3), stone, amp=0.25, seed=5.0, sub=1)
+    blob('knot2', (0.55, 0.25, 0.55), (0.38, 0.3, 0.3), stone, amp=0.25, seed=7.0, sub=1)
+    for i, (x, y, z) in enumerate([(-0.45, -0.5, 0.95), (0.0, -0.45, 0.90), (0.4, -0.55, 0.78), (-0.1, 0.1, 1.13), (0.3, 0.0, 1.2), (-0.75, 0.0, 0.8)]):
         blob(f'hole{i}', (x, y, z), (0.08, 0.08, 0.04), dark, amp=0.1, sub=1)
     return [((2.6, -3.2, 1.9), (0, 0, 0.7)), ((-3.2, 1.0, 1.6), (0, 0, 0.6))]
 
 
 def brunnenszene():
     """Martin Kirstein, "Brunnenszene" (1989?), bronze: a woman with a jug and a boy reaching for it, on a patch of small granite setts, in front of the Altes Rathaus."""
-    bronze = M('bs_bronze', '#4a3b2b', 0.55, 0.3)
-    patina = M('bs_patina', '#4f6150', 0.6, 0.2)
+    bronze = M('bs_bronze', '#363830', 0.55, 0.3)
+    patina = M('bs_patina', '#3f5446', 0.6, 0.2)
     setts = M('bs_setts', '#8a8f93', 0.95)
     pass
     slab_poly('setts', [(-1.15, -0.5), (1.15, -0.55), (1.2, 0.45), (-1.1, 0.5)], 0.05, 0.08, setts)
@@ -183,10 +183,10 @@ def harlekin():
     for i in range(len(path2) - 1): limb(f'tubeb{i}', path2[i], path2[i + 1], 0.18, 0.18, steel, 10)
     path3 = [(0.2, 0.8, 0.1), (0.2, 0.2, 1.4), (0.8, 0.0, 2.2), (1.0, -0.4, 3.0), (0.5, -0.7, 3.5)]
     for i in range(len(path3) - 1): limb(f'tubec{i}', path3[i], path3[i + 1], 0.17, 0.17, steel, 10)
-    green = M('hk_bench', '#8ccc2e', 0.7)
-    for k, (bx, by, rz) in enumerate(((-3.4, -0.6, 0.2), (-6.0, 0.8, -0.3))):
-        tilted_box(f'bench{k}a', (bx - 0.45, by, 0.35), (0.9, 0.7, 0.3), 0, 0.5, rz, green)
-        tilted_box(f'bench{k}b', (bx + 0.45, by, 0.35), (0.9, 0.7, 0.3), 0, -0.5, rz, green)
+    green = M('hk_bench', '#a6e03a', 0.7)
+    for k, (bx, by, rz) in enumerate(((-2.8, -0.8, 0.2), (-4.9, 0.6, -0.3))):
+        tilted_box(f'bench{k}a', (bx - 0.4, by, 0.3), (0.85, 0.75, 0.45), 0, 0.45, rz, green)
+        tilted_box(f'bench{k}b', (bx + 0.4, by, 0.3), (0.85, 0.75, 0.45), 0, -0.45, rz, green)
     tilted_box('b1', (0.0, 0.1, 1.5), (0.8, 0.5, 1.3), 0.2, 0.3, 0.4, steel)
     tilted_box('b2', (0.0, -0.1, 2.9), (0.75, 0.45, 1.1), 0.3, -0.4, 0.8, steel)
     tilted_box('b3', (-0.2, 0.3, 3.5), (0.45, 0.35, 0.7), -0.3, 0.3, 0.2, steel)
@@ -198,7 +198,7 @@ def speakers_corner():
     """"Speakers Corner" (1993), Rathausplatz: a flat round granite disc, one half light grey and one half black, with a stout granite stump on the line between them."""
     light = M('sc_light', '#b9bcbd', 0.6)
     black = M('sc_black', '#24272a', 0.45)
-    pil = M('sc_pil', '#86898c', 0.7)
+    pil = M('sc_pil', '#b4b6b3', 0.7)
     pass
     R, RY, H = 2.6, 1.65, 0.28
     for name, mat, a0 in (('disc_l', light, 90), ('disc_d', black, -90)):
@@ -211,7 +211,12 @@ def speakers_corner():
         for i in range(14): bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
         bm.faces.new((lo[14], c, c2, hi[14])); bm.faces.new((c, lo[0], hi[0], c2))
         _solid(bm); obj_from_bm(name, bm, mat)
-    limb('stump', (0.0, 1.3, H), (0.0, 1.3, H + 0.95), 0.36, 0.36, pil, 10, caps=False)
+    limb('stump', (0.0, 1.25, H), (0.0, 1.25, H + 1.05), 0.42, 0.42, pil, 10, caps=False)
+    bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=True, segments=28, radius=1.0)
+    for v in bm.verts: v.co.x *= R + 0.12; v.co.y *= RY + 0.12
+    ext = bmesh.ops.extrude_face_region(bm, geom=bm.faces[:]); bmesh.ops.translate(bm, vec=(0, 0, 0.1), verts=[e for e in ext['geom'] if isinstance(e, bmesh.types.BMVert)])
+    for v in bm.verts: v.co.z -= 0.1
+    _solid(bm); obj_from_bm('step', bm, M('sc_step', '#6a6d70', 0.7))
     return [((0, -6.5, 3.0), (0, 0, 0.5)), ((5.0, 3.0, 3.0), (0, 0, 0.5))]
 
 
@@ -235,25 +240,33 @@ def cuborama():
 
 def dorf():
     """Ulrich Kittel, "Dorf" (1991), Wolboldstrasse: hollowed square timbers painted yellow, orange, brown and blue-green, bent into an open zigzag bench-like line on small blocks."""
-    cols = ['#f0c81e', '#f2a51f', '#c2411f', '#2f7a6a']
-    pts = [(-2.8, 1.6), (-1.4, 0.7), (0.0, 0.0), (1.2, 1.2), (2.4, 2.1)]
+    yel = M('dorf_yellow', '#e2b72c', 0.9)
+    rus = M('dorf_rust', '#a9532e', 0.9)
+    slate = M('dorf_slate', '#4b5661', 0.9)
+    teal = M('dorf_teal', '#2f6f67', 0.9)
     block = M('dorf_block', '#a8a69e', 0.95)
-    for i in range(4):
-        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
-        m = M(f'dorf_c{i}', cols[i], 0.9)
-        L = math.hypot(x1 - x0, y1 - y0); a = math.atan2(y1 - y0, x1 - x0)
-        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-        for nm, off, sz, zc in (('bot', 0, (L, 0.8, 0.16), 0.5), ('sl', -0.32, (L, 0.16, 0.8), 0.8), ('sr', 0.32, (L, 0.16, 0.8), 0.8)):
-            tilted_box(f'd{i}{nm}', (cx - math.sin(a) * off, cy + math.cos(a) * off, zc), sz, 0, 0, a, m)
-        for t in (0.2, 0.8):
-            tilted_box(f'blk{i}{int(t*10)}', (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0.2), (0.4, 0.7, 0.4), 0, 0, a, block)
-    tilted_box('dorf_end', (2.4, 2.1, 1.2), (0.8, 0.5, 1.6), 0, 0, 0.9, M('dorf_c3', cols[3], 0.9))
+    W, Hb, Z0 = 0.4, 0.4, 0.24
+    def baulk(nm, p0, p1, side, top, edge=None):
+        (x0, y0), (x1, y1) = p0, p1
+        L = math.hypot(x1 - x0, y1 - y0); a = math.atan2(y1 - y0, x1 - x0); cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        tilted_box(nm, (cx, cy, Z0 + Hb / 2 - 0.03), (L + W, W, Hb - 0.06), 0, 0, a, side)
+        tilted_box(nm + '_top', (cx, cy, Z0 + Hb - 0.03), (L + W, W, 0.06), 0, 0, a, top)
+        if edge:
+            nx, ny = -math.sin(a), math.cos(a)
+            tilted_box(nm + '_edge', (cx + nx * W * 0.45, cy + ny * W * 0.45, Z0 + Hb / 2), (L + W, W * 0.12, Hb), 0, 0, a, edge)
+        for t in (0.15, 0.85):
+            tilted_box(f'{nm}_blk{int(t * 100)}', (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, Z0 / 2), (0.22, 0.3, Z0), 0, 0, a, block)
+    baulk('dA', (-2.6, -0.5), (-0.3, 0.9), yel, rus, teal)
+    baulk('dB', (-0.3, 0.9), (2.3, 0.9), yel, rus)
+    baulk('dC', (2.3, 0.9), (2.9, -1.9), slate, slate, teal)
+    tilted_box('dA_up', (-2.75, -0.6, Z0 + 0.55), (0.42, 0.3, 1.0), 0.25, 0, math.atan2(1.4, 2.3), yel)
+    tilted_box('dA_up_e', (-2.9, -0.5, Z0 + 0.55), (0.1, 0.3, 1.0), 0.25, 0, math.atan2(1.4, 2.3), teal)
     return [((0, -6.5, 3.0), (0, 0.8, 0.4)), ((6.0, 4.5, 3.5), (0, 0.5, 0.4))]
 
 
 def martin():
     """Fritz Nuss, "Martin teilt seinen Mantel" (1983), Martinskirche: two gaunt bronze figures on a bronze plate on stone steps. Martin (left, caped) holds the cloak, the beggar (right) reaches for it."""
-    bronze = M('mn_bronze', '#53422f', 0.6, 0.3)
+    bronze = M('mn_bronze', '#33352f', 0.55, 0.35)
     plate = M('mn_plate', '#454a44', 0.7, 0.2)
     base = M('mn_base', '#303437', 0.8)
     pass
@@ -278,7 +291,6 @@ def grosser_bug():
     red = M('gb_red', '#d8321a', 0.6, 0.3)
     stone = M('gb_stone', '#9a9788', 0.95)
     pass
-    slab_poly('paving', [(-3.2, -1.8), (0.0, -2.4), (3.2, -1.7), (3.4, 1.5), (0.4, 2.3), (-3.0, 1.7)], 0, 0.06, stone)
     tilted_box('wall', (-2.0, 0.6, 1.0), (2.8, 0.1, 1.9), 0, 0.0, 0.25, red)           # big upright plate at the back left
     tilted_box('lean1', (0.2, 0.3, 1.35), (2.7, 1.3, 0.1), 0.0, -0.45, 0.2, red)       # sloping plate
     tilted_box('lean2', (1.6, -0.2, 1.1), (2.0, 0.9, 0.1), 0.2, 0.55, -0.4, red)
@@ -286,6 +298,8 @@ def grosser_bug():
     beam('bar2', (-0.5, 0.9, 0.3), (2.4, -1.0, 0.6), 0.16, 0.24, red)
     beam('bar3', (-2.6, -0.9, 0.2), (0.0, 0.0, 1.6), 0.15, 0.2, red)
     beam('bar4', (0.2, -1.2, 0.2), (1.2, 0.8, 1.7), 0.14, 0.22, red)
+    beam('bar5', (-1.6, 0.2, 0.2), (-0.6, -0.6, 2.2), 0.14, 0.2, red)
+    beam('bar6', (0.8, 0.9, 0.2), (2.6, -0.3, 1.9), 0.14, 0.2, red)
     tilted_box('plate3', (-0.2, -0.5, 0.45), (1.6, 0.8, 0.08), 0.3, 0.1, 0.0, red)
     return [((0.0, -8.0, 2.8), (0, 0, 0.9)), ((7.5, 4.5, 3.0), (0, 0, 0.9))]
 
@@ -326,8 +340,9 @@ def ullmann():
     base = M('ul_base', '#38393b', 0.85)
     pad('ul', 7, 5, '#4a3b2c', cy=0.0)
     for hx in (-3.0, 3.1):
-        blob(f'hedge{hx}', (hx, 0.2, 0.55), (0.6, 0.6, 0.55), M('ul_hedge', '#35602e', 0.95), amp=0.12, sub=1)
-    slab_poly('base', [(-2.0, -1.4), (2.1, -1.4), (2.1, 1.4), (-2.0, 1.4)], 0, 0.1, base)
+        box(f'hedge{hx}', hx - 0.55, -0.4, 0.0, hx + 0.55, 0.8, 1.0, M('ul_hedge', '#35602e', 0.95))
+    slab_poly('base', [(-2.0, -1.4), (2.1, -1.4), (2.1, 1.4), (-2.0, 1.4)], 0, 0.1, M('ul_base', '#7c7c78', 0.9))
+    box('gold', -0.2, -1.4, 0.1, 0.25, 1.4, 0.115, M('ul_gold', '#c9a23a', 0.4, 0.6))
     box('sl', -1.35, -0.3, 0.1, -0.2, 0.3, 2.2, light)
     box('sl_e', -1.35, 0.3, 0.1, -1.2, 0.4, 2.3, edge)
     box('sd', 0.25, -0.25, 0.1, 1.45, 0.25, 2.3, dark)
@@ -339,7 +354,7 @@ def flamingo():
     """Erich Glauer, "Flamingo und Pelikan" (Klostersee): two bronze-green birds on a boulder. Origin at the water line, the boulder is mostly dry."""
     br = M('fl_bronze', '#34503f', 0.55, 0.35)
     rock = M('fl_rock', '#6b675d', 0.95)
-    slab_poly('slab', [(-0.7, -0.5), (0.7, -0.55), (0.75, 0.5), (-0.65, 0.55)], -0.4, 0.12, rock)
+    slab_poly('slab', [(-0.8, -0.6), (0.75, -0.62), (0.8, 0.6), (-0.75, 0.62)], -0.4, 0.12, rock)
     T = 0.12
     # pelican in front: upright pear-shaped body, neck curling up, long beak resting down the chest
     blob('pe_body', (0.0, -0.1, T + 0.45), (0.3, 0.27, 0.46), br, amp=0.04, sub=2)
@@ -352,7 +367,7 @@ def flamingo():
         limb(f'fl_leg{k}', (-0.15 + 0.06 * k, dy, T), (-0.12, 0.16, T + 1.25), 0.035, 0.03, br, 6)
     blob('fl_body', (-0.08, 0.16, T + 1.35), (0.24, 0.15, 0.17), br, amp=0.03, sub=1)
     for k, dy in enumerate((0.03, 0.29)):
-        blob(f'fl_wing{k}', (-0.22, dy, T + 1.55), (0.22, 0.06, 0.26), br, amp=0.12, seed=float(k), sub=1)
+        blob(f'fl_wing{k}', (-0.25, -0.12 + 0.56 * k, T + 1.6), (0.3, 0.16, 0.3), br, amp=0.15, seed=float(k), sub=1)
     limb('fl_neck0', (0.08, 0.16, T + 1.4), (0.12, 0.16, T + 2.0), 0.065, 0.055, br, 8)
     limb('fl_neck1', (0.12, 0.16, T + 2.0), (0.1, 0.16, T + 2.55), 0.055, 0.05, br, 8)
     blob('fl_head', (0.13, 0.16, T + 2.6), (0.1, 0.07, 0.07), br, amp=0.0, sub=1)
@@ -362,7 +377,7 @@ def flamingo():
 
 def neun_stelen():
     """Linde Wallner, "Neun Stelen fuer neun Musen" (Bauerngarten, Stiftstrasse 2): nine painted ceramic columns of different heights, pale with blue streaks and broken red tops, on a rusty steel plate in the gravel."""
-    rust = M('ns_rust', '#8d4a2b', 0.9)
+    rust = M('ns_rust', '#6e3b22', 0.9)
     cols = ['#e3e0d6', '#b9cfd0', '#ddd8cc', '#a6c3c6', '#e8e4da']
     red = M('ns_red', '#a81c1c', 0.8)
     pad('ns', 3.6, 3.6, '#a79f8c')
@@ -375,9 +390,9 @@ def neun_stelen():
     blue = M('ns_blue', '#4f93a6', 0.8)
     for i, (x, y, h) in enumerate(spots):
         m = M(f'ns_c{i % 5}', cols[i % 5], 0.85)
-        w, z0, tw = 0.24, 0.32, 0.035
+        w, z0, tw = 0.28, 0.32, 0.035
         box(f'st{i}', x - w / 2, y - w / 2, z0, x + w / 2, y + w / 2, z0 + h - 0.3, m)
-        box(f'red{i}', x - w / 2 + tw, y - w / 2 + tw, z0 + h - 0.3, x + w / 2 - tw, y + w / 2 - tw, z0 + h - 0.1, red)
+        box(f'red{i}', x - w / 2 + tw, y - w / 2 + tw, z0 + h - 0.3, x + w / 2 - tw, y + w / 2 - tw, z0 + h - 0.02, red)
         for k, (ax, ay, bx, by) in enumerate(((-1, -1, 1, -1 + 2 * tw / w), (-1, 1 - 2 * tw / w, 1, 1), (-1, -1, -1 + 2 * tw / w, 1), (1 - 2 * tw / w, -1, 1, 1))):
             top = z0 + h - 0.3 + (0.12, 0.3, 0.22, 0.05)[(i + k) % 4] + 0.04
             box(f'rim{i}_{k}', x + ax * w / 2, y + ay * w / 2, z0 + h - 0.3, x + bx * w / 2, y + by * w / 2, top, m)
