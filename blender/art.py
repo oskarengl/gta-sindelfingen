@@ -131,7 +131,7 @@ def meteorit():
     sand = M('met_sand', '#a89c86', 0.98)
     stone = M('met_stone', '#5c636b', 0.9)
     dark = M('met_dark', '#4b4e52', 0.9)
-    slab_poly('slab', [(-1.15, -0.8), (0.25, -0.95), (1.15, -0.55), (1.2, 0.6), (-0.2, 0.9), (-1.1, 0.7)], 0, 0.3, sand)
+    slab_poly('slab', [(-1.15, -0.8), (0.25, -0.95), (1.15, -0.55), (1.2, 0.6), (-0.2, 0.9), (-1.1, 0.7)], 0, 0.45, sand)
     blob('rock', (0.0, 0.0, 0.78), (1.0, 0.72, 0.5), stone, amp=0.42, seed=2.0, sub=2, rot=0.35)
     blob('knot3', (0.1, -0.5, 0.55), (0.35, 0.28, 0.28), stone, amp=0.3, seed=9.0, sub=1)
     blob('knot4', (-0.2, 0.45, 0.6), (0.4, 0.3, 0.3), stone, amp=0.3, seed=11.0, sub=1)
@@ -153,7 +153,7 @@ def brunnenszene():
              elR=(-0.30, -0.03, 1.15), haR=(-0.05, -0.1, 0.92),
              hipL=(-0.62, 0, 0.95), hipR=(-0.48, 0, 0.95), knL=(-0.63, 0, 0.5), knR=(-0.47, 0, 0.5), ftL=(-0.64, 0, 0.06), ftR=(-0.46, 0, 0.06))
     figure('woman', W, bronze, patina, 1.0, dress=(1.37, 0.46, 0.17, 0.2))
-    blob('jug', (-0.04, -0.12, 0.84), (0.1, 0.1, 0.11), bronze, amp=0.05, sub=1)
+    blob('jug', (-0.06, -0.14, 0.82), (0.15, 0.15, 0.17), bronze, amp=0.05, sub=1)
     Bz = dict(pelvis=(0.45, -0.02, 0.62), chest=(0.45, -0.08, 0.92), neck=(0.45, -0.1, 1.02), head=(0.45, -0.1, 1.13),
               shL=(0.55, -0.05, 0.99), shR=(0.34, -0.1, 0.99), elL=(0.62, 0.02, 0.76), haL=(0.64, 0.05, 0.58),
               elR=(0.2, -0.16, 0.99), haR=(0.0, -0.13, 0.9),
@@ -186,7 +186,7 @@ def speakers_corner():
     light = M('sc_light', '#a3a8ab', 0.7)
     black = M('sc_black', '#24272a', 0.45)
     pil = M('sc_pil', '#86898c', 0.7)
-    R, H = 2.1, 0.32
+    R, H = 2.1, 0.18
     for name, mat, a0 in (('disc_l', light, 90), ('disc_d', black, -90)):
         bm = bmesh.new()
         c = bm.verts.new((0, 0, 0)); c2 = bm.verts.new((0, 0, H))
@@ -197,7 +197,7 @@ def speakers_corner():
         for i in range(14): bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
         bm.faces.new((lo[14], c, c2, hi[14])); bm.faces.new((c, lo[0], hi[0], c2))
         _solid(bm); obj_from_bm(name, bm, mat)
-    limb('stump', (0.0, 1.55, H), (0.0, 1.55, H + 1.15), 0.36, 0.36, pil, 10, caps=False)
+    limb('stump', (0.0, 1.6, H), (0.0, 1.6, H + 0.85), 0.34, 0.34, pil, 8, caps=False)
     return [((0, -6.5, 3.0), (0, 0, 0.5)), ((5.0, 3.0, 3.0), (0, 0, 0.5))]
 
 
@@ -252,7 +252,7 @@ def martin():
               shL=(0.34, -0.1, 1.64), shR=(0.7, -0.1, 1.64), elL=(0.1, -0.22, 1.55), haL=(-0.08, -0.3, 1.45),
               elR=(0.95, -0.15, 1.33), haR=(0.82, -0.05, 1.08),
               hipL=(0.5, -0.1, 1.0), hipR=(0.62, -0.1, 1.0), knL=(0.45, -0.18, 0.55), knR=(0.7, -0.05, 0.55), ftL=(0.35, -0.3, 0.12), ftR=(0.78, 0.0, 0.12))
-    figure('beggar', Bj, bronze, None, 0.8)
+    figure('beggar', Bj, bronze, None, 0.6)
     return [((1.5, -5.0, 2.0), (0, 0, 1.1)), ((-4.5, 2.0, 2.2), (0, 0, 1.1))]
 
 
@@ -282,18 +282,18 @@ def ballspieler():
              shL=(-0.45, 0, z0 + 1.52), shR=(-0.2, 0, z0 + 1.52), elL=(-0.62, 0.0, z0 + 1.95), haL=(-0.62, 0.0, z0 + 2.4),
              elR=(-0.12, 0, z0 + 1.9), haR=(0.08, 0.0, z0 + 2.3),
              hipL=(-0.4, 0, z0 + 0.95), hipR=(-0.28, 0, z0 + 0.95), knL=(-0.38, 0.0, z0 + 0.5), knR=(-0.15, -0.25, z0 + 0.75), ftL=(-0.4, 0, z0 + 0.04), ftR=(-0.05, -0.1, z0 + 0.55))
-    figure('pa', A, bronze, None, 1.1)
+    figure('pa', A, bronze, None, 1.5)
     Bq = dict(pelvis=(0.5, 0.1, z0 + 0.95), chest=(0.5, 0.1, z0 + 1.45), neck=(0.5, 0.1, z0 + 1.6), head=(0.5, 0.1, z0 + 1.74),
               shL=(0.38, 0.1, z0 + 1.52), shR=(0.62, 0.1, z0 + 1.52), elL=(0.2, 0.1, z0 + 1.95), haL=(0.05, 0.1, z0 + 2.35),
               elR=(0.72, 0.1, z0 + 1.95), haR=(0.7, 0.1, z0 + 2.4),
               hipL=(0.43, 0.1, z0 + 0.95), hipR=(0.58, 0.1, z0 + 0.95), knL=(0.38, 0.05, z0 + 0.5), knR=(0.62, 0.1, z0 + 0.5), ftL=(0.3, 0.1, z0 + 0.04), ftR=(0.65, 0.1, z0 + 0.04))
-    figure('pb', Bq, bronze, None, 1.1)
+    figure('pb', Bq, bronze, None, 1.5)
     top0 = z0 + 1.5
     T = dict(pelvis=(-0.05, 0.05, top0 + 0.95), chest=(-0.05, 0.05, top0 + 1.45), neck=(-0.05, 0.05, top0 + 1.6), head=(-0.05, 0.05, top0 + 1.74),
              shL=(-0.18, 0.05, top0 + 1.52), shR=(0.08, 0.05, top0 + 1.52), elL=(-0.3, 0.05, top0 + 1.85), haL=(-0.35, 0.05, top0 + 2.2),
              elR=(0.08, 0.05, top0 + 2.0), haR=(0.05, 0.05, top0 + 2.45),
              hipL=(-0.1, 0.05, top0 + 0.95), hipR=(0.04, 0.05, top0 + 0.95), knL=(-0.2, -0.05, top0 + 0.5), knR=(0.28, 0.12, top0 + 0.6), ftL=(-0.24, 0.05, top0 + 0.05), ftR=(0.4, 0.1, top0 + 0.12))
-    figure('pc', T, bronze, None, 1.1)
+    figure('pc', T, bronze, None, 1.5)
     blob('ball_top', (0.05, 0.05, top0 + 2.62), (0.17, 0.17, 0.17), bronze, amp=0.0, sub=1)
     blob('ball_low', (-0.5, -0.4, z0 + 0.2), (0.2, 0.2, 0.2), bronze, amp=0.0, sub=1)
     return [((0.0, -9.0, 3.0), (0, 0, 2.6)), ((6.5, 4.0, 3.5), (0, 0, 2.6))]
@@ -301,15 +301,15 @@ def ballspieler():
 
 def ullmann():
     """Denkmal fuer die Familie Ullmann (at the Domo): two concrete slabs, one light and one dark, on a dark base, with a narrow gap."""
-    light = M('ul_light', '#a8a9a3', 0.9)
+    light = M('ul_light', '#b2aea4', 0.9)
     dark = M('ul_dark', '#44484b', 0.8)
     edge = M('ul_edge', '#9c9c96', 0.9)
     base = M('ul_base', '#38393b', 0.85)
-    slab_poly('base', [(-1.7, -1.0), (1.8, -1.0), (1.8, 1.0), (-1.7, 1.0)], 0, 0.1, base)
-    box('sl', -1.35, -0.25, 0.1, -0.2, 0.25, 2.2, light)
-    box('sl_e', -1.35, 0.25, 0.1, -1.2, 0.35, 2.3, edge)
-    box('sd', 0.25, -0.2, 0.1, 1.45, 0.2, 2.3, dark)
-    box('sd_e', 1.45, -0.2, 0.1, 1.6, 0.25, 2.4, edge)
+    slab_poly('base', [(-2.0, -1.4), (2.1, -1.4), (2.1, 1.4), (-2.0, 1.4)], 0, 0.1, base)
+    box('sl', -1.35, -0.3, 0.1, -0.2, 0.3, 2.2, light)
+    box('sl_e', -1.35, 0.3, 0.1, -1.2, 0.4, 2.3, edge)
+    box('sd', 0.25, -0.25, 0.1, 1.45, 0.25, 2.3, dark)
+    box('sd_e', 1.45, -0.25, 0.1, 1.6, 0.3, 2.4, edge)
     return [((0.0, -6.0, 2.0), (0, 0, 1.1)), ((5.0, 4.0, 2.4), (0, 0, 1.1))]
 
 
@@ -332,21 +332,24 @@ def flamingo():
     limb('pe_neck', (-0.1, 0.1, 0.88), (0.0, 0.1, 1.12), 0.07, 0.05, br, 6)
     blob('pe_head', (0.04, 0.1, 1.2), (0.09, 0.07, 0.08), br, amp=0.0, sub=1)
     limb('pe_beak', (0.1, 0.1, 1.18), (0.45, 0.1, 1.05), 0.05, 0.02, br, 6)
-    return [((3.0, -4.0, 1.8), (0, 0, 1.0)), ((-3.0, 3.0, 1.8), (0, 0, 1.0))]
+    for ob in bpy.data.objects:
+        if ob.type == 'MESH':
+            ob.scale = (1.4, 1.4, 1.4); ob.location = ob.location * 1.4
+    return [((4.0, -5.0, 2.5), (0, 0, 1.4)), ((-4.0, 4.0, 2.5), (0, 0, 1.4))]
 
 
 def neun_stelen():
     """Linde Wallner, "Neun Stelen fuer neun Musen" (Bauerngarten, Stiftstrasse 2): nine painted ceramic columns of different heights, pale with blue streaks and broken red tops, on a rusty steel plate in the gravel."""
     rust = M('ns_rust', '#8d4a2b', 0.9)
     cols = ['#d9ddd8', '#a7c1c2', '#d4d6cf', '#8fb3b6', '#e0ded6']
-    red = M('ns_red', '#c4322b', 0.8)
-    box('plate', -1.05, -1.0, 0.0, 1.05, 1.0, 0.3, rust)
+    red = M('ns_red', '#a81c1c', 0.8)
+    box('plate', -1.15, -1.1, 0.0, 1.15, 1.1, 0.4, rust)
     spots = [(-0.7, -0.6, 1.5), (0.0, -0.7, 1.15), (0.65, -0.55, 1.75), (-0.75, 0.0, 1.0), (-0.05, -0.05, 1.7), (0.7, 0.05, 1.35), (-0.6, 0.65, 1.6), (0.05, 0.7, 1.25), (0.65, 0.62, 1.05)]
     for i, (x, y, h) in enumerate(spots):
         m = M(f'ns_c{i % 5}', cols[i % 5], 0.85)
-        w = 0.22
-        beam(f'st{i}', (x, y, 0.3), (x, y, 0.3 + h), w, w, m, up=(1, 0, 0))
-        tilted_box(f'cap{i}', (x, y, 0.3 + h + 0.03), (w * 0.92, w * 0.92, 0.12), 0.35, 0.0, 0.3 * (i % 3), red)
+        w = 0.3
+        beam(f'st{i}', (x, y, 0.4), (x, y, 0.4 + h), w, w, m, up=(1, 0, 0))
+        tilted_box(f'cap{i}', (x, y, 0.4 + h + 0.02), (w * 0.95, w * 0.95, 0.2), 0.35, 0.0, 0.3 * (i % 3), red)
     return [((2.6, -3.4, 2.0), (0, 0, 1.2)), ((-3.4, 2.4, 1.8), (0, 0, 1.2))]
 
 
@@ -355,7 +358,7 @@ def putti():
     sand = M('pu_sand', '#b6a37a', 0.95)
     setts = M('pu_setts', '#8c8f8a', 0.95)
     slab_poly('border', [(-0.95, -0.7), (0.95, -0.7), (0.95, 0.7), (-0.95, 0.7)], 0, 0.04, setts)
-    box('plinth', -0.55, -0.4, 0.04, 0.55, 0.4, 0.2, sand)
+    box('plinth', -0.6, -0.45, 0.04, 0.6, 0.45, 0.2, M('pu_plinth', '#8d8b84', 0.95))
     z0 = 0.2
     A = dict(pelvis=(0.2, 0.0, z0 + 0.5), chest=(0.2, 0.0, z0 + 0.8), neck=(0.2, 0.0, z0 + 0.9), head=(0.18, -0.02, z0 + 1.0),
              shL=(0.08, 0, z0 + 0.84), shR=(0.32, 0, z0 + 0.84), elL=(-0.08, -0.05, z0 + 0.8), haL=(-0.22, -0.08, z0 + 0.72),
