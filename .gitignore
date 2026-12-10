@@ -4,3 +4,6 @@ node_modules/
 trash/
 .claude/settings.local.json
 *.log
+
+# built share zip (helper scripts/build_share.py)
+dist/

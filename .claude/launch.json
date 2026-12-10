@@ -12,6 +12,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["helper scripts/serve.js", "8693"],
       "port": 8693
+    },
+    {
+      "name": "gta-share-test",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["helper scripts/build_share.py", "serve", "8695"],
+      "port": 8695
     }
   ]
 }
