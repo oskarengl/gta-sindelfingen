@@ -117,6 +117,12 @@ def figure(name, J, mat, mat2=None, k=1.0, dress=None, seg=8):
         obj_from_bm(n('dress'), bm, mat2 or mat)
 
 
+def pad(name, w, d, col, h=0.05, cx=0.0, cy=0.0, rough=0.97):
+    """Flat ground pad under a work (cobbles, paving, gravel, lawn): hides smeared photo ground and sets the real surface."""
+    m = M('pad_' + name, col, rough)
+    slab_poly('pad_' + name, [(cx - w / 2, cy - d / 2), (cx + w / 2, cy - d / 2), (cx + w / 2, cy + d / 2), (cx - w / 2, cy + d / 2)], -0.04, h, m)
+
+
 def finish(name, views, only, nopreview):
     out = os.path.join(OUT, name + '.glb')
     export_glb(out)
@@ -132,7 +138,8 @@ def meteorit():
     stone = M('met_stone', '#5c636b', 0.9)
     dark = M('met_dark', '#4b4e52', 0.9)
     slab_poly('slab', [(-1.15, -0.8), (0.25, -0.95), (1.15, -0.55), (1.2, 0.6), (-0.2, 0.9), (-1.1, 0.7)], 0, 0.45, sand)
-    blob('rock', (0.0, 0.0, 0.78), (1.0, 0.72, 0.5), stone, amp=0.42, seed=2.0, sub=2, rot=0.35)
+    pad('met', 6, 5, '#8a8076')
+    blob('rock', (0.0, 0.0, 0.95), (1.0, 0.75, 0.68), stone, amp=0.42, seed=2.0, sub=2, rot=0.35)
     blob('knot3', (0.1, -0.55, 0.75), (0.45, 0.35, 0.35), stone, amp=0.3, seed=9.0, sub=1)
     blob('knot4', (-0.2, 0.45, 0.6), (0.4, 0.3, 0.3), stone, amp=0.3, seed=11.0, sub=1)
     blob('knot', (-0.55, -0.15, 0.62), (0.4, 0.3, 0.3), stone, amp=0.25, seed=5.0, sub=1)
@@ -145,15 +152,16 @@ def meteorit():
 def brunnenszene():
     """Martin Kirstein, "Brunnenszene" (1989?), bronze: a woman with a jug and a boy reaching for it, on a patch of small granite setts, in front of the Altes Rathaus."""
     bronze = M('bs_bronze', '#2f2d27', 0.55, 0.3)
-    patina = M('bs_patina', '#4a5a4a', 0.6, 0.2)
+    patina = M('bs_patina', '#3d4538', 0.6, 0.2)
     setts = M('bs_setts', '#8a8f93', 0.95)
-    slab_poly('setts', [(-1.15, -0.5), (1.15, -0.55), (1.2, 0.45), (-1.1, 0.5)], 0, 0.03, setts)
+    pad('bs', 5, 3.5, '#8a8378')
+    slab_poly('setts', [(-1.15, -0.5), (1.15, -0.55), (1.2, 0.45), (-1.1, 0.5)], 0.05, 0.08, setts)
     W = dict(pelvis=(-0.55, 0, 0.95), chest=(-0.55, 0.0, 1.38), neck=(-0.55, 0.0, 1.52), head=(-0.55, 0.0, 1.66),
              shL=(-0.72, 0, 1.46), shR=(-0.38, 0, 1.46), elL=(-0.78, 0, 1.14), haL=(-0.8, 0.0, 0.85),
              elR=(-0.30, -0.03, 1.15), haR=(-0.05, -0.1, 0.92),
              hipL=(-0.62, 0, 0.95), hipR=(-0.48, 0, 0.95), knL=(-0.63, 0, 0.5), knR=(-0.47, 0, 0.5), ftL=(-0.64, 0, 0.06), ftR=(-0.46, 0, 0.06))
     figure('woman', W, bronze, patina, 1.0, dress=(1.37, 0.46, 0.17, 0.2))
-    blob('jug', (-0.06, -0.14, 0.82), (0.15, 0.15, 0.17), bronze, amp=0.05, sub=1)
+    blob('jug', (-0.05, -0.12, 0.84), (0.1, 0.1, 0.12), bronze, amp=0.05, sub=1)
     Bz = dict(pelvis=(0.45, -0.02, 0.62), chest=(0.45, -0.08, 0.92), neck=(0.45, -0.1, 1.02), head=(0.45, -0.1, 1.13),
               shL=(0.55, -0.05, 0.99), shR=(0.34, -0.1, 0.99), elL=(0.62, 0.02, 0.76), haL=(0.64, 0.05, 0.58),
               elR=(0.2, -0.16, 0.99), haR=(0.0, -0.13, 0.9),
@@ -164,9 +172,10 @@ def brunnenszene():
 
 def harlekin():
     """Matschinsky-Denninghoff, "Harlekin" (1972), Rathausplatz: a tangle of bright steel tubes with a few hollow boxes, on a grey plate."""
-    steel = M('hk_steel', '#a9afb5', 0.4, 0.8)
-    plate = M('hk_plate', '#9a9d9e', 0.9)
-    slab_poly('plate', [(-1.2, -1.0), (1.3, -1.0), (1.3, 1.1), (-1.2, 1.1)], 0, 0.25, plate)
+    steel = M('hk_steel', '#c2c8ce', 0.35, 0.8)
+    plate = M('hk_plate', '#b4b6b6', 0.9)
+    pad('hk', 10, 10, '#85878a')
+    slab_poly('plate', [(-1.5, -1.3), (1.5, -1.3), (1.5, 1.3), (-1.5, 1.3)], 0.05, 0.3, plate)
     # a tube path snaking up (x, y, z) with boxes clamped on
     path = [(-0.6, -0.3, 0.1), (-0.7, 0.3, 1.0), (-0.1, 0.5, 1.9), (0.5, 0.1, 2.5), (0.3, -0.5, 3.1), (-0.3, -0.4, 3.7), (-0.5, 0.2, 4.2)]
     for i in range(len(path) - 1): limb(f'tube{i}', path[i], path[i + 1], 0.19, 0.19, steel, 10)
@@ -186,7 +195,8 @@ def speakers_corner():
     light = M('sc_light', '#a3a8ab', 0.7)
     black = M('sc_black', '#24272a', 0.45)
     pil = M('sc_pil', '#86898c', 0.7)
-    R, H = 2.7, 0.28
+    pad('sc', 10, 10, '#808285')
+    R, H = 2.7, 0.2
     for name, mat, a0 in (('disc_l', light, 90), ('disc_d', black, -90)):
         bm = bmesh.new()
         c = bm.verts.new((0, 0, 0)); c2 = bm.verts.new((0, 0, H))
@@ -197,7 +207,7 @@ def speakers_corner():
         for i in range(14): bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
         bm.faces.new((lo[14], c, c2, hi[14])); bm.faces.new((c, lo[0], hi[0], c2))
         _solid(bm); obj_from_bm(name, bm, mat)
-    limb('stump', (0.0, 2.0, H), (0.0, 2.0, H + 0.8), 0.5, 0.5, pil, 10, caps=False)
+    limb('stump', (0.0, 2.0, H), (0.0, 2.0, H + 1.0), 0.5, 0.5, pil, 6, caps=False)
     return [((0, -6.5, 3.0), (0, 0, 0.5)), ((5.0, 3.0, 3.0), (0, 0, 0.5))]
 
 
@@ -211,6 +221,7 @@ def cuborama():
         pts = [c + u * -h + v * -h, c + u * h + v * -h, c + u * h + v * h, c + u * -h + v * h]
         n = u.cross(v)
         for i in range(4): beam(f'{name}{i}', pts[i], pts[(i + 1) % 4], W, W, wood, up=n)
+    pad('cb', 7, 7, '#5a7a3a')
     s2 = math.sqrt(0.5)
     frame('fa', (-0.9, 0.0, 1.55), (s2, 0, s2), (s2, 0, -s2), 0)      # diamond in the XZ plane
     frame('fb', (0.9, 0.0, 1.55), (s2, 0, s2), (s2, 0, -s2), 0)
@@ -222,7 +233,7 @@ def dorf():
     """Ulrich Kittel, "Dorf" (1991), Wolboldstrasse: hollowed square timbers painted yellow, orange, brown and blue-green, bent into an open zigzag bench-like line on small blocks."""
     cols = ['#d3b12a', '#d99a2b', '#9a4a28', '#365a50']
     pts = [(-2.8, 1.6), (-1.4, 0.7), (0.0, 0.0), (1.2, 1.2), (2.4, 2.1)]
-    block = M('dorf_block', '#6a645a', 0.95)
+    block = M('dorf_block', '#a8a69e', 0.95)
     for i in range(4):
         (x0, y0), (x1, y1) = pts[i], pts[i + 1]
         m = M(f'dorf_c{i}', cols[i], 0.9)
@@ -241,7 +252,8 @@ def martin():
     bronze = M('mn_bronze', '#3a3630', 0.6, 0.3)
     plate = M('mn_plate', '#454a44', 0.7, 0.2)
     base = M('mn_base', '#303437', 0.8)
-    slab_poly('base', [(-1.3, -0.3), (0.4, -0.3), (0.4, 0.45), (-1.3, 0.45)], 0, 0.28, base)
+    pad('mn', 6, 5, '#8a8378')
+    slab_poly('base', [(-1.3, -0.3), (0.4, -0.3), (0.4, 0.45), (-1.3, 0.45)], 0.05, 0.28, base)
     slab_poly('plate', [(-1.45, -0.85), (1.45, -0.85), (1.45, 0.4), (-1.45, 0.4)], 0, 0.12, plate)
     Mj = dict(pelvis=(-0.6, 0.0, 1.05), chest=(-0.6, 0.0, 1.65), neck=(-0.6, 0.0, 1.82), head=(-0.6, -0.04, 1.97),
               shL=(-0.8, 0, 1.76), shR=(-0.4, 0, 1.76), elL=(-0.9, -0.05, 1.45), haL=(-0.72, -0.2, 1.2),
@@ -253,7 +265,7 @@ def martin():
               shL=(0.34, -0.1, 1.64), shR=(0.7, -0.1, 1.64), elL=(0.1, -0.22, 1.55), haL=(-0.08, -0.3, 1.45),
               elR=(1.0, -0.1, 1.35), haR=(0.72, -0.1, 1.02),
               hipL=(0.5, -0.1, 1.0), hipR=(0.62, -0.1, 1.0), knL=(0.45, -0.18, 0.55), knR=(0.7, -0.05, 0.55), ftL=(0.35, -0.3, 0.12), ftR=(0.78, 0.0, 0.12))
-    figure('beggar', Bj, bronze, None, 0.6)
+    figure('beggar', Bj, bronze, None, 0.78, dress=(1.0, 0.7, 0.14, 0.2))
     return [((1.5, -5.0, 2.0), (0, 0, 1.1)), ((-4.5, 2.0, 2.2), (0, 0, 1.1))]
 
 
@@ -261,6 +273,7 @@ def grosser_bug():
     """Christoph Freimann, "Grosser Bug" (1984/85), Stadthallenpark: rust-red painted steel plates and bars piled and leaning, on a patch of stone paving."""
     red = M('gb_red', '#d8321a', 0.6, 0.3)
     stone = M('gb_stone', '#9a9788', 0.95)
+    pad('gb', 10, 8, '#6f9a45')
     slab_poly('paving', [(-3.2, -1.8), (0.0, -2.4), (3.2, -1.7), (3.4, 1.5), (0.4, 2.3), (-3.0, 1.7)], 0, 0.06, stone)
     tilted_box('wall', (-2.0, 0.6, 1.0), (2.8, 0.1, 1.9), 0, 0.0, 0.25, red)           # big upright plate at the back left
     tilted_box('lean1', (0.2, 0.3, 1.35), (2.7, 1.3, 0.1), 0.0, -0.45, 0.2, red)       # sloping plate
@@ -277,7 +290,8 @@ def ballspieler():
     """Herbert Gebauer, "Ballspieler" (Dronfieldpark): three bronze players in a human tower, the top one catching the ball; a second ball lies on the granite plinth."""
     bronze = M('bsp_bronze', '#42524a', 0.5, 0.3)
     gran = M('bsp_gran', '#8e8f90', 0.9)
-    slab_poly('plinth', [(-0.95, -0.65), (0.95, -0.65), (0.95, 0.65), (-0.95, 0.65)], 0, 0.42, gran)
+    pad('bsp', 6, 6, '#6f9a45')
+    slab_poly('plinth', [(-1.1, -0.8), (1.1, -0.8), (1.1, 0.8), (-1.1, 0.8)], 0.05, 0.42, gran)
     z0 = 0.42
     A = dict(pelvis=(-0.35, 0.0, z0 + 0.95), chest=(-0.33, 0.0, z0 + 1.45), neck=(-0.32, 0.0, z0 + 1.6), head=(-0.3, 0.0, z0 + 1.74),
              shL=(-0.45, 0, z0 + 1.52), shR=(-0.2, 0, z0 + 1.52), elL=(-0.62, 0.0, z0 + 1.95), haL=(-0.62, 0.0, z0 + 2.4),
@@ -306,6 +320,9 @@ def ullmann():
     dark = M('ul_dark', '#44484b', 0.8)
     edge = M('ul_edge', '#9c9c96', 0.9)
     base = M('ul_base', '#38393b', 0.85)
+    pad('ul', 7, 5, '#4a3b2c', cy=0.0)
+    for hx in (-3.0, 3.1):
+        blob(f'hedge{hx}', (hx, 0.2, 0.55), (0.6, 0.6, 0.55), M('ul_hedge', '#35602e', 0.95), amp=0.12, sub=1)
     slab_poly('base', [(-2.0, -1.4), (2.1, -1.4), (2.1, 1.4), (-2.0, 1.4)], 0, 0.1, base)
     box('sl', -1.35, -0.3, 0.1, -0.2, 0.3, 2.2, light)
     box('sl_e', -1.35, 0.3, 0.1, -1.2, 0.4, 2.3, edge)
@@ -317,7 +334,7 @@ def ullmann():
 def flamingo():
     """Erich Glauer, "Flamingo und Pelikan" (Klostersee): two bronze-green birds on a boulder. Origin at the water line, the boulder is mostly dry."""
     br = M('fl_bronze', '#3f5a46', 0.6, 0.3)
-    rock = M('fl_rock', '#7a7a70', 0.95)
+    rock = M('fl_rock', '#5d5a52', 0.95)
     blob('rock', (0, 0, 0.15), (1.1, 0.7, 0.3), rock, amp=0.2, seed=3.0, sub=2)
     blob('rock_base', (0, 0, -0.55), (0.7, 0.5, 0.7), rock, amp=0.15, seed=4.0, sub=1)
     # flamingo: long legs, S neck, small head with a hooked beak
@@ -335,7 +352,7 @@ def flamingo():
     limb('pe_beak', (0.1, 0.1, 1.18), (0.45, 0.1, 1.05), 0.05, 0.02, br, 6)
     for ob in bpy.data.objects:
         if ob.type == 'MESH':
-            ob.scale = (1.4, 1.4, 1.4); ob.location = ob.location * 1.4
+            ob.scale = (1.7, 1.7, 1.7); ob.location = ob.location * 1.7
     return [((4.0, -5.0, 2.5), (0, 0, 1.4)), ((-4.0, 4.0, 2.5), (0, 0, 1.4))]
 
 
@@ -344,14 +361,17 @@ def neun_stelen():
     rust = M('ns_rust', '#8d4a2b', 0.9)
     cols = ['#d9ddd8', '#a7c1c2', '#d4d6cf', '#8fb3b6', '#e0ded6']
     red = M('ns_red', '#a81c1c', 0.8)
-    box('plate', -1.15, -1.1, 0.0, 1.15, 1.1, 0.4, rust)
+    pad('ns', 5, 5, '#b8ae98')
+    box('plate', -1.15, -1.1, 0.0, 1.15, 1.1, 0.32, rust)
+    for fx in [-2.2 + 0.35 * k for k in range(13)]:
+        box(f'fence{fx}', fx, 1.9, 0.0, fx + 0.2, 1.95, 0.9, M('ns_fence', '#7a6244', 0.9))
     spots = [(-0.7, -0.6, 1.5), (0.0, -0.7, 1.15), (0.65, -0.55, 1.75), (-0.75, 0.0, 1.0), (-0.05, -0.05, 1.7), (0.7, 0.05, 1.35), (-0.6, 0.65, 1.6), (0.05, 0.7, 1.25), (0.65, 0.62, 1.05)]
     for i, (x, y, h) in enumerate(spots):
         m = M(f'ns_c{i % 5}', cols[i % 5], 0.85)
         w = 0.3
-        limb(f'st{i}', (x, y, 0.4), (x, y, 0.4 + h), 0.17, 0.12, m, 4, caps=False)
-        limb(f'cap{i}', (x, y, 0.4 + h - 0.02), (x + 0.04, y, 0.4 + h + 0.2), 0.12, 0.02, red, 4, caps=False)
-        tilted_box(f'blue{i}', (x - 0.06, y - 0.12, 0.4 + h * 0.55), (0.05, 0.03, h * 0.6), 0, 0, 0, M('ns_blue', '#2f8fa3', 0.8))
+        limb(f'st{i}', (x, y, 0.32), (x, y, 0.32 + h), 0.24, 0.2, m, 4, caps=False)
+        limb(f'cap{i}', (x, y, 0.32 + h - 0.02), (x + 0.05, y, 0.32 + h + 0.28), 0.2, 0.03, red, 4, caps=False)
+        tilted_box(f'blue{i}', (x - 0.06, y - 0.12, 0.32 + h * 0.55), (0.05, 0.03, h * 0.6), 0, 0, 0, M('ns_blue', '#2f8fa3', 0.8))
     return [((2.6, -3.4, 2.0), (0, 0, 1.2)), ((-3.4, 2.4, 1.8), (0, 0, 1.2))]
 
 
@@ -359,7 +379,8 @@ def putti():
     """Two sandstone putti with a sheaf of wheat (Calwer Strasse 36 pavilion): a standing boy in drapery pats a kneeling child, on a stone plinth with a setts border."""
     sand = M('pu_sand', '#b6a37a', 0.95)
     setts = M('pu_setts', '#8c8f8a', 0.95)
-    slab_poly('border', [(-0.95, -0.7), (0.95, -0.7), (0.95, 0.7), (-0.95, 0.7)], 0, 0.04, setts)
+    pad('pu', 5, 5, '#6f9a45')
+    slab_poly('border', [(-0.95, -0.7), (0.95, -0.7), (0.95, 0.7), (-0.95, 0.7)], 0.05, 0.08, setts)
     box('plinth', -0.6, -0.45, 0.04, 0.6, 0.45, 0.2, M('pu_plinth', '#8d8b84', 0.95))
     z0 = 0.2
     A = dict(pelvis=(0.2, 0.0, z0 + 0.5), chest=(0.2, 0.0, z0 + 0.8), neck=(0.2, 0.0, z0 + 0.9), head=(0.18, -0.02, z0 + 1.0),
