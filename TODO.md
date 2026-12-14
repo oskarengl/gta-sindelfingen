@@ -120,3 +120,14 @@ Buildings:
 - [x] IKEA crossing redo: smooth top, no invisible walls, fences off the road, concrete walls (Street View shows concrete), lid in road tone
 - [x] Invisible walls at crossings
 - [x] Performance: FPS counter, adaptive resolution, batching (9 → ~13 fps full city on UHD 630). Test with ?area=x,z,r
+
+## Round 4 (Oskar, 2026-12-10) — branch claude/share-itch
+- [x] Real hedges traced as hedges, trees off pavements (`6d092ef`)
+- [x] Car shadow every frame (`6d092ef`)
+- [x] Destructible objects with a force table per kind, `breakables.js` (`6d092ef`)
+- [x] Marktplatz tree beds placed right; tree by Planiestraße removed (`6d092ef`, `d5ffe55`)
+- [x] Toilet pavilion on the Marktplatz rebuilt (`6d092ef`)
+- [x] More, irregular market stands; people no longer all run to them; stands don't sink when driven over (`6d092ef`)
+- [x] Car parks: old asphalt, bays, parked cars, all OSM lots (`6d092ef`)
+- [x] IKEA Parkhaus and both spirals drivable (`d5ffe55`)
+- [ ] Statues: better surfaces (separate session, branch claude/statue-surfaces-*)

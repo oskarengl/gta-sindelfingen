@@ -10,7 +10,7 @@ import http.server, mimetypes, os, subprocess, sys, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'dist', 'grand-thong-auto-sindelfingen.zip')
 NAME = 'Grand Thong Auto Sindelfingen'
-SCRIPTS = ['data-utm.js', 'foliage.js', 'infra.js', 'props.js', 'shops.js', 'shops_auto.js', 'water.js']
+SCRIPTS = ['breakables.js', 'data-utm.js', 'foliage.js', 'infra.js', 'props.js', 'shops.js', 'shops_auto.js', 'water.js']
 SKIP = {'assets/title-sindelfingen.png'}
 
 LOGO = ('<div class="logo" style="height:auto;margin-top:7vh;text-align:center;color:#fff;font-family:Anton,Impact,sans-serif;'
