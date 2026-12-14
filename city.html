@@ -200,7 +200,7 @@ import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=19';
 import { buildInfra } from './infra.js?v=10';
-import { artEnv, dressArt, swapArt } from './artmat.js?v=3';
+import { artEnv, dressArt, swapArt } from './artmat.js?v=5';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=262';
 import { propsTick, addProp } from './props.js?v=5';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=14';
@@ -5533,7 +5533,7 @@ const ART = [
   { f: 'putti', x: -703.2, z: 163.7, heading: 180, r: 0.7, clear: 3 },
   { f: 'cuborama', x: 106, z: 321, heading: 180, r: 1.9, clear: 3, pave: 'litter', pr: 5 },
   { f: 'harlekin', x: 133, z: 11.8, heading: 180, r: 1.0, pave: 'setts', clear: 7, pr: 10 },
-  { f: 'speakers_corner', x: 116.28, z: -7.72, heading: 197, r: 0, pave: 'setts', clear: 6, pr: 16 },
+  { f: 'speakers_corner', x: 116.28, z: -7.72, heading: 197, r: 0, pave: 'slabs', clear: 6, pr: 16 },
 ];
 const artNear = (x, z) => ART.some((a) => a.clear && Math.hypot(x - a.x, z - a.z) < a.clear);
 function artClear(T, stride) {                      // drop trees / bushes standing inside an artwork's cleared zone
@@ -5556,6 +5556,9 @@ function groundDecal(a, R) {                        // textured paving / cobbles
   else if (a.pave === 'setts') {   // small grey granite setts (10 x 20 cm) in offset rows, mixed light and mid grey
     x.fillStyle = '#585a5b'; x.fillRect(0, 0, N, N); const sw = Math.max(2, Math.round(0.2 / mpp)), sh = Math.max(2, Math.round(0.1 / mpp));
     for (let j = 0, r = 0; j < N; j += sh, r++) for (let i = -(r % 2) * (sw >> 1); i < N; i += sw) { const v = 105 + rnd() * 55; x.fillStyle = `rgb(${v},${v + 1},${v + 3})`; x.fillRect(i + 1, j + 1, sw - 1, sh - 1); } }
+  else if (a.pave === 'slabs') {   // large light-grey granite slabs (60 x 40 cm) with thin dark joints
+    x.fillStyle = '#4a4c4d'; x.fillRect(0, 0, N, N); const sw = Math.max(3, Math.round(0.6 / mpp)), sh = Math.max(3, Math.round(0.4 / mpp));
+    for (let j = 0, r = 0; j < N; j += sh, r++) for (let i = -(r % 2) * (sw >> 1); i < N; i += sw) { const v = 150 + rnd() * 30; x.fillStyle = `rgb(${v},${v + 1},${v + 3})`; x.fillRect(i + 1, j + 1, sw - 2, sh - 2); } }
   else if (a.pave === 'litter') {   // bare earth with a thick leaf litter
     x.fillStyle = '#4d3b28'; x.fillRect(0, 0, N, N);
     for (let k = 0; k < 5200; k++) { const t = rnd(), col = t < 0.35 ? '#6a4a27' : t < 0.6 ? '#8a6a30' : t < 0.8 ? '#58391f' : t < 0.92 ? '#7b5b2e' : '#4d5a2a'; x.fillStyle = col; x.save(); x.translate(rnd() * N, rnd() * N); x.rotate(rnd() * 6.3); x.fillRect(0, 0, 3 + rnd() * 5, 2 + rnd() * 3); x.restore(); } }

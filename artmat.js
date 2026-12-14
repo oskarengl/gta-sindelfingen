@@ -73,14 +73,14 @@ vec3 artBump(vec3 sp, vec3 sn, float h, float fd){
 const KIND = {
 bronze: /* glsl */`
   float f1 = fb(p * 16.0, fw * 16.0), f2 = fb(p * 4.5 + 7.0, fw * 4.5), st = fb(vec3(p.x * 12.0, p.y * 1.4, p.z * 12.0) + 3.0, fw * 12.0);
-  float pm = smoothstep(0.3, 0.9, 0.7 * (1.0 - f2) + 0.3 * st + 0.35 * dn + 0.5 * base - 0.2 * up) * PAT;      // patina collects in recesses, under edges, at the base, in rain streaks
+  float pm = smoothstep(0.42, 1.0, 0.7 * (1.0 - f2) + 0.3 * st + 0.35 * dn + 0.5 * base - 0.2 * up) * PAT;      // patina collects in recesses, under edges, at the base, in rain streaks
   float hi = smoothstep(0.45, 0.8, f1 * 0.55 + f2 * 0.5 + up * 0.3) * (1.0 - pm);                                     // raised, rubbed parts shine
   float tn = clamp(f2 * 0.55 + f1 * 0.45, 0.0, 1.0);
-  vec3 brn = mix(sg(vec3(0.12, 0.115, 0.095)), sg(vec3(0.3, 0.27, 0.2)), smoothstep(0.25, 0.8, tn));              // dark cast bronze, warm where rubbed
-  vec3 grn = mix(sg(vec3(0.09, 0.2, 0.17)), sg(vec3(0.24, 0.42, 0.36)), f1);                                          // verdigris
+  vec3 brn = mix(sg(vec3(0.16, 0.15, 0.115)), sg(vec3(0.33, 0.3, 0.22)), smoothstep(0.3, 0.8, tn));              // dark cast bronze, warm where rubbed
+  vec3 grn = mix(sg(vec3(0.08, 0.2, 0.17)), sg(vec3(0.2, 0.44, 0.38)), f1);                                          // verdigris
   col = mix(brn, grn, clamp(pm * (0.9 + 0.8 * PAT), 0.0, 0.92));
-  col = mix(col, sg(vec3(0.42, 0.32, 0.16)), hi * hi * 0.5);                                                       // warm gold only where rubbed bright
-  col *= 0.8 + 0.5 * hi * (1.0 - pm) + 0.2 * st;
+  col = mix(col, sg(vec3(0.42, 0.32, 0.16)), hi * hi * clamp(1.2 - PAT, 0.0, 1.0) * 0.5);                                                       // warm gold only where rubbed bright
+  col *= (0.8 + 0.5 * hi * (1.0 - pm) + 0.2 * st) * DARKW;
   aM = mix(0.8, 0.1, pm); aR = mix(0.38, 0.82, pm) - hi * 0.14 + (f1 - 0.5) * 0.14;
   aH = (f1 - 0.5) * 0.0015 + (f2 - 0.5) * 0.007;`,
 travertine: /* glsl */`
@@ -88,16 +88,17 @@ travertine: /* glsl */`
   float pit = smoothstep(0.6, 0.72, vn(p * 34.0)) * (0.35 + 0.65 * smoothstep(0.35, 0.7, vn(p * 6.0))) * aaw(fw * 34.0);
   float pit2 = smoothstep(0.66, 0.76, vn(p * 90.0 + 4.0)) * aaw(fw * 90.0);
   col *= vec3(0.9, 0.9, 0.92) * (0.72 + 0.44 * tn) * (0.92 + 0.14 * band);   // greyer, weathered limestone-travertine
-  col = mix(col, col * vec3(0.5, 0.45, 0.4), pit * 0.75 + pit2 * 0.4);
+  col = mix(col, col * vec3(0.6, 0.57, 0.54), pit * 0.35 + pit2 * 0.3);
   col = mix(col, col * vec3(0.78, 0.82, 0.62), base * 0.5 * tn);                                                      // algae / dirt at the foot
   aR = 0.96; aM = 0.0;
-  aH = (fb(p * 26.0, fw * 26.0) - 0.5) * 0.006 + (tn - 0.5) * 0.014 - pit * 0.012 - pit2 * 0.004;`,
+  aH = (fb(p * 26.0, fw * 26.0) - 0.5) * 0.006 + (tn - 0.5) * 0.014 - pit * 0.006 - pit2 * 0.003;`,
 sandstone: /* glsl */`
   float tn = fb(p * 7.0, fw * 7.0), gr = vn(p * 120.0) * aaw(fw * 120.0), pit = smoothstep(0.62, 0.74, vn(p * 55.0)) * aaw(fw * 55.0), l1 = fb(p * 5.0 + 20.0, fw * 5.0);
   float strk = smoothstep(0.5, 0.85, fb(vec3(p.x * 9.0, p.y * 0.9, p.z * 9.0) + 4.0, fw * 9.0));
   col *= (0.78 + 0.44 * tn) * (0.9 + 0.2 * gr);
-  col = mix(col, col * vec3(0.5, 0.48, 0.44), strk * (0.4 + 0.5 * (1.0 - up)));                                       // grime running down from the shoulders / head
-  col = mix(col, sg(vec3(0.5, 0.5, 0.14)), smoothstep(0.6, 0.78, l1) * (0.35 + 0.5 * up) * 0.7);                       // yellow-green lichen patches, mostly on top faces
+  col = mix(col, col * vec3(0.5, 0.46, 0.4), strk * (0.55 + 0.4 * (1.0 - up)));
+  col = mix(col, col * vec3(0.62, 0.52, 0.4), dn * 0.45);                                       // grime running down from the shoulders / head
+  col = mix(col, sg(vec3(0.5, 0.5, 0.14)), smoothstep(0.56, 0.74, l1) * (0.35 + 0.6 * up) * 0.85);                       // yellow-green lichen patches, mostly on top faces
   col = mix(col, col * vec3(0.62, 0.7, 0.5), base * 0.6);
   col *= 1.0 - 0.14 * pit;
   aR = 0.93; aM = 0.0; aH = (tn - 0.5) * 0.008 + (gr - 0.5) * 0.002 - pit * 0.0015;`,
@@ -139,7 +140,7 @@ marble: /* glsl */`
   float w1 = fb(p * 2.4, fw * 2.4), w2 = fb(p * 7.0 + 4.0, fw * 7.0), g1 = vn(p * 150.0) * aaw(fw * 150.0);
   float vein = 1.0 - smoothstep(0.0, 0.09, abs(fb(p * 3.2 + w1 * 1.6 + 8.0, fw * 3.2) - 0.5));                         // grey-white swirls of the polished gneiss
   float vein2 = 1.0 - smoothstep(0.0, 0.05, abs(fb(p * 8.0 + w2 * 1.2 + 2.0, fw * 8.0) - 0.5));
-  col *= 0.85 + 0.3 * w2; col = mix(col, col * vec3(0.55, 0.57, 0.6), vein * 0.7 + vein2 * 0.35);
+  col *= vec3(0.74, 0.79, 0.86) * (0.85 + 0.3 * w2); col = mix(col, col * vec3(1.9, 1.9, 1.9), vein * 0.75 + vein2 * 0.5);
   col = mix(col, col * 1.25, smoothstep(0.62, 0.8, g1) * 0.3);
   col = mix(col, col * vec3(0.8, 0.82, 0.75), base * 0.4);
   aR = 0.22 + 0.1 * vein; aM = 0.0; aH = (vein - 0.5) * 0.0004;`,
@@ -147,7 +148,7 @@ smoothconc: /* glsl */`
   float m = fb(p * 3.0, fw * 3.0), pore = smoothstep(0.74, 0.84, vn(p * 70.0)) * aaw(fw * 70.0);
   float st = fb(vec3(p.x * 14.0, p.y * 0.35, p.z * 14.0) + 3.0, fw * 14.0), st2 = fb(vec3(p.x * 40.0, p.y * 1.0, p.z * 40.0), fw * 40.0);
   col *= (0.88 + 0.24 * m);
-  col *= 1.0 - 0.5 * smoothstep(0.45, 0.8, st) * (0.35 + 0.65 * (1.0 - smoothstep(0.0, 1.8, p.y * 0.6 + 0.2))) - 0.12 * smoothstep(0.55, 0.85, st2);   // long vertical rain stains
+  col *= 1.0 - 0.22 * smoothstep(0.45, 0.8, st) * (0.35 + 0.65 * (1.0 - smoothstep(0.0, 1.8, p.y * 0.6 + 0.2))) - 0.05 * smoothstep(0.55, 0.85, st2);   // long vertical rain stains
   col *= 1.0 - 0.18 * pore;
   col = mix(col, col * vec3(0.6, 0.64, 0.52), base * 0.7);
   aR = 0.82; aM = 0.0; aH = (m - 0.5) * 0.002 - pore * 0.0008;`,
@@ -176,21 +177,21 @@ concrete: /* glsl */`
 paintsteel: /* glsl */`
   float op = vn(p * 260.0) * aaw(fw * 260.0), f1 = fb(p * 12.0, fw * 12.0), f2 = fb(p * 3.0 + 1.0, fw * 3.0);
   col = mix(col, col * vec3(0.95, 1.5, 1.4) + vec3(0.02, 0.006, 0.003), 0.3);                                            // dusty brick red rather than saturated
-  float chip = smoothstep(0.7, 0.78, f1 * 0.7 + vn(p * 45.0) * 0.45 * aaw(fw * 45.0) - 0.1 + base * 0.15 - up * 0.1);          // paint chipped to the grey primer
+  float chip = smoothstep(0.82, 0.9, f1 * 0.7 + vn(p * 45.0) * 0.45 * aaw(fw * 45.0) - 0.1 + base * 0.15 - up * 0.1);          // paint chipped to the grey primer
   float rust = smoothstep(0.55, 0.8, fb(p * 6.0 + 5.0, fw * 6.0)) * (0.2 + 0.8 * base);
   col *= 0.9 + 0.2 * f2;
   col = mix(col, sg(vec3(0.2, 0.21, 0.22)), chip * 0.8);
-  col = mix(col, sg(vec3(0.42, 0.2, 0.08)), rust * 0.6);
+  col = mix(col, sg(vec3(0.42, 0.2, 0.08)), rust * 0.25);
   float rain = smoothstep(0.55, 0.85, fb(vec3(p.x * 9.0, p.y * 0.7, p.z * 9.0), fw * 9.0)); col *= 1.0 - 0.18 * rain;
   aR = 0.55 + 0.25 * chip + 0.3 * rust + (op - 0.5) * 0.08; aM = 0.18 * (1.0 - chip) + 0.3 * chip;
   aH = (op - 0.5) * 0.0002 + (f1 - 0.5) * 0.002 - chip * 0.0012;`,
 brushed: /* glsl */`
   float sc = vn(vec3(p.x * 500.0, p.y * 6.0, p.z * 500.0)) * aaw(fw * 400.0) + vn(vec3(p.x * 6.0, p.y * 500.0, p.z * 6.0)) * aaw(fw * 400.0) * 0.6, f2 = fb(p * 4.0, fw * 4.0);
   float rib = (0.5 + 0.5 * sin(p.y * 160.0 + fb(p * 3.0, fw * 3.0) * 3.0)) * aaw(fw * 160.0 / 6.0);                          // fine ribbing of the tubes
-  col = vec3(0.62, 0.63, 0.63) * (0.88 + 0.24 * f2) * (0.98 + 0.03 * rib); col = mix(col, col * vec3(1.1, 1.05, 0.95), smoothstep(0.55, 0.8, f2) * 0.4);
+  col = vec3(0.72, 0.73, 0.74) * (0.88 + 0.24 * f2) * (0.98 + 0.03 * rib); col = mix(col, col * vec3(1.1, 1.05, 0.95), smoothstep(0.55, 0.8, f2) * 0.4);
   col = mix(col, col * vec3(0.7, 0.72, 0.65), base * 0.6);
   float rain = smoothstep(0.55, 0.85, fb(vec3(p.x * 9.0, p.y * 0.7, p.z * 9.0), fw * 9.0)); col *= 1.0 - 0.25 * rain;
-  aM = 0.7; aR = 0.4 + 0.1 * f2 + 0.1 * rain + (sc - 0.5) * 0.08; aH = (sc - 0.5) * 0.0004 + (rib - 0.5) * 0.0001;`,
+  aM = 0.6; aR = 0.5 + 0.1 * f2 + 0.1 * rain + (sc - 0.5) * 0.08; aH = (sc - 0.5) * 0.0004 + (rib - 0.5) * 0.0001;`,
 paintwood: /* glsl */`
   vec3 q = p * 38.0; q -= vGR * dot(q, vGR) * 0.96; float gr = fb(q + 3.0, fw * 38.0), gr2 = fb(q * 0.4, fw * 15.0);
   vec3 q2 = p * 11.0; q2 -= vGR * dot(q2, vGR) * 0.9; float brush = fb(q2 + 7.0, fw * 11.0);                                  // coarse brush strokes with the grain
@@ -206,8 +207,8 @@ charred: /* glsl */`
   vec3 q = p * 38.0; q -= vGR * dot(q, vGR) * 0.96; float gr = fb(q + 3.0, fw * 38.0);
   float cr = 1.0 - smoothstep(0.0, 0.07, abs(fb(p * 14.0 + 3.0, fw * 14.0) - 0.5));                                            // alligator cracks of charred oak
   float ash = fb(p * 6.0, fw * 6.0);
-  col = mix(sg(vec3(0.035, 0.032, 0.03)), sg(vec3(0.16, 0.15, 0.14)), smoothstep(0.5, 0.85, ash) * 0.7) * (0.6 + 0.8 * gr);
-  col *= 1.0 - 0.6 * cr;
+  col = mix(sg(vec3(0.13, 0.2, 0.2)), sg(vec3(0.36, 0.42, 0.4)), smoothstep(0.4, 0.85, ash) * 0.8) * (0.65 + 0.7 * gr);
+  col *= 1.0 - 0.45 * cr;
   col = mix(col, col * vec3(0.7, 0.75, 0.6) + vec3(0.004, 0.006, 0.002), base * 0.5);
   aR = 0.9; aM = 0.0; aH = (gr - 0.5) * 0.008 - cr * 0.006;`,
 wood: /* glsl */`
@@ -229,12 +230,12 @@ wood: /* glsl */`
   aR = 0.88; aM = 0.0; aH = (gr - 0.5) * 0.004 + (ring - 0.5) * 0.002 - crack * 0.003;`,
 glaze: /* glsl */`
   float m1 = fb(p * 4.0, fw * 4.0), m2 = fb(p * 11.0 + 3.0, fw * 11.0), m3 = fb(p * 2.2 + 9.0, fw * 2.2);
-  vec3 gl = mix(mix(sg(vec3(0.45, 0.55, 0.38)), sg(vec3(0.22, 0.52, 0.52)), smoothstep(0.35, 0.6, m1)), mix(sg(vec3(0.72, 0.55, 0.25)), sg(vec3(0.82, 0.78, 0.64)), smoothstep(0.4, 0.62, m2)), smoothstep(0.42, 0.58, m3));
-  col = mix(col, gl, 0.6) * (0.75 + 0.5 * m2);                                                                               // mottled sage / turquoise / ochre / cream glaze around the base colour
+  vec3 gl = mix(mix(sg(vec3(0.45, 0.55, 0.38)), sg(vec3(0.14, 0.55, 0.6)), smoothstep(0.3, 0.5, m1)), mix(sg(vec3(0.72, 0.55, 0.25)), sg(vec3(0.82, 0.78, 0.64)), smoothstep(0.4, 0.62, m2)), smoothstep(0.62, 0.8, m3));
+  col = mix(col, gl, 0.85) * (0.8 + 0.4 * m2);                                                                               // mottled sage / turquoise / ochre / cream glaze around the base colour
   float scr = smoothstep(0.9, 0.99, vn(vec3(p.x * 70.0, p.y * 3.0, p.z * 70.0))) * aaw(fw * 70.0), drip = smoothstep(0.6, 0.85, fb(vec3(p.x * 26.0, p.y * 2.0, p.z * 26.0) + 5.0, fw * 26.0));
   col *= 1.0 - 0.4 * scr - 0.22 * drip;
   col = mix(col, sg(vec3(0.16, 0.3, 0.1)) * (0.6 + 0.8 * m2), (1.0 - smoothstep(0.0, 0.28, p.y)) * 0.55 * (0.4 + 0.6 * m1));   // moss at the foot
-  aR = 0.36 + 0.25 * drip + 0.3 * scr; aM = 0.0; aH = (m2 - 0.5) * 0.004 + (m1 - 0.5) * 0.004 - scr * 0.002;`,
+  aR = 0.22 + 0.2 * drip + 0.3 * scr; aM = 0.0; aH = (m2 - 0.5) * 0.004 + (m1 - 0.5) * 0.004 - scr * 0.002;`,
 redglaze: /* glsl */`
   float m1 = fb(p * 6.0, fw * 6.0), m2 = fb(p * 17.0 + 3.0, fw * 17.0);
   col = mix(col * vec3(0.6, 0.5, 0.5), col * vec3(2.0, 1.2, 0.9), smoothstep(0.35, 0.7, m1)) * (0.8 + 0.4 * m2);
@@ -270,11 +271,11 @@ export function artMaterial(src, env) {
   const key = kind + '|' + src.color.getHexString() + '|' + src.roughness + '|' + src.metalness;
   if (cache.has(key)) return cache.get(key);
   const grain = kind === 'wood' || kind === 'paintwood' || kind === 'charred';
-  const pat = /mn_plate/.test(src.name || '') ? 1.3 : /fl_/.test(src.name || '') ? 0.85 : /bsp_/.test(src.name || '') ? 0.75 : /bs_patina/.test(src.name || '') ? 0.6 : /mn_/.test(src.name || '') ? 0.3 : /bs_bronze/.test(src.name || '') ? 0.2 : 0.5;
+  const pat = /mn_plate/.test(src.name || '') ? 0.9 : /fl_/.test(src.name || '') ? 0.85 : /bsp_/.test(src.name || '') ? 0.75 : /bs_patina/.test(src.name || '') ? 0.6 : /mn_/.test(src.name || '') ? 0.3 : /bs_bronze/.test(src.name || '') ? 0.2 : 0.5;
   const m = new THREE.MeshStandardMaterial({ color: src.color.clone(), roughness: src.roughness, metalness: src.metalness, envMap: env || null });
   m.name = 'art_' + kind;
   m.onBeforeCompile = (sh) => {
-    const defs = (grain ? '#define GRAIN\n' : '') + `#define PAT ${pat.toFixed(2)}\n#define DARKW ${/cb_wood/.test(src.name || '') ? '0.45' : '1.0'}\n`;
+    const defs = (grain ? '#define GRAIN\n' : '') + `#define PAT ${pat.toFixed(2)}\n#define DARKW ${/cb_wood/.test(src.name || '') ? '0.6' : /mn_plate/.test(src.name || '') ? '0.72' : '1.0'}\n`;
     sh.vertexShader = defs + 'varying vec3 vOP; varying vec3 vON;\n' + (grain ? 'attribute vec3 aGrain; varying vec3 vGR;\n' : '')
       + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vOP = position; vON = normal;${grain ? ' vGR = aGrain;' : ''}`);
     sh.fragmentShader = defs + sh.fragmentShader
@@ -292,7 +293,7 @@ ${KIND[kind]}
     m.userData.sh = sh;
   };
   m.customProgramCacheKey = () => 'art_' + kind + (grain ? 'g' : '') + pat + (/cb_wood/.test(src.name || '') ? 'd' : '');
-  if (env) m.envMapIntensity = kind === 'bronze' ? 0.85 : kind === 'polished' ? 0.5 : kind === 'brushed' || kind === 'gold' || kind === 'polished' ? 1.1 : 0.35;
+  if (env) m.envMapIntensity = kind === 'bronze' ? 0.85 : kind === 'polished' ? 0.5 : kind === 'brushed' ? 0.6 : kind === 'gold' ? 1.1 : 0.35;
   cache.set(key, m); return m;
 }
 
