@@ -242,7 +242,7 @@ scene.fog = new THREE.Fog(SKY, 180, 700);
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.3, 2500);
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (tiles) tiles.setResolutionFromRenderer(camera, renderer); });
 
-scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x77705a, 1.9));
+const HEMI = new THREE.HemisphereLight(0xe4f0ff, 0x77705a, 1.9); scene.add(HEMI);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -251,6 +251,59 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 const SUN_OFF = new THREE.Vector3(-170, 260, 120);
+
+// ---------------------------------------------------------------- sky, haze and exposure (realism item 1, 2026-12-14)
+// Street View shows a deep blue zenith fading into a pale hazy horizon with fair-weather clouds, white render that is
+// almost pure white in the sun and clearly cooler and darker in the shade. The old look was one flat sky colour, fog in
+// that same colour and no tone mapping, so white walls came out dull beige-grey. Now: a sky dome (gradient, sun glow,
+// two drifting cloud layers) that follows the camera, fog in the horizon haze colour, filmic tone mapping and more sun /
+// less fill light. ?nosky = old flat sky and light. window.__SKY = uniforms + light settings (tune live with __dev.light).
+const SKYDOME = (() => {
+  if (new URLSearchParams(location.search).has('nosky')) return null;
+  const lin = (h) => new THREE.Color(h);
+  const U = { uZen: { value: lin('#1f5cc0') }, uMid: { value: lin('#5b92da') }, uHaze: { value: lin('#cddcea') }, uSunDir: { value: SUN_OFF.clone().normalize() },
+    uSunCol: { value: lin('#fff3dc') }, uT: { value: 0 }, uCover: { value: 0.46 }, uCloudCol: { value: lin('#ffffff') }, uCloudDark: { value: lin('#a9b4c4') } };
+  const mat = new THREE.ShaderMaterial({ uniforms: U, depthWrite: false, depthTest: false, side: THREE.BackSide, fog: false,
+    vertexShader: `varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
+    fragmentShader: `uniform vec3 uZen, uMid, uHaze, uSunDir, uSunCol, uCloudCol, uCloudDark; uniform float uT, uCover; varying vec3 vDir;
+      float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p) { float a = 0.5, s = 0.0; mat2 r = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 5; i++) { s += a * vn(p); p = r * p; a *= 0.5; } return s; }
+      void main() {
+        vec3 d = normalize(vDir); float y = d.y;
+        float h = clamp(y, 0.0, 1.0);
+        vec3 col = mix(uHaze, uMid, smoothstep(0.0, 0.22, h)); col = mix(col, uZen, smoothstep(0.18, 0.85, h));
+        if (y < 0.0) col = uHaze * mix(1.0, 0.86, smoothstep(0.0, -0.3, y));
+        float sd = max(dot(d, uSunDir), 0.0);
+        col += uSunCol * (pow(sd, 8.0) * 0.18 + pow(sd, 64.0) * 0.35) * (0.6 + 0.4 * h);
+        col = mix(col, vec3(1.6, 1.5, 1.35), smoothstep(0.9994, 0.9997, sd));
+        if (y > 0.008) {
+          vec2 q = d.xz / (y + 0.08) * 1.15 + vec2(uT * 0.004, uT * 0.0016);
+          float n = fbm(q), n2 = fbm(q * 2.3 + 7.1);
+          float c = smoothstep(uCover, uCover + 0.22, n * 0.78 + n2 * 0.32);
+          float shade = smoothstep(uCover - 0.05, uCover + 0.45, fbm(q + uSunDir.xz * 0.09) * 0.78 + n2 * 0.32);   // thicker toward the sun = darker base
+          vec3 cc = mix(uCloudCol, uCloudDark, shade * 0.75) + uSunCol * pow(sd, 6.0) * 0.25;
+          float fade = smoothstep(0.008, 0.16, y);
+          col = mix(col, mix(uHaze, cc, fade * 0.9 + 0.1), c * (0.35 + 0.65 * fade));
+          // thin high streaks
+          float ci = smoothstep(0.55, 0.85, fbm(vec2(q.x * 0.35, q.y * 1.6) * 1.3 + 3.0)) * 0.22 * fade;
+          col = mix(col, uCloudCol, ci * (1.0 - c));
+        }
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), mat);
+  m.frustumCulled = false; m.renderOrder = -1e6; m.name = 'skydome';
+  m.onBeforeRender = (r, sc, cam) => { m.position.copy(cam.position); m.updateMatrixWorld(); U.uT.value = performance.now() / 1000; };
+  scene.add(m);
+  SKY.copy(U.uHaze.value); scene.fog.color = SKY;
+  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.35;   // AgX: the most photo-like of ACES / AgX / Neutral in A/B shots (lighter asphalt, softer shade, natural greens)
+  HEMI.color.set(0x8fb4e8); HEMI.groundColor.set(0x8a8070); HEMI.intensity = 1.5; sun.color.set(0xfff0dc); sun.intensity = 4.3;
+  window.__SKY = { U, mesh: m };
+  return m;
+})();
 
 // ---------------------------------------------------------------- official 3D city (LGL BW Open GeoData)
 // city/*.bin come from helper scripts/convert_lgl.js: DGM1 terrain, LoD2 buildings, nDOM1 trees, DOP20 photos.
@@ -449,6 +502,18 @@ async function setupLGL() {
     LGL.wallGeo = g; LGL.wallPid = pidS; LGL.wallBid = bid;
     LGL.wallMeshes = []; LGL.roofMeshes = [];
     LGL.bcol = bcol; LGL.kinds = kinds;
+    // wall foot (realism item 1): per vertex, the height of the wall's bottom edge straight below it, so the shader can
+    // darken the lowest metre a little (contact shade where the render meets the ground). Exact on sloped ground too: a
+    // top vertex takes the lowest vertex of the same polygon at the same spot.
+    if (!QS.has('nosky')) {
+      const gy = new Float32Array(n);
+      for (let v0 = 0; v0 < n;) { let v1 = v0 + 1; while (v1 < n && pidS[v1] === pidS[v0]) v1++;
+        const low = new Map(); for (let v = v0; v < v1; v++) { const k = Math.round(pos[v * 3] * 3) + ',' + Math.round(pos[v * 3 + 2] * 3), y = pos[v * 3 + 1]; if (!(low.get(k) <= y)) low.set(k, y); }
+        let mn = 1e9; for (let v = v0; v < v1; v++) mn = Math.min(mn, pos[v * 3 + 1]);
+        for (let v = v0; v < v1; v++) { const k = Math.round(pos[v * 3] * 3) + ',' + Math.round(pos[v * 3 + 2] * 3); gy[v] = low.get(k) ?? mn; }
+        v0 = v1; }
+      g.setAttribute('gy', new THREE.BufferAttribute(gy, 1));
+    }
     chunkMeshes(g, sorted.keys, wallMaterial(), LGL.wallMeshes);
   }
   // roofs: textured from the aerial photo they were measured against
@@ -2083,7 +2148,7 @@ function buildLGLRoads() {
   const kerb = new Acc(), road = new Acc(), marks = new Acc(), paved = new Acc(), pavedA = new Acc(), kstone = new Acc();
   // pavements: mostly asphalt behind a granite kerb (Oskar 2026-12-08: the stone tiles were everywhere); stone paving only on
   // pedestrian streets, steps and squares
-  const asphalt = lin('#5c5e62'), asphaltBig = lin('#535559'), side = lin('#7d7e80'), line = lin('#ecebe4'), granite = lin('#9a9893');
+  const asphalt = lin(QS.has('nosky') ? '#5c5e62' : '#61605d'), asphaltBig = lin(QS.has('nosky') ? '#535559' : '#595855'), side = lin('#7d7e80'), line = lin('#ecebe4'), granite = lin('#9a9893');
   // footways, pedestrian streets, steps and squares: paving stones; park paths and tracks: gravel
   const PAVE = { footway: lin('#808183'), pedestrian: lin('#9c9a95'), steps: lin('#a09e98'), cycleway: lin('#8a7a76'), path: lin('#a8997f'), track: lin('#9c8c72') }, STONE = new Set(['pedestrian', 'steps']);
   for (const a of CITY.areas) if (a.k === 'plaza' && a.pts.length >= 3) {
@@ -2134,6 +2199,17 @@ function buildLGLRoads() {
           .replace('#include <map_fragment>', '#include <map_fragment>\n{ float lawn = 0.0; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { float kc = floor(texture2D(uVegK, (vKW.xz + vec2(float(a), float(b)) * 0.7 - uRectK.xy) / uRectK.zw).r * 255.0 + 0.5); lawn += (kc == 1.0 || kc == 2.0 || kc == 3.0 || kc == 4.0 || kc == 9.0 || kc == 11.0 || kc == 7.0) ? 1.0 : 0.0; } if (lawn >= 5.0) discard; }');   // majority of 9 taps: clean lawn edges (the wobbly single tap frayed them: grass over stones)
       };
       dm.customProgramCacheKey = () => 'kerbveg';
+    }
+    if (acc === road && SKYDOME) {        // realism item 1: worn asphalt, broad lighter/darker patches (15-40 m) so the road is not one flat tone
+      dm.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvRW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec2 vRW;
+float rh(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); return fract(p.x * p.y); }
+float rn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rh(i), rh(i + vec2(1.0, 0.0)), f.x), mix(rh(i + vec2(0.0, 1.0)), rh(i + vec2(1.0, 1.0)), f.x), f.y); }`)
+          .replace('#include <map_fragment>', '#include <map_fragment>\n{ float pn = rn(vRW / 31.0) * 0.55 + rn(vRW / 9.0 + 4.3) * 0.3 + rn(vRW / 3.1 + 9.1) * 0.15; diffuseColor.rgb *= 0.9 + 0.2 * pn; }');
+      };
+      dm.customProgramCacheKey = () => 'roadwear';
     }
     // in 320 m tiles: one city-wide mesh per layer (1.2 M triangles) could never be culled (perf, Oskar 2026-12-08)
     const tiles = new Map();
@@ -2692,7 +2768,9 @@ function wallMaterial() {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.gAtlas = gAtlasU;
     lmHide(sh);
-    sh.vertexShader = 'attribute vec3 auv;\nvarying vec3 vAuv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vAuv = auv;');
+    const foot = !QS.has('nosky');
+    sh.vertexShader = 'attribute vec3 auv;\nvarying vec3 vAuv;\n' + (foot ? 'attribute float gy;\nvarying float vFoot;\n' : '') + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vAuv = auv;' + (foot ? '\n  vFoot = position.y - gy;' : ''));
+    if (foot) sh.fragmentShader = 'varying float vFoot;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 1.08 * mix(0.6, 1.0, smoothstep(0.0, 1.3, vFoot)) * mix(0.9, 1.0, smoothstep(0.0, 3.5, vFoot));');
     sh.fragmentShader = 'uniform sampler2D gAtlas;\nvarying vec3 vAuv;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
   if (vAuv.z > 0.0) {
     vec4 ga = texture2D(gAtlas, vAuv.xy);
@@ -2712,7 +2790,7 @@ function wallMaterial() {
     }
   }`);
   };
-  m.customProgramCacheKey = () => 'gwall3';
+  m.customProgramCacheKey = () => 'gwall3' + (QS.has('nosky') ? '' : 'f');
   return m;
 }
 
@@ -4655,6 +4733,7 @@ function powerPylons() {
           vec3 H = normalize(uSun - vV); float st = sqrt(max(0.0, 1.0 - pow(dot(normalize(vT), H), 2.0)));
           col += vec3(1.0, 0.97, 0.9) * pow(st, 40.0) * 0.35;
           gl_FragColor = vec4(col, a);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
           #include <fog_fragment>
         }`,
@@ -8320,7 +8399,7 @@ async function init(real, token) {
       await setupGoogle(token); googlePrepare(LGL.wallGeo, LGL.wallPid, LGL.wallBid);
     }
     if (FAC.on) buildFacades(); LT('facades');
-    scene.fog = new THREE.Fog(SKY, 350, 1800);
+    scene.fog = SKYDOME ? new THREE.FogExp2(SKY, 0.0011) : new THREE.Fog(SKY, 350, 1800);   // sky on: aerial perspective, distant hills and blocks fade into the haze
     camera.far = 1850; camera.updateProjectionMatrix();          // the fog is solid from 1800 m: nothing beyond it to draw
   }
   player.mesh = makeCharacter('Hoodie_Character'); scene.add(player.mesh);
@@ -8384,6 +8463,12 @@ const __dev = (window.__dev = {
     return { n: hits.size, byTag, list: [...hits.values()].slice(0, maxOut) };
   },
   get scene() { return scene; },
+  get renderer() { return renderer; }, get sun() { return sun; }, get hemi() { return HEMI; },
+  // live light tuning: __dev.light({ exp, hemi, sun, tone: 'aces'|'agx'|'none', cover }) -> current values
+  light(o = {}) { if (o.exp !== undefined) renderer.toneMappingExposure = o.exp; if (o.hemi !== undefined) HEMI.intensity = o.hemi; if (o.sun !== undefined) sun.intensity = o.sun;
+    if (o.tone) { renderer.toneMapping = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, none: THREE.NoToneMapping }[o.tone]; scene.traverse((q) => { const ms = q.material ? [].concat(q.material) : []; for (const mm of ms) mm.needsUpdate = true; }); }
+    if (o.cover !== undefined && window.__SKY) __SKY.U.uCover.value = o.cover;
+    return { exp: renderer.toneMappingExposure, hemi: HEMI.intensity, sun: sun.intensity, tone: renderer.toneMapping }; },
   circlesNear(x, z, r = 5) { return circles.filter((c) => Math.hypot(c[0] - x, c[1] - z) < r + c[2]); },   // collision circles (trees, posts) near a point
   collide(x, z, r = 0.4) { const q = collide(x, z, r); return { x: q.x, z: q.z, hit: q.hit, tree: q.tree }; },
   segsAt(x, z, r = 1) { return segs.map((g, i) => [i, g]).filter(([, g]) => { const dx = g[2] - g[0], dz = g[3] - g[1], t = Math.max(0, Math.min(1, ((x - g[0]) * dx + (z - g[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(g[0] + dx * t - x, g[1] + dz * t - z) < r; }).map(([i, g]) => [i, ...g.map((v) => +v.toFixed(1))]); },
