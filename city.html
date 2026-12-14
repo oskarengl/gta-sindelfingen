@@ -1205,7 +1205,8 @@ function parkingTick() {
 }
 // ---- IKEA Parkhaus (Oskar 2026-12-10: "make the IKEA Parkhaus driveable, also the spiral there"). The official aerial photo
 // shows two round ramp towers (green roofs, ~19 m across) at the west and south-east corners of the store, and the roof of
-// the store block as the car park: a painted deck in the north-east, driveways round the green store roof. In LGL the whole
+// the store block as the car park: a painted deck in the north-east. Photo (Maps): the towers are drums of light-grey panels and
+// grey mesh sheets under a thin overhanging canopy disk; cars drive in at street level. In LGL the whole
 // complex is one block (DEBW_001000spB8U) with a flat top at y = 8.98, the towers included. Here: each tower gets a helix
 // ramp (one way up, ~3.4 m a turn) round a concrete core, from a cut-open entrance facing the street up to a landing at deck
 // height, open sides with columns and a green roof above; the block's top is the parking deck (groundAt via ikeaAt), with
@@ -1245,9 +1246,9 @@ function ikeaAt(x, z, from) {
   if (!IKEA.on || x < IKEA.box[0] || x > IKEA.box[2] || z < IKEA.box[1] || z > IKEA.box[3]) return -Infinity;
   for (const T of IKEA.towers) if (Math.hypot(x - T.c[0], z - T.c[1]) < IKEA.R) return ikeaHelix(T, x, z, from);
   if (from < IKEA.Y - 0.6) return -Infinity;
-  for (const [a, b, c] of IKEA.fp) { const s = (p, q) => (x - q[0]) * (p[1] - q[1]) - (p[0] - q[0]) * (z - q[1]), d1 = s(a, b), d2 = s(b, c), d3 = s(c, a);
-    if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return IKEA.Y; }
-  return -Infinity;
+  let ins = false;                   // footprint rings (holes flip it back)
+  for (const P of IKEA.fp) for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) ins = !ins; }
+  return ins ? IKEA.Y : -Infinity;
 }
 function ikeaParkhaus() {
   if (!IKEA.on || !inArea(200, 800, 160)) return;
@@ -1256,12 +1257,13 @@ function ikeaParkhaus() {
   for (const T of IKEA.towers) {
     const ex = T.c[0] + Math.cos(T.e) * R, ez = T.c[1] + Math.sin(T.e) * R;
     segs.forEach((g, id) => { if (!SEGTAGS[id] || !SEGTAGS[id].includes(IKEA.id)) return; const mx = (g[0] + g[2]) / 2, mz = (g[1] + g[3]) / 2;
-      if (Math.hypot(mx - ex, mz - ez) < 4.2) { SEGY[id] = [T.y0 + 2.6, 1e9]; } });
+      if (Math.hypot(mx - ex, mz - ez) < 4.2) { SEGY[id] = [T.y0 + 2.6, 1e9]; return; }
+      if (Math.hypot(g[2] - g[0], g[3] - g[1]) < 2 && Math.abs(Math.hypot(mx - T.c[0], mz - T.c[1]) - R) > 0.4 && T.j.some(([jx, jz]) => Math.hypot(g[0] - jx, g[1] - jz) < 0.3 || Math.hypot(g[2] - jx, g[3] - jz) < 0.3)) SEGY[id] = [-1e9, Y - 1.2]; });   // the short stubs where tower and block meet
     const [p, q] = T.j; SEGTAG = 'ikea'; const s0 = segs.length; addSeg(p[0], p[1], q[0], q[1]); for (let s = s0; s < segs.length; s++) SEGY[s] = [-1e9, Y - 1.2];
     addCircle(T.c[0], T.c[1], rIn);
   }
   // meshes: ramp slab, parapet, lane line, core, columns, landing, roof
-  const P = [], N = [], C = [], con = lin('#a9a8a2'), con2 = lin('#8e8d88'), under = lin('#7a7975'), lane = lin('#d8b23a'), white = lin('#e6e4dc'), green = lin('#5f7a36');
+  const P = [], N = [], C = [], con = lin('#a9a8a2'), con2 = lin('#8e8d88'), under = lin('#7a7975'), lane = lin('#d8b23a'), white = lin('#e6e4dc'), green = lin('#c9ccce');   // the roof disk: light grey steel canopy (Maps photo, 2026-12-14)
   const tri = (a, b, c, col) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
     for (const v of [a, b, c]) { P.push(v[0], v[1], v[2]); N.push(nx / l, ny / l, nz / l); C.push(col[0], col[1], col[2]); } };
   const quad = (a, b, c, d, col) => { tri(a, b, c, col); tri(a, c, d, col); };
@@ -1271,12 +1273,19 @@ function ikeaParkhaus() {
     for (let a = 0; a < end - 1e-6; a += st) { const b = Math.min(end, a + st), ya = yAt(a), yb = yAt(b);
       quad(pt(a, rIn, ya + 0.02), pt(a, rOut, ya + 0.02), pt(b, rOut, yb + 0.02), pt(b, rIn, yb + 0.02), con);               // driving surface (winding: up)
       quad(pt(a, rIn, ya - 0.35), pt(b, rIn, yb - 0.35), pt(b, rOut, yb - 0.35), pt(a, rOut, ya - 0.35), under);              // underside
+      if (a < 0.55) continue;           // the way in: no parapet across the entrance
       quad(pt(a, rOut, ya - 0.35), pt(b, rOut, yb - 0.35), pt(b, rOut, yb + 1.0), pt(a, rOut, ya + 1.0), con2);              // parapet, inside face
       quad(pt(a, rOut + 0.2, ya + 1.0), pt(b, rOut + 0.2, yb + 1.0), pt(b, rOut + 0.2, yb - 0.35), pt(a, rOut + 0.2, ya - 0.35), con2);   // outside face
       quad(pt(a, rOut, ya + 1.0), pt(b, rOut, yb + 1.0), pt(b, rOut + 0.2, yb + 1.0), pt(a, rOut + 0.2, ya + 1.0), white);   // coping
       if (a < T.total && Math.floor(a / 0.21) % 2 === 0) { const rm = (rIn + rOut) / 2; quad(pt(a, rm - 0.06, ya + 0.04), pt(a, rm + 0.06, ya + 0.04), pt(b, rm + 0.06, yb + 0.04), pt(b, rm - 0.06, yb + 0.04), lane); }
     }
-    // the entrance gap in the parapet's first metres is the street level: no parapet below the first turn's ceiling
+    // the drum over the entrance (the restyle's full-height wall slices there are cut out): light grey panels with
+    // dark joints from the lintel at 3.4 m up to the drum's top, a dark lintel band
+    { const a0 = -0.47, a1 = 0.47, st2 = 0.06, panel = lin('#c3c6c8'), joint = lin('#6d7275'), lint = lin('#4a4f55');
+      for (let a = a0; a < a1 - 1e-6; a += st2) { const b = Math.min(a1, a + st2), col = Math.floor((a - a0) / st2) % 4 === 0 ? joint : panel;
+        quad(pt(a, R + 0.02, T.gy + 3.4), pt(b, R + 0.02, T.gy + 3.4), pt(b, R + 0.02, Y + 0.6), pt(a, R + 0.02, Y + 0.6), col);
+        quad(pt(a, R + 0.08, T.gy + 2.9), pt(b, R + 0.08, T.gy + 2.9), pt(b, R + 0.08, T.gy + 3.4), pt(a, R + 0.08, T.gy + 3.4), lint);
+        quad(pt(a, R - 0.3, T.gy + 2.9), pt(b, R - 0.3, T.gy + 2.9), pt(b, R + 0.08, T.gy + 2.9), pt(a, R + 0.08, T.gy + 2.9), lint); } }
     // core and columns up to the roof, the roof (green on top, white fascia)
     const top = Y + 3.4, seg = 28;
     for (let i = 0; i < seg; i++) { const a = i / seg * TAU, b = (i + 1) / seg * TAU;
@@ -3955,6 +3964,18 @@ const RESTYLE_PIX = 1.6e6;
 // generic facades and roof marks already know these buildings. ?nodefer = build everything up front (old behaviour).
 // __dev.restyleTimes = ms per building, __dev.defer = queue state.
 const RST = [], DEFER = { on: !QS.has('nodefer') && !AREA, spawn: [-64, -74], R: 320, q: [], done: 0, ms: 0 };
+// drop the triangles whose centre f(x, y, z) picks (world coordinates; the group must not be moved): openings cut into a
+// finished facade, e.g. the IKEA ramp entrances
+function cutTris(grp, f) {
+  grp.updateMatrixWorld(true); const v = new THREE.Vector3();
+  grp.traverse((o) => { if (!o.isMesh || !o.geometry.attributes.position) return; let g = o.geometry; if (g.index) g = o.geometry = g.toNonIndexed();
+    const A = g.attributes, P = A.position.array, n = P.length / 9, keep = []; let cut = 0;
+    for (let t = 0; t < n; t++) { v.set((P[t * 9] + P[t * 9 + 3] + P[t * 9 + 6]) / 3, (P[t * 9 + 1] + P[t * 9 + 4] + P[t * 9 + 7]) / 3, (P[t * 9 + 2] + P[t * 9 + 5] + P[t * 9 + 8]) / 3).applyMatrix4(o.matrixWorld);
+      if (f(v.x, v.y, v.z)) cut++; else keep.push(t); }
+    if (!cut) return;
+    for (const k in A) { const a = A[k], w = a.itemSize, src = a.array, out = new src.constructor(keep.length * 3 * w); keep.forEach((t, j) => out.set(src.subarray(t * 3 * w, (t + 1) * 3 * w), j * 3 * w)); g.setAttribute(k, new THREE.BufferAttribute(out, w, a.normalized)); }
+    g.clearGroups(); g.computeBoundingSphere(); });
+}
 function restyleNow(bi, st) { const t = performance.now(), r = restyle0(bi, st); RST.push([st.name || String(bi), Math.round(performance.now() - t)]); return r; }
 function restyle(ref, st) {
   const bi = typeof ref === 'number' ? ref : findBuilding(ref);
@@ -4122,6 +4143,7 @@ function restyle0(ref, st) {
   if (st.ridgeTower) ridgeTower(ctx, st.ridgeTower);
   if (st.extras) st.extras(ctx);
   if (acc.p.length) grp.add(acc.mesh());
+  if (st.cut) cutTris(grp, st.cut);
   (window.__restyled ||= []).push({ name: st.name || b.id, bi, g0, walls: walls.map((W) => ({ o: W.o, n: W.n, ux: W.ux, L: W.L, top: W.top, wins: (W.wins || []).length })), grp });
   grp.userData.batch = true; scene.add(grp); grp.updateMatrixWorld(true);
   return ctx;
@@ -6604,6 +6626,7 @@ function buildRestyled() {
       const sg = (W.mid[0] - ctx.b.c[0]) * W.n[0] + (W.mid[1] - ctx.b.c[1]) * W.n[1] < 0 ? -1 : 1;
       const P = WP(W, W.L * 0.5, ctx.g0 + W.top - 4.6 - w / 8 + 2.2, 0.18 * sg); m.position.set(P[0], P[1], P[2]); m.rotation.y = Math.atan2(W.n[0] * sg, W.n[1] * sg); ctx.grp.add(m); };
     restyle('DEBW_001000spB8U', { name: 'IKEA', seed: 1977, roof: { kind: 'gravel', tint: '#b9b7ae' },
+      cut: (x, y, z) => IKEA.towers.some((T) => Math.hypot(x - T.c[0] - Math.cos(T.e) * IKEA.R, z - T.c[1] - Math.sin(T.e) * IKEA.R) < 4.4 && y < IKEA.Y + 2) || (y > IKEA.Y - 1.5 && IKEA.towers.some((T) => Math.hypot(x - T.c[0], z - T.c[1]) < IKEA.R - 0.6)),   // ramp entrances, no roof over the ramps
       wallFor: (W) => isCore(W) ? { kind: 'concrete', col: '#e8e8e4' } : { kind: 'plaster', col: '#0a55b8', noise: '0,40,120' },
       zones: [{ y0: -2, y1: 1.0, mat: { kind: 'concrete', col: '#3a3f45' }, when: (W) => !isCore(W) }, { y0: -1.4, y1: 'top', mat: { kind: 'concrete', col: '#203047' }, when: (W) => !isCore(W) && W.L > 12 }],
       bands: [],
