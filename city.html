@@ -200,6 +200,7 @@ import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=19';
 import { buildInfra } from './infra.js?v=10';
+import { artEnv, dressArt, swapArt } from './artmat.js?v=1';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=262';
 import { propsTick, addProp } from './props.js?v=5';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=14';
@@ -5584,15 +5585,17 @@ window.__artQuad = async function (nm) {
   let o = document.getElementById('artsheet'); if (!o) { o = document.createElement('img'); o.id = 'artsheet'; o.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:contain;background:#000;z-index:99999'; document.body.appendChild(o); }
   o.src = c.toDataURL('image/jpeg', 0.9); await o.decode(); return nm;
 };
+window.__artMats = (on) => window.__art.forEach((a) => swapArt(a.g, on));   // dev: false = flat Lambert (fps A/B)
 function publicArt() {
-  if (/noart/.test(location.search)) return;
+  if (/noart(?!mat)/.test(location.search)) return;
   const loader = new GLTFLoader(); window.__art = [];
   for (const a of ART) {
     if (a.off) continue;
     if (a.pave && !/nodecal/.test(location.search)) groundDecal(a, a.pr || (a.clear || 4) + 2);
     loader.load(`assets/art/${a.f}.glb`, (gl) => {
       const g = new THREE.Group(); g.name = 'art_' + a.f;
-      gl.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.map ? 0xffffff : m.color }); o.castShadow = true; o.receiveShadow = true; });
+      if (/noartmat/.test(location.search)) gl.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.map ? 0xffffff : m.color }); o.castShadow = true; o.receiveShadow = true; });
+      else dressArt(gl.scene, artEnv(renderer));   // procedural surfaces (artmat.js); ?noartmat = flat Lambert
       g.add(gl.scene); g.position.set(a.x, a.y ?? (a.water ? waterLevel(a.x, a.z) ?? spawnY(a.x, a.z) : spawnY(a.x, a.z)), a.z); g.rotation.y = Math.PI - a.heading * Math.PI / 180; if (a.s) g.scale.setScalar(a.s); scene.add(g);
       if (a.r) addCircle(a.x, a.z, a.r);
       window.__art.push({ f: a.f, g });
