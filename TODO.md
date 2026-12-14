@@ -120,3 +120,13 @@ Buildings:
 - [x] IKEA crossing redo: smooth top, no invisible walls, fences off the road, concrete walls (Street View shows concrete), lid in road tone
 - [x] Invisible walls at crossings
 - [x] Performance: FPS counter, adaptive resolution, batching (9 → ~13 fps full city on UHD 630). Test with ?area=x,z,r
+
+## J. Realism gaps vs. Street View (analysis 2026-12-14, details in REALISM-GAPS.md)
+- [ ] 56. Sky dome with gradient + clouds, horizon-haze fog, ACES tone mapping, baked AO at wall bases
+- [ ] 57. Parked cars along streets (OSM parking:* tags + heuristic) and in car parks
+- [ ] 58. Street lamps, street-name and traffic signs, bollards (instanced)
+- [ ] 59. Road markings (edge/stop/give-way lines, cycle lanes, parking bays, manholes) + sett/paving surfaces from OSM
+- [ ] 60. Roof eaves overhang, fascia, gutters, chimneys
+- [ ] 61. Front gardens: street-side bushes -> trimmed hedges, low walls, fences
+- [ ] 62. Far windows: sky-reflecting glass instead of black holes
+- [ ] 63. Dual carriageways: lane lines on oneway halves, medians between them
