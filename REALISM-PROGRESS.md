@@ -1,7 +1,7 @@
 # Realism gaps: progress log (worktree .claude/worktrees/realism-gaps, branch claude/realism-gaps)
 
 Heartbeat (updated by the working session every ~15 min; if it is less than 25 min old, another session is still working on this — do not start in parallel):
-HEARTBEAT: 2026-12-14 17:27 (+01:00)
+HEARTBEAT: 2026-12-14 17:37 (+01:00)
 
 Process per item (Oskar, 2026-12-14): work through REALISM-GAPS.md items 1..8 in order, one by one. For each: build it, take
 game screenshots, let an independent critic subagent compare with Street View (viewed only, never saved) and grade it;
@@ -15,7 +15,7 @@ fix and repeat until the critic says GOOD; then commit, tick it in TODO.md (item
 | 4 | Road markings, surfaces | done (critic not GOOD, stopped after 5 rounds) | 332020e | r1-r5: 6/10 NOT GOOD |
 | 5 | Roof eaves, chimneys | done | see git log | r1 6, r2 6.5, r3 7/10 GOOD |
 | 6 | Front gardens | done (critic not GOOD, stopped after 5 rounds) | see git log | r1 5, r2 5, r3 5.5, r4 6.5, r5 6.5/10 |
-| 7 | Far windows | | | |
+| 7 | Far windows | done | see git log | r1 5, r2 5.5, r3 6.5, r4 7/10 GOOD |
 | 8 | Dual carriageways | | | |
 
 ## Item 2, parked cars: why it stopped at NOT GOOD
@@ -79,4 +79,13 @@ fronts.js, wired in setupLGL before buildBushes (?nofronts = off).
 Critic open points (r5, 6.5/10): the Bruckner OSM hedges still read as shaggy leaf masses next to the real trimmed ones
 (this is Oskar's chosen hedge look, so I only lowered them); fences need gate posts, letterboxes, slight height variation;
 forecourts behind fences are bare (paths to the door, bins, flower strips); conifers too small.
+
+## Item 7, far windows
+city.html putFar (facade far level, beyond FAC.NEAR = 260 m; ?oldfar = old look): instead of a near-black rectangle each
+far window is a frame in the window's own near frame colour (10 cm), glass at the near glazing's mean tone (neutral
+mid-dark grey, faint lighter top, darker on dark walls), mullion and transom, a reveal shadow under the lintel and a
+light sill; shop fronts dark glass in a 17 cm dark frame; doors in the near door colour. window.__FAC (dev): set
+__FAC.NEAR = 0 to see every facade at its far level.
+Critic open points: windows too uniform (per-window jitter, the odd curtain), shop signs vanish at far, a few buildings
+(e.g. the dark-grey block south of Leipziger Strasse) show no far windows when the far level is forced close up.
 

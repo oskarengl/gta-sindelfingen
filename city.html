@@ -2884,6 +2884,9 @@ function wallMaterial() {
 // and a stone plinth. Windows are only placed where they fit inside the wall polygon (so gables get attic windows).
 // Modules are instanced per 160 m block: detailed near the camera, flat dark openings further away.
 const FAC = { on: !GOOGLE_MODE && !QS.has('nofacades'), blocks: [], NEAR: 260, count: 0, skip: null };
+window.__FAC = FAC;   // dev: FAC.NEAR = 0 shows every facade at its far level
+const FAR_OLD = QS.has('oldfar'), FAR_FRAME = [0.8, 0.79, 0.76], FAR_SHOPF = [0.075, 0.08, 0.09], FAR_SILL = [0.62, 0.6, 0.56], FAR_G0 = [0.098, 0.107, 0.122], FAR_G1 = [0.124, 0.135, 0.153];   // linear colours
+const FAR_DOOR = new THREE.Color(), FAR_SHOP = new THREE.Color('#26303a'); let FAR_FC = null;
 const _wpMemo = new WeakMap();
 function wallPolys(geo, pid, bid) { if (!_wpMemo.has(geo)) _wpMemo.set(geo, wallPolys0(geo, pid, bid)); return _wpMemo.get(geo); }
 function wallPolys0(geo, pid, bid) {
@@ -3053,10 +3056,24 @@ function buildFacades() {
     // world position of wall point (s, y), pushed e out of the wall
     const W = (s, y, e = 0.004) => [p.rx * s + p.nx * p.d + onx * e, y, p.rz * s + p.nz * p.d + onz * e];
     const blk = block(mx, mz);
+    // realism item 7: far windows are no longer near-black holes. Glass the mean tone of the near glazing (dark grey with
+    // the sky in it), a faint lighter top, always clearly darker than its own wall; a pale frame; shop fronts a grey
+    // frame; doors the near door colour. ?oldfar = old look
+    const wl = LGL.bcol[p.b] ? 0.2126 * LGL.bcol[p.b].r + 0.7152 * LGL.bcol[p.b].g + 0.0722 * LGL.bcol[p.b].b : 0.5, gk = Math.min(1, wl / 0.32);
     const putFar = (s, y, w, h, col) => {
-      const A = W(s - w / 2, y), B = W(s + w / 2, y), A1 = W(s - w / 2, y + h), B1 = W(s + w / 2, y + h), N = [onx, 0, onz], c = [col.r, col.g, col.b];
-      tri3(blk.bands, A, B, B1, N, c); tri3(blk.bands, A, B1, A1, N, c);
-      for (let k = 0; k < 6; k++) blk.bands.lm.push(LMF);
+      const N = [onx, 0, onz], c = [col.r, col.g, col.b];
+      const q = (s0, y0, s1, y1, e, c0, c1) => { const A = W(s0, y0, e), B = W(s1, y0, e), A1 = W(s0, y1, e), B1 = W(s1, y1, e), n0 = blk.bands.c.length;
+        tri3(blk.bands, A, B, B1, N, c0); tri3(blk.bands, A, B1, A1, N, c0); for (let k = 0; k < 6; k++) blk.bands.lm.push(LMF);
+        if (c1 !== c0) for (let k = n0; k < blk.bands.c.length; k += 3) { const t = (blk.bands.p[k + 1] - y0) / (y1 - y0 || 1); for (let j = 0; j < 3; j++) blk.bands.c[k + j] = c0[j] + (c1[j] - c0[j]) * t; } };
+      if (FAR_OLD || col === FAR_DOOR) { q(s - w / 2, y, s + w / 2, y + h, 0.004, c, c); return; }
+      const shop = col === FAR_SHOP, gs = shop ? 0.75 : 1, g0 = FAR_G0.map((v) => v * gs * (0.45 + 0.55 * gk)), g1 = FAR_G1.map((v) => v * gs * (0.45 + 0.55 * gk));
+      const fc = shop ? FAR_SHOPF : FAR_FC ? [FAR_FC.r, FAR_FC.g, FAR_FC.b] : FAR_FRAME, fcl = fc;
+      const fw = shop ? 0.17 : 0.1; q(s - w / 2 - fw, y - fw, s + w / 2 + fw, y + h + fw * 0.7, 0.004, fcl, fcl);
+      q(s - w / 2 + 0.03, y + 0.03, s + w / 2 - 0.03, y + h - 0.03, 0.016, g0, g1);
+      if (!shop && w > 0.7) q(s - 0.04, y, s + 0.04, y + h, 0.024, fc, fc);                       // mullion
+      if (!shop) { q(s - w / 2 + 0.03, y + h - 0.1, s + w / 2 - 0.03, y + h - 0.03, 0.02, g0.map((v) => v * 0.55), g0.map((v) => v * 0.55));   // reveal shadow under the lintel
+        q(s - w / 2 - 0.14, y - 0.16, s + w / 2 + 0.14, y - 0.08, 0.03, FAR_SILL, FAR_SILL); }                                              // sill
+      if (!shop && h > 1.1) q(s - w / 2, y + h * 0.66 - 0.035, s + w / 2, y + h * 0.66 + 0.035, 0.024, fc, fc);   // transom
     };
     const put = (arr, s, y, w, h, col, depth = 1) => {
       if (arr === blk.far) return putFar(s, y, w, h, col);        // instance: basis X = (onz, 0, -onx), Y = up, Z = outward normal
@@ -3095,12 +3112,12 @@ function buildFacades() {
       if (i === doorBay || (kind === 'ind' && i === doorBay)) {
         const dw = kind === 'ind' ? Math.min(4, bw - 0.6) : kind === 'house' ? 1.05 : 1.6, dh = kind === 'ind' ? 4 : kind === 'house' ? 2.15 : 2.5;
         let y = floorY; while (!fits(sc - dw / 2, sc + dw / 2, y, y + dh, 0.05) && y < floorY + 1.2) y += 0.2;
-        if (fits(sc - dw / 2, sc + dw / 2, y, y + dh, 0.05)) { put(blk.door, sc, y, dw, dh, DOORC[Math.floor(hb(8) * DOORC.length)]); put(blk.far, sc, y, dw, dh, C.set('#2a2622')); gotDoor = true; nWin++; continue; }
+        if (fits(sc - dw / 2, sc + dw / 2, y, y + dh, 0.05)) { put(blk.door, sc, y, dw, dh, DOORC[Math.floor(hb(8) * DOORC.length)]); put(blk.far, sc, y, dw, dh, FAR_OLD ? C.set('#2a2622') : FAR_DOOR.copy(DOORC[Math.floor(hb(8) * DOORC.length)])); gotDoor = true; nWin++; continue; }
       }
       if (centre && facing) {                                     // shop window across the bay
         const sw = bw - 0.5, sh = 2.5, y = floorY + 0.35;
         if (sw > 1 && fits(sc - sw / 2, sc + sw / 2, y, y + sh, 0.1)) {
-          put(blk.frame, sc, y, sw, sh, ALU); put(blk.glass, sc, y, sw, sh, C.setRGB(0.07, 0.085, 0.1)); put(blk.far, sc, y, sw, sh, C.set('#26303a')); nWin++;
+          put(blk.frame, sc, y, sw, sh, ALU); put(blk.glass, sc, y, sw, sh, C.setRGB(0.07, 0.085, 0.1)); put(blk.far, sc, y, sw, sh, FAR_OLD ? C.set('#26303a') : FAR_SHOP); nWin++;
           continue;
         }
       }
@@ -3139,7 +3156,7 @@ function buildFacades() {
       put(blk.glass, sc, y, w, h, curtain ? C.setRGB(g, g * 0.97, g * 0.9) : C.setRGB(g, g * 1.15, g * 1.35));
       if (shutters && kw === 1) put(blk.shutter, sc, y, w, h, shutC);
       if (surround && !shutters) put(blk.surround, sc, y, w, h, surC);
-      put(blk.far, sc, y, w, h, C.set('#2b3540'));
+      FAR_FC = frameC; put(blk.far, sc, y, w, h, C.set('#2b3540')); FAR_FC = null;   // far frame in the window's own frame colour
       nWin++;
     }
     // horizontal band along the whole wall, split where it leaves the polygon
