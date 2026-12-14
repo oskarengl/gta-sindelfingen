@@ -200,7 +200,7 @@ import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=19';
 import { buildInfra } from './infra.js?v=10';
-import { artEnv, dressArt, swapArt } from './artmat.js?v=1';
+import { artEnv, dressArt, swapArt } from './artmat.js?v=2';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=262';
 import { propsTick, addProp } from './props.js?v=5';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=14';
@@ -5525,15 +5525,15 @@ const ART = [
   { f: 'brunnenszene', x: -209.7, z: -27.0, heading: 205, r: 0.9, pave: 'cobble', clear: 4 },
   { f: 'martin', x: -107.5, z: -205.5, heading: 180, r: 1.3, s: 1.12, pave: 'cobble', clear: 4 },
   { f: 'dorf', x: 170, z: -73, heading: 180, r: 2.4, pave: 'lawn', clear: 5, pr: 7 },
-  { f: 'grosser_bug', x: 451, z: -90, heading: 180, r: 2.2, clear: 5 },
+  { f: 'grosser_bug', x: 451, z: -90, heading: 180, r: 2.2, clear: 5, pave: 'flagsg', pr: 6 },
   { f: 'ballspieler', x: 316, z: 363, heading: 180, r: 0.9 },
   { f: 'ullmann', x: -224.5, z: -187, heading: 180, r: 1.5 },
   { f: 'flamingo', x: 87, z: -237, heading: 180, r: 0.8, water: true, clear: 5 },
   { f: 'neun_stelen', x: -88.5, z: -154.5, heading: 220, r: 1.0, pave: 'gravel', clear: 3, pr: 5 },
   { f: 'putti', x: -703.2, z: 163.7, heading: 180, r: 0.7, clear: 3 },
   { f: 'cuborama', x: 106, z: 321, heading: 180, r: 1.9, clear: 3 },
-  { f: 'harlekin', x: 133, z: 11.8, heading: 180, r: 1.0, pave: 'paving', clear: 7, pr: 10 },
-  { f: 'speakers_corner', x: 116.28, z: -7.72, heading: 197, r: 0, pave: 'paving', clear: 6, pr: 16 },
+  { f: 'harlekin', x: 133, z: 11.8, heading: 180, r: 1.0, pave: 'flags', clear: 7, pr: 10 },
+  { f: 'speakers_corner', x: 116.28, z: -7.72, heading: 197, r: 0, pave: 'flags', clear: 6, pr: 16 },
 ];
 const artNear = (x, z) => ART.some((a) => a.clear && Math.hypot(x - a.x, z - a.z) < a.clear);
 function artClear(T, stride) {                      // drop trees / bushes standing inside an artwork's cleared zone
@@ -5546,6 +5546,13 @@ function groundDecal(a, R) {                        // textured paving / cobbles
   let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   if (a.pave === 'paving') { x.fillStyle = '#6f7174'; x.fillRect(0, 0, N, N); const S = Math.round(0.6 / mpp); for (let j = 0; j < N; j += S) for (let i = 0; i < N; i += S) { const v = 118 + rnd() * 26; x.fillStyle = `rgb(${v},${v + 1},${v + 4})`; x.fillRect(i + 1, j + 1, S - 2, S - 2); } }
   else if (a.pave === 'cobble') { x.fillStyle = '#5b574f'; x.fillRect(0, 0, N, N); const S = Math.round(0.14 / mpp); for (let j = 0; j < N; j += S) for (let i = 0; i < N; i += S) { const v = 96 + rnd() * 38; x.fillStyle = `rgb(${v},${v - 3},${v - 10})`; x.beginPath(); x.ellipse(i + S / 2 + (j / S % 2) * S / 2, j + S / 2, S * 0.46, S * 0.4, 0, 0, 7); x.fill(); } }
+  else if (a.pave === 'flags' || a.pave === 'flagsg') {   // irregular dark granite flagstones (flagsg: grass in the gaps and a ragged rim)
+    const g = a.pave === 'flagsg'; x.fillStyle = g ? '#4f6b34' : '#46484a'; x.fillRect(0, 0, N, N);
+    for (let j = 0; j < N;) { const h = Math.round((0.45 + rnd() * 0.5) / mpp);
+      for (let i = 0; i < N;) { const w = Math.round((0.4 + rnd() * 0.7) / mpp);
+        if (g && Math.hypot(i - N / 2, j - N / 2) > N * 0.2 && rnd() < 0.38) { i += w; continue; }
+        const v = 78 + rnd() * 36; x.fillStyle = `rgb(${v},${v + 1},${v + 3})`; x.fillRect(i + 1, j + 1, w - 2, h - 2); i += w; }
+      j += h; } }
   else if (a.pave === 'lawn') { x.fillStyle = '#62803a'; x.fillRect(0, 0, N, N); for (let k = 0; k < 9000; k++) { const v = rnd(); x.fillStyle = v < 0.5 ? '#557334' : v < 0.85 ? '#6d8c40' : '#7f9a4a'; x.fillRect(rnd() * N, rnd() * N, 2, 4); } }
   else { x.fillStyle = '#b3aa96'; x.fillRect(0, 0, N, N); for (let k = 0; k < 4000; k++) { const v = 140 + rnd() * 70; x.fillStyle = `rgb(${v},${v - 6},${v - 22})`; x.fillRect(rnd() * N, rnd() * N, 3, 3); } }
   x.globalCompositeOperation = 'destination-in'; const gr = x.createRadialGradient(N / 2, N / 2, N * 0.28, N / 2, N / 2, N / 2); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, N, N);
