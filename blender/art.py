@@ -290,7 +290,7 @@ def martin():
 
 def grosser_bug():
     """Christoph Freimann, "Grosser Bug" (1984/85), Stadthallenpark: rust-red painted steel plates and bars piled and leaning, on a patch of stone paving."""
-    red = M('gb_red', '#dc6a5e', 0.6, 0.2)
+    red = M('gb_red', '#d25c46', 0.6, 0.2)
     stone = M('gb_stone', '#9a9788', 0.95)
     pass
     tilted_box('wall', (-2.0, 0.6, 1.0), (2.8, 0.1, 1.9), 0, 0.0, 0.25, red)           # big upright plate at the back left
@@ -339,14 +339,14 @@ def ballspieler():
 def ullmann():
     """Denkmal fuer die Familie Ullmann (at the Domo): two concrete slabs, one light and one dark, on a dark base, with a narrow gap."""
     light = M('ul_light', '#9a9c9a', 0.9)
-    dark = M('ul_dark', '#5d6166', 0.8)
+    dark = M('ul_dark', '#4a4c4e', 0.8)
     edge = M('ul_edge', '#9c9c96', 0.9)
     base = M('ul_base', '#38393b', 0.85)
     pad('ul', 7, 5, '#8b8a85', cy=0.0)
     for hx in (-3.5, 3.5):
         blob(f'hedge{hx}', (hx, 0.2, 0.5), (0.62, 0.62, 0.55), M('ul_hedge', '#35602e', 0.95), amp=0.12, seed=hx, sub=2, flat=0.9)
     slab_poly('base', [(-2.8, -1.4), (2.8, -1.4), (2.8, 1.4), (-2.8, 1.4)], 0, 0.1, M('ul_base', '#6a6c6e', 0.9))
-    box('gold', -0.2, -1.4, 0.1, 0.25, 1.4, 0.115, M('ul_gold', '#c9a23a', 0.4, 0.6))
+    box('gold', -0.2, -1.4, 0.1, 0.25, 1.4, 0.115, M('ul_gold', '#8a7345', 0.5, 0.6))
     box('sl', -1.8, -0.3, 0.1, -0.6, 0.3, 1.95, light)
     box('sd', 0.3, -0.3, 0.1, 1.55, 0.3, 2.1, dark)
     return [((0.0, -6.0, 2.0), (0, 0, 1.1)), ((5.0, 4.0, 2.4), (0, 0, 1.1))]
@@ -392,7 +392,7 @@ def neun_stelen():
     blue = M('ns_blue', '#4f93a6', 0.8)
     for i, (x, y, h) in enumerate(spots):
         m = M(f'ns_c{i % 5}', cols[i % 5], 0.85)
-        w, z0, tw = 0.23, 0.08, 0.03
+        w, z0, tw = 0.28, 0.08, 0.04
         box(f'st{i}', x - w / 2, y - w / 2, z0, x + w / 2, y + w / 2, z0 + h - 0.3, m)
         if i in (1, 4, 7):
             box(f'red{i}', x - w / 2 + tw, y - w / 2 + tw, z0 + h - 0.3, x + w / 2 - tw, y + w / 2 - tw, z0 + h - 0.02, red)

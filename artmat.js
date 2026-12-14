@@ -76,10 +76,10 @@ bronze: /* glsl */`
   float pm = smoothstep(0.42, 1.0, 0.7 * (1.0 - f2) + 0.3 * st + 0.35 * dn + 0.5 * base - 0.2 * up) * PAT;      // patina collects in recesses, under edges, at the base, in rain streaks
   float hi = smoothstep(0.45, 0.8, f1 * 0.55 + f2 * 0.5 + up * 0.3) * (1.0 - pm);                                     // raised, rubbed parts shine
   float tn = clamp(f2 * 0.55 + f1 * 0.45, 0.0, 1.0);
-  vec3 brn = mix(sg(vec3(0.16, 0.15, 0.115)), sg(vec3(0.33, 0.3, 0.22)), smoothstep(0.3, 0.8, tn));              // dark cast bronze, warm where rubbed
+  vec3 brn = mix(sg(vec3(0.15, 0.17, 0.15)), sg(vec3(0.3, 0.33, 0.28)), smoothstep(0.3, 0.8, tn));              // dark cast bronze, warm where rubbed
   vec3 grn = mix(sg(vec3(0.08, 0.2, 0.17)), sg(vec3(0.2, 0.44, 0.38)), f1);                                          // verdigris
   col = mix(brn, grn, clamp(pm * (0.9 + 0.8 * PAT), 0.0, 0.92));
-  col = mix(col, sg(vec3(0.42, 0.32, 0.16)), hi * hi * clamp(1.2 - PAT, 0.0, 1.0) * 0.5);                                                       // warm gold only where rubbed bright
+  col = mix(col, sg(vec3(0.42, 0.32, 0.16)), hi * hi * clamp(1.2 - PAT, 0.0, 1.0) * 0.3);                                                       // warm gold only where rubbed bright
   col *= (0.8 + 0.5 * hi * (1.0 - pm) + 0.2 * st) * DARKW;
   aM = mix(0.8, 0.1, pm); aR = mix(0.38, 0.82, pm) - hi * 0.14 + (f1 - 0.5) * 0.14;
   aH = (f1 - 0.5) * 0.0015 + (f2 - 0.5) * 0.007;`,
@@ -138,9 +138,9 @@ polished: /* glsl */`
   aR = 0.2 + 0.08 * tn; aM = 0.0; aH = 0.0;`,
 marble: /* glsl */`
   float w1 = fb(p * 2.4, fw * 2.4), w2 = fb(p * 7.0 + 4.0, fw * 7.0), g1 = vn(p * 150.0) * aaw(fw * 150.0);
-  float vein = 1.0 - smoothstep(0.0, 0.09, abs(fb(p * 3.2 + w1 * 1.6 + 8.0, fw * 3.2) - 0.5));                         // grey-white swirls of the polished gneiss
+  float vein = 1.0 - smoothstep(0.0, 0.07, abs(fb(vec3(p.x * 1.2, p.y * 1.2, p.z * 7.0) + w1 * 0.6 + 8.0, fw * 4.0) - 0.5));                         // grey-white swirls of the polished gneiss
   float vein2 = 1.0 - smoothstep(0.0, 0.05, abs(fb(p * 8.0 + w2 * 1.2 + 2.0, fw * 8.0) - 0.5));
-  col *= vec3(0.74, 0.79, 0.86) * (0.85 + 0.3 * w2); col = mix(col, col * vec3(1.9, 1.9, 1.9), vein * 0.75 + vein2 * 0.5);
+  col *= vec3(0.8, 0.82, 0.85) * (0.85 + 0.3 * w2); col = mix(col, col * vec3(1.9, 1.9, 1.9), vein * 0.75 + vein2 * 0.5);
   col = mix(col, col * 1.25, smoothstep(0.62, 0.8, g1) * 0.3);
   col = mix(col, col * vec3(0.8, 0.82, 0.75), base * 0.4);
   aR = 0.22 + 0.1 * vein; aM = 0.0; aH = (vein - 0.5) * 0.0004;`,
@@ -188,10 +188,10 @@ paintsteel: /* glsl */`
 brushed: /* glsl */`
   float sc = vn(vec3(p.x * 500.0, p.y * 6.0, p.z * 500.0)) * aaw(fw * 400.0) + vn(vec3(p.x * 6.0, p.y * 500.0, p.z * 6.0)) * aaw(fw * 400.0) * 0.6, f2 = fb(p * 4.0, fw * 4.0);
   float rib = (0.5 + 0.5 * sin(p.y * 160.0 + fb(p * 3.0, fw * 3.0) * 3.0)) * aaw(fw * 160.0 / 6.0);                          // fine ribbing of the tubes
-  col = vec3(0.72, 0.73, 0.74) * (0.88 + 0.24 * f2) * (0.98 + 0.03 * rib); col = mix(col, col * vec3(1.1, 1.05, 0.95), smoothstep(0.55, 0.8, f2) * 0.4);
+  col = vec3(0.56, 0.57, 0.59) * (0.88 + 0.24 * f2) * (0.98 + 0.03 * rib); col = mix(col, col * vec3(1.1, 1.05, 0.95), smoothstep(0.55, 0.8, f2) * 0.4);
   col = mix(col, col * vec3(0.7, 0.72, 0.65), base * 0.6);
   float rain = smoothstep(0.55, 0.85, fb(vec3(p.x * 9.0, p.y * 0.7, p.z * 9.0), fw * 9.0)); col *= 1.0 - 0.25 * rain;
-  aM = 0.6; aR = 0.5 + 0.1 * f2 + 0.1 * rain + (sc - 0.5) * 0.08; aH = (sc - 0.5) * 0.0004 + (rib - 0.5) * 0.0001;`,
+  aM = 0.55; aR = 0.58 + 0.1 * f2 + 0.1 * rain + (sc - 0.5) * 0.08; aH = (sc - 0.5) * 0.0004 + (rib - 0.5) * 0.0001;`,
 paintwood: /* glsl */`
   vec3 q = p * 38.0; q -= vGR * dot(q, vGR) * 0.96; float gr = fb(q + 3.0, fw * 38.0), gr2 = fb(q * 0.4, fw * 15.0);
   vec3 q2 = p * 11.0; q2 -= vGR * dot(q2, vGR) * 0.9; float brush = fb(q2 + 7.0, fw * 11.0);                                  // coarse brush strokes with the grain
@@ -271,7 +271,7 @@ export function artMaterial(src, env) {
   const key = kind + '|' + src.color.getHexString() + '|' + src.roughness + '|' + src.metalness;
   if (cache.has(key)) return cache.get(key);
   const grain = kind === 'wood' || kind === 'paintwood' || kind === 'charred';
-  const pat = /mn_plate/.test(src.name || '') ? 0.9 : /fl_/.test(src.name || '') ? 0.85 : /bsp_/.test(src.name || '') ? 0.75 : /bs_patina/.test(src.name || '') ? 0.6 : /mn_/.test(src.name || '') ? 0.3 : /bs_bronze/.test(src.name || '') ? 0.2 : 0.5;
+  const pat = /mn_plate/.test(src.name || '') ? 0.9 : /fl_/.test(src.name || '') ? 2.2 : /bsp_/.test(src.name || '') ? 0.75 : /bs_patina/.test(src.name || '') ? 0.6 : /mn_/.test(src.name || '') ? 0.3 : /bs_bronze/.test(src.name || '') ? 0.2 : 0.5;
   const m = new THREE.MeshStandardMaterial({ color: src.color.clone(), roughness: src.roughness, metalness: src.metalness, envMap: env || null });
   m.name = 'art_' + kind;
   m.onBeforeCompile = (sh) => {
