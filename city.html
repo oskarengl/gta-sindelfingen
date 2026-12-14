@@ -201,6 +201,7 @@ import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=21';
 import { buildInfra } from './infra.js?v=10';
+import { buildParked } from './parked.js?v=12';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=264';
 import { propsTick, addProp } from './props.js?v=6';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=14';
@@ -7255,7 +7256,7 @@ function buildGraph(filter) {
   return nodes;
 }
 const CAR_ROADS = new Set(['primary', 'secondary', 'tertiary', 'primary_link', 'secondary_link', 'tertiary_link', 'unclassified', 'residential', 'living_street', 'trunk']);
-let DRIVE, WALK, INFRA = null;
+let DRIVE, WALK, INFRA = null, PARKED = null;
 
 // road segment grid for street names and snapping
 const RCELL = 30, rgrid = new Map();
@@ -7826,7 +7827,8 @@ function pickNext(ai) {
 function aiInput(c, dt) {
   const ai = c.ai, from = DRIVE[ai.from], to = DRIVE[ai.to];
   let dx = to.x - from.x, dz = to.z - from.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-  const off = ai.oneway ? 0 : 2.1;
+  let off = ai.oneway ? 0 : 2.1;
+  if (PARKED) { const room = PARKED.laneRoom(c.x, c.z, dx, dz); if (room < off + 1.0) off = Math.max(ai.oneway ? -1.2 : 0.2, room - 1.0); }   // steer past parked cars
   const tx = to.x - dz * off, tz = to.z + dx * off;
   const ex = tx - c.x, ez = tz - c.z, dist = Math.hypot(ex, ez);
   if (dist < 4.5) pickNext(ai);
@@ -8065,6 +8067,12 @@ function enterExit() {
   } else {
     let best = null, bd = 4.5;
     for (const c of cars) { const d = Math.hypot(c.x - player.x, c.z - player.z); if (d < bd) { bd = d; best = c; } }
+    if (!best && PARKED) {   // a parked car (instanced, parked.js): break into it, it becomes a real car with the same body and paint
+      const t = PARKED.take(player.x, player.z, 3.6);
+      if (t) { best = makeCar(t.x, t.z, t.h, 'sedan'); scene.remove(best.mesh);
+        const g = new THREE.Group(); g.add(PARKED.meshFor(t.style, t.color)); g.userData.wheels = []; g.userData.len = PARKED.STYLES[t.style].L; g.rotation.order = 'YXZ';
+        best.mesh = g; scene.add(g); syncCar(best, 0.016); showMsg('Auto geknackt!', 1500, '#ff6b5b'); }
+    }
     if (!best) return;
     if (best.ai) {
       // driver gets out and runs
@@ -8361,7 +8369,7 @@ function frame(t) {
   if (INFRA) { INFRA.tick(Math.min(0.05, dt), t / 1000); if (started) trainPush(); } PR.mark('infra');
   FIRE.tick(t / 1000); WASH.tick(Math.min(0.05, dt));
   waterTick(Math.min(0.05, dt), t / 1000); PR.mark('water'); streamTick(t); PR.mark('streams'); shopsTick(t); PR.mark('shops');
-  if (FAC.on) facadeTick(); PR.mark('facades');
+  if (FAC.on) facadeTick(); if (PARKED) PARKED.refresh(); PR.mark('facades');
   if (GF.show) {                                   // compare: raw Google scan instead of our buildings
     gMaskOnU.value = 0;
     for (const r of LGL.wallMeshes) r.visible = false; for (const r of LGL.roofMeshes) r.visible = false;
@@ -8414,6 +8422,8 @@ async function init(real, token) {
   circStamp = new Int32Array(circles.length + 8);
   if (GAR.on) { buildGarage(); LT('tiefgarage'); segStamp = new Int32Array(segs.length + 8); circStamp = new Int32Array(circles.length + 8); }
   if (LGL && !QS.has('nomarkt')) { buildMarktplatz(); LT('marktplatz'); circStamp = new Int32Array(circles.length + 8); }   // after the wall grid: stalls test against walls
+  // realism item 2: parked cars along the streets (parked.js, data city/parking.json from helper scripts/parking.js). ?noparked = off
+  if (LGL && !QS.has('noparked')) { try { segStamp = new Int32Array(segs.length + 8); circStamp = new Int32Array(circles.length + 150000); const data = await (await fetch('city/parking.json')).json(); PARKED = window.__PARKED = buildParked({ scene, CITY, data, terrH, collide, addCircle, circles, envMap: heroEnv(), camera }); circStamp = new Int32Array(circles.length + 8); LT('parked'); } catch (e) { console.warn('parked cars failed', e); } }
   DRIVE = buildGraph((r) => r.d && CAR_ROADS.has(r.t));
   WALK = buildGraph((r) => ['footway', 'pedestrian', 'path', 'living_street', 'cycleway', 'steps'].includes(r.t));
   buildRoadGrid();
@@ -8463,6 +8473,10 @@ const __dev = (window.__dev = {
     return { n: hits.size, byTag, list: [...hits.values()].slice(0, maxOut) };
   },
   get scene() { return scene; },
+  get player() { return player; },
+  // test the parked-car theft: walk up to parked car i (parked.js) and press F
+  stealParked(i = 0) { const C = PARKED.cars; if (player.mode === 'car') enterExit(); const h = C.h[i];
+    player.x = C.x[i] + Math.cos(h) * 1.9; player.z = C.z[i] - Math.sin(h) * 1.9; enterExit(); return { mode: player.mode, car: player.car && [player.car.x, player.car.z], gone: C.gone[i] }; },
   get renderer() { return renderer; }, get sun() { return sun; }, get hemi() { return HEMI; },
   // live light tuning: __dev.light({ exp, hemi, sun, tone: 'aces'|'agx'|'none', cover }) -> current values
   light(o = {}) { if (o.exp !== undefined) renderer.toneMappingExposure = o.exp; if (o.hemi !== undefined) HEMI.intensity = o.hemi; if (o.sun !== undefined) sun.intensity = o.sun;

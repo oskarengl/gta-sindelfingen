@@ -122,8 +122,8 @@ Buildings:
 - [x] Performance: FPS counter, adaptive resolution, batching (9 → ~13 fps full city on UHD 630). Test with ?area=x,z,r
 
 ## J. Realism gaps vs. Street View (analysis 2026-12-14, details in REALISM-GAPS.md)
-- [x] 56. (sky dome with gradient, sun glow and drifting clouds, FogExp2 haze in the horizon colour, AgX tone mapping, more sun / bluer fill, worn asphalt patches, contact shade at wall feet; ?nosky = old; critic 7/10 GOOD) Sky dome with gradient + clouds, horizon-haze fog, ACES tone mapping, baked AO at wall bases
-- [ ] 57. Parked cars along streets (OSM parking:* tags + heuristic) and in car parks
+- [x] 56. (`4877b28`: sky dome with gradient, sun glow and drifting clouds, FogExp2 haze in the horizon colour, AgX tone mapping, more sun / bluer fill, worn asphalt patches, contact shade at wall feet; ?nosky = old; critic 7/10 GOOD) Sky dome with gradient + clouds, horizon-haze fog, ACES tone mapping, baked AO at wall bases
+- [x] 57. Parked cars along streets (OSM parking:* tags + heuristic) (parked.js, city/parking.json; ~9,000 cars, F steals one; critic best 6.5/10, see REALISM-PROGRESS.md). Still open: car parks (needs OSM parking areas), close-up detail
 - [ ] 58. Street lamps, street-name and traffic signs, bollards (instanced)
 - [ ] 59. Road markings (edge/stop/give-way lines, cycle lanes, parking bays, manholes) + sett/paving surfaces from OSM
 - [ ] 60. Roof eaves overhang, fascia, gutters, chimneys
