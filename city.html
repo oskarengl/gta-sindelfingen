@@ -202,7 +202,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=21';
 import { buildInfra } from './infra.js?v=10';
 import { buildParked } from './parked.js?v=12';
-import { buildLamps } from './lamps.js?v=7';
+import { buildLamps } from './lamps.js?v=11';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=264';
 import { propsTick, addProp } from './props.js?v=6';
 import { WATER, setupWater, waterLevel as lakeLevel, buildWaterMeshes, waterTick, splash, ripple } from './water.js?v=14';
@@ -623,6 +623,9 @@ async function setupLGL() {
   LGL.waterMeshes = buildWaterMeshes(scene);
   WX.ready = buildStreamsLilies(); LT('water');
   setupBridges(); LT('bridges');
+  // realism item 4: surfaces, lane counts and cycle lanes per OSM way (helper scripts/markings.js). ?nomarkings = off
+  if (!QS.has('nomarkings')) { try { const M = (await (await fetch('city/markings.json')).json()).roads;
+    for (const r of CITY.roads) { const P = r.pts; if (!P || P.length < 2) continue; const m = M[P[0][0].toFixed(1) + ',' + P[0][1].toFixed(1) + '|' + P.length]; if (m) r._mk = m; } } catch (e) { console.warn('markings failed', e); } }
   buildLGLRoads();
   $('attrib').textContent = 'Gebäude, Gelände, Bäume, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0 · Karte © OpenStreetMap-Mitwirkende';
 }
@@ -2147,9 +2150,11 @@ function buildLGLRoads() {
     }
     return o;
   };
-  const kerb = new Acc(), road = new Acc(), marks = new Acc(), paved = new Acc(), pavedA = new Acc(), kstone = new Acc();
+  const kerb = new Acc(), road = new Acc(), marks = new Acc(), paved = new Acc(), pavedA = new Acc(), kstone = new Acc(), sett = new Acc(), bikes = [];
   // pavements: mostly asphalt behind a granite kerb (Oskar 2026-12-08: the stone tiles were everywhere); stone paving only on
   // pedestrian streets, steps and squares
+  const SETT = lin('#7c7c7a'), PAVER = lin('#8a8986'), GUTTER = lin('#575653'), TRACK = lin('#5b5a57'), TRACK2 = lin('#53524f'), CYCRED = lin('#7e4239'), COVER = lin('#3f3e3c'), GRATE = lin('#353432');
+  const offs = (P, d) => P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / l * d, p[1] + (b[0] - a[0]) / l * d]; });
   const asphalt = lin(QS.has('nosky') ? '#5c5e62' : '#61605d'), asphaltBig = lin(QS.has('nosky') ? '#535559' : '#595855'), side = lin('#7d7e80'), line = lin('#ecebe4'), granite = lin('#9a9893');
   // footways, pedestrian streets, steps and squares: paving stones; park paths and tracks: gravel
   const PAVE = { footway: lin('#808183'), pedestrian: lin('#9c9a95'), steps: lin('#a09e98'), cycleway: lin('#8a7a76'), path: lin('#a8997f'), track: lin('#9c8c72') }, STONE = new Set(['pedestrian', 'steps']);
@@ -2164,15 +2169,57 @@ function buildLGLRoads() {
     for (let k = st; k < acc.p.length; k += 3) { const x = acc.p[k], z = acc.p[k + 2], l = lidAt(x, z); const d = l > -1e9 ? Math.max(0, l - terrH(x, z)) : 0; acc.p[k + 1] += d; acc.lf.push(d > 0.05 ? 1 : 0); } };
   for (const r of CITY.roads) if (!r.d && PAVE[r.t]) { const acc = STONE.has(r.t) ? paved : pavedA; lift(acc, r, () => ribbon(acc, dense(r.pts), Math.max(r.w, r.t === 'pedestrian' ? 4 : 1.8), 0.08, PAVE[r.t], true)); }
   const roads = CITY.roads.filter((r) => r.d && r.t !== 'service');
+  // which points lie on another road's carriageway (junction mouths): 16 m grid of the road segments
+  const RG = new Map(), RGC = 16;
+  for (const q of roads) for (let i = 0; i < q.pts.length - 1; i++) { const [ax, az] = q.pts[i], [bx, bz] = q.pts[i + 1];
+    for (let gx = Math.floor(Math.min(ax, bx) / RGC); gx <= Math.floor(Math.max(ax, bx) / RGC); gx++) for (let gz = Math.floor(Math.min(az, bz) / RGC); gz <= Math.floor(Math.max(az, bz) / RGC); gz++) { const k = gx * 100003 + gz; let L = RG.get(k); if (!L) RG.set(k, (L = [])); L.push([q, i]); } }
+  const onOther = (x, z, r) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = RG.get((Math.floor(x / RGC) + a) * 100003 + Math.floor(z / RGC) + b); if (!L) continue;
+      for (const [q, i] of L) { if (q === r) continue; const [ax, az] = q.pts[i], [bx, bz] = q.pts[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(ax + dx * t - x, az + dz * t - z) < q.w / 2 + 0.6) return true; } } return false; };
+  const runsOff = (P, r) => { const out = []; let cur = []; for (const p of P) { if (onOther(p[0], p[1], r)) { if (cur.length > 1) out.push(cur); cur = []; } else cur.push(p); } if (cur.length > 1) out.push(cur); return out; };
   for (const r of roads) lift(kerb, r, () => ribbon(kerb, dense(r.pts), r.w + (r.w >= 7 ? 6 : 5), 0.1, side, true));   // 2.5-3 m pavement each side; hidden again over lawn and trees below
   for (const r of roads) {
     lift(kstone, r, () => ribbon(kstone, dense(r.pts), r.w + 0.34, 0.12, granite, true));          // granite kerb stones: 17 cm showing each side
+    const M = r._mk || {};
+    if (M.s) { lift(sett, r, () => ribbon(sett, dense(r.pts), r.w, 0.14, M.s === 1 ? SETT : PAVER, true)); continue; }   // cobbled / paved streets (old town)
     lift(road, r, () => ribbon(road, dense(r.pts), r.w, 0.14, r.w >= 9 ? asphaltBig : asphalt, true));
-    if (!r.o && (r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary')) lift(marks, r, () => dashes(marks, dense(r.pts, 1.5), 0.17, line));
+    const main = r.t === 'primary' || r.t === 'secondary' || r.t === 'tertiary';
+    // lengthwise paint stops where another road joins (no lines across side-street mouths): split into runs first
+    const RUN = (d) => runsOff(offs(dense(r.pts, 1.5), d), r), lanes = M.l || (r.o && r.w >= 9 && main ? 2 : 0);
+    for (const sg of [-1, 1]) for (const P of RUN(sg * (r.w / 2 - 0.16))) lift(marks, r, () => ribbon(marks, P, 0.3, 0.166, GUTTER, false));   // faint gutter strip at the kerb, broken at junction mouths
+    if (main) { const nl = Math.max(2, lanes || 2), lw = r.w / nl; for (let i = 0; i < nl; i++) for (const d of [-0.85, 0.85]) for (const P of RUN(-r.w / 2 + lw * (i + 0.5) + d)) lift(marks, r, () => ribbon(marks, P, 0.75, 0.163, r.w >= 9 ? TRACK2 : TRACK, false)); }   // tyre-worn wheel tracks
+    if (main && r.w >= 8) for (const sg of [-1, 1]) if (!(M.c & (sg > 0 ? 1 : 2))) for (const P of RUN(sg * (r.w / 2 - 0.55))) lift(marks, r, () => ribbon(marks, P, 0.12, 0.17, line, false));   // edge lines
+    if (lanes && r.o) { for (let i = 1; i < lanes; i++) for (const P of RUN(r.w * (i / lanes - 0.5))) lift(marks, r, () => dashes(marks, P, 0.17, line, 6, 12, 0.18)); }   // lane lines of one-way roads
+    else if (lanes >= 4) { for (const P of RUN(0)) lift(marks, r, () => ribbon(marks, P, 0.15, 0.17, line, false)); const h = lanes >> 1;   // wide two-way: solid centre line, lane lines each side
+      for (let k = 1; k < h; k++) for (const sg of [-1, 1]) for (const P of RUN(sg * r.w / 2 * k / h)) lift(marks, r, () => dashes(marks, P, 0.17, line, 6, 12, 0.18)); }
+    else if (!r.o && main) for (const P of RUN(0)) lift(marks, r, () => dashes(marks, P, 0.17, line));
+    if (M.c) for (const [bit, sg] of [[1, 1], [2, -1]]) if (M.c & bit) {
+      { const P = offs(dense(r.pts, 1.5), sg * (r.w / 2 - 0.85)), n = Math.min(20, P.length >> 1);   // red only over the last ~30 m before each end (the conflict zone at the junction)
+        if (n >= 2) for (const Q of [...runsOff(P.slice(0, n), r), ...runsOff(P.slice(P.length - n), r)]) lift(marks, r, () => ribbon(marks, Q, 1.3, 0.167, CYCRED, false)); }
+      for (const P of RUN(sg * (r.w / 2 - 1.6))) lift(marks, r, () => ribbon(marks, P, 0.25, 0.17, line, false));   // cycle lane line
+      if (!r._br) { const P = offs(dense(r.pts, 1), sg * (r.w / 2 - 0.8)); for (let i = 8; i < P.length - 1; i += 36) if (!onOther(P[i][0], P[i][1], r)) bikes.push([P[i][0], P[i][1], Math.atan2(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) + (sg < 0 ? 0 : Math.PI)]); } }
+    // manhole covers and drain gratings: a dark disc every ~45 m on alternating sides of the lane, a grating at the kerb
+    if (r.t !== 'service' && r.pts.length > 1) { const P = dense(r.pts, 1); for (let i = 22 + ((r.pts[0][0] * 7) & 15), k = 0; i < P.length - 1; i += 45, k++) {
+      const [ax, az] = P[i], [bx, bz] = P[i + 1], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l, o = (k & 1 ? 1 : -1) * Math.min(1.6, r.w / 4);
+      lift(marks, r, () => disc(marks, [ax + nx * o, az + nz * o], 0.29, 0.165, COVER, 12));
+      const g = r.w / 2 - 0.3, gx = ax + nx * g, gz = az + nz * g, ux = (bx - ax) / l * 0.25, uz = (bz - az) / l * 0.25, vx = nx * 0.18, vz = nz * 0.18;
+      lift(marks, r, () => { flatTri(marks, [gx - ux - vx, gz - uz - vz], [gx + ux - vx, gz + uz - vz], [gx + ux + vx, gz + uz + vz], 0.165, GRATE); flatTri(marks, [gx - ux - vx, gz - uz - vz], [gx + ux + vx, gz + uz + vz], [gx - ux + vx, gz - uz + vz], 0.165, GRATE); }); } }
   }
   for (const r of CITY.roads.filter((r) => r.d && r.t === 'service')) lift(road, r, () => ribbon(road, dense(r.pts), r.w, 0.12, asphalt, true));
+  if (bikes.length) {            // bicycle pictograms on the cycle lanes (white paint, facing the riders)
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'round';
+    g.translate(32, 64); g.rotate(-Math.PI / 2); g.scale(1, 0.9);
+    for (const wx of [-26, 26]) { g.beginPath(); g.arc(wx, 10, 17, 0, Math.PI * 2); g.stroke(); }
+    g.beginPath(); g.moveTo(-26, 10); g.lineTo(-6, -14); g.lineTo(20, -14); g.lineTo(26, 10); g.moveTo(-6, -14); g.lineTo(2, 10); g.lineTo(20, -14); g.moveTo(-10, -22); g.lineTo(0, -22); g.moveTo(18, -14); g.lineTo(14, -26); g.lineTo(22, -26); g.stroke();
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+    const geo = new THREE.PlaneGeometry(1.2, 2.4); geo.rotateX(-Math.PI / 2);
+    const bm = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), bikes.length);
+    const q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
+    bikes.forEach(([x, z, h], i) => { q.setFromAxisAngle(Y, h); bm.setMatrixAt(i, m4.compose(v.set(x, terrH(x, z) + 0.18, z), q, one)); });
+    bm.renderOrder = 14; bm.receiveShadow = true; bm.name = 'bike-symbols'; bm.computeBoundingSphere(); scene.add(bm);
+  }
   const asphaltTex = surfaceTexture('asphalt'), paveTex = surfaceTexture('paving');
-  for (const [acc, f, tex, S] of [[paved, -0.5, paveTex, 2], [pavedA, -0.5, asphaltTex, 3], [kerb, -1, asphaltTex, 3], [kstone, -1.5, null, 1], [road, -2, asphaltTex, 4], [marks, -3, null, 1]]) {
+  for (const [acc, f, tex, S] of [[paved, -0.5, paveTex, 2], [pavedA, -0.5, asphaltTex, 3], [kerb, -1, asphaltTex, 3], [kstone, -1.5, null, 1], [road, -2, asphaltTex, 4], [sett, -2, paveTex, 1.1], [marks, -3, null, 1]]) {
     for (let k = 0; k < acc.p.length; k += 3) acc.p[k + 1] += terrH(acc.p[k], acc.p[k + 2]);
     // drop triangles that float clear of the ground they are not lifted onto (wide pavement bands over cuttings and
     // embankments, squares on steep ground), and torn ones (a corner on a deck, a corner far below)
@@ -2181,8 +2228,8 @@ function buildLGLRoads() {
         const v = t / 3, lifted = lf[v] || lf[v + 1] || lf[v + 2];
         const ys = [p[t + 1], p[t + 4], p[t + 7]], cx = (p[t] + p[t + 3] + p[t + 6]) / 3, cz = (p[t + 2] + p[t + 5] + p[t + 8]) / 3, cy = (ys[0] + ys[1] + ys[2]) / 3;
         if ((!lifted && cy - terrH(cx, cz) > 0.5) || Math.max(...ys) - Math.min(...ys) > 1.6) { dropped++; continue; }
-        if (GAR.on && (acc === road || acc === marks || acc === kstone) && garHole(cx, cz, 5.6)) { dropped++; continue; }   // the ramp's own road (OSM maps it) would hang into the cut
-        if (acc !== road && acc !== marks && acc !== kstone && GAR.on && (garHole(cx, cz, 5.6) || garHole(p[t], p[t + 2], 6.2) || garHole(p[t + 3], p[t + 5], 6.2) || garHole(p[t + 6], p[t + 8], 6.2))) { dropped++; continue; }   // open garage ramps: the coping and canopy cover the edge
+        if (GAR.on && (acc === road || acc === marks || acc === kstone || acc === sett) && garHole(cx, cz, 5.6)) { dropped++; continue; }   // the ramp's own road (OSM maps it) would hang into the cut
+        if (acc !== road && acc !== marks && acc !== kstone && acc !== sett && GAR.on && (garHole(cx, cz, 5.6) || garHole(p[t], p[t + 2], 6.2) || garHole(p[t + 3], p[t + 5], 6.2) || garHole(p[t + 6], p[t + 8], 6.2))) { dropped++; continue; }   // open garage ramps: the coping and canopy cover the edge
         keep.push(t);
       }
       if (dropped) { const np = [], nn = [], nc = []; for (const t of keep) for (let q = 0; q < 9; q++) { np.push(acc.p[t + q]); nn.push(acc.n[t + q]); nc.push(acc.c[t + q]); } acc.p = np; acc.n = nn; acc.c = nc; }
@@ -2202,14 +2249,14 @@ function buildLGLRoads() {
       };
       dm.customProgramCacheKey = () => 'kerbveg';
     }
-    if (acc === road && SKYDOME) {        // realism item 1: worn asphalt, broad lighter/darker patches (15-40 m) so the road is not one flat tone
+    if ((acc === road || acc === sett) && SKYDOME) {        // realism item 1: worn asphalt, broad lighter/darker patches (15-40 m) so the road is not one flat tone
       dm.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvRW = (modelMatrix * vec4(transformed, 1.0)).xz;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec2 vRW;
 float rh(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); return fract(p.x * p.y); }
 float rn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rh(i), rh(i + vec2(1.0, 0.0)), f.x), mix(rh(i + vec2(0.0, 1.0)), rh(i + vec2(1.0, 1.0)), f.x), f.y); }`)
-          .replace('#include <map_fragment>', '#include <map_fragment>\n{ float pn = rn(vRW / 31.0) * 0.55 + rn(vRW / 9.0 + 4.3) * 0.3 + rn(vRW / 3.1 + 9.1) * 0.15; diffuseColor.rgb *= 0.9 + 0.2 * pn; }');
+          .replace('#include <map_fragment>', '#include <map_fragment>\n{ float pn = rn(vRW / 31.0) * 0.55 + rn(vRW / 9.0 + 4.3) * 0.3 + rn(vRW / 3.1 + 9.1) * 0.15; diffuseColor.rgb *= 0.84 + 0.32 * pn;\n  float cn = rn(vRW / 3.6 + 3.1), fw = max(fwidth(cn), 0.004), crk = 1.0 - smoothstep(0.0, fw * 0.9, abs(cn - 0.5));\n  diffuseColor.rgb *= 1.0 - 0.3 * crk * smoothstep(0.66, 0.82, rn(vRW / 6.0 + 7.7)) * smoothstep(0.62, 0.7, rn(vRW / 40.0 + 1.3)) * smoothstep(0.25, 0.05, fw * 10.0); }');
       };
       dm.customProgramCacheKey = () => 'roadwear';
     }

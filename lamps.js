@@ -248,7 +248,7 @@ export function buildLamps(env) {
   // ---------------------------------------------------------------- give-way and stop signs
   function buildSigns(list) {
     const deg = new Map(), vk = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
-    for (const r of drv) r.pts.forEach(([x, z], i) => { const k = vk(x, z); const d = deg.get(k) || { x, z, n: 0 }; d.n += (i === 0 || i === r.pts.length - 1) ? 1 : 2; deg.set(k, d); });
+    for (const r of drv) r.pts.forEach(([x, z], i) => { const k = vk(x, z); const d = deg.get(k) || { x, z, n: 0, w: 0, rs: [] }; d.n += (i === 0 || i === r.pts.length - 1) ? 1 : 2; d.rs.push(r); deg.set(k, d); });
     const near = (x, z) => {     // nearest drivable segment: road, point index, projection
       let best = null; const cx = Math.floor(x / RC), cz = Math.floor(z / RC);
       for (const r of drv) { if (!r.pts || r.pts.length < 2) continue;
@@ -256,15 +256,15 @@ export function buildLamps(env) {
         for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)), d = Math.hypot(ax + dx * t - x, az + dz * t - z);
           if (d < 15 && (!best || d < best.d)) best = { r, i, t, d }; } }
       return best; };
-    const out = [];
+    const out = [], lines = [];
     for (const [x, z, type] of list) {
       const b = near(x, z); if (!b) continue;
       const P = b.r.pts;
       // walk both ways along the road to the first junction; the closer one is where the sign's traffic is heading
-      let J = null, bestD = 60;
+      let J = null, bestD = 60, JW = 0, JB = null;
       for (const dir of [1, -1]) { let dist = 0, px = x, pz = z;
         for (let k = dir > 0 ? b.i + 1 : b.i; k >= 0 && k < P.length; k += dir) { dist += Math.hypot(P[k][0] - px, P[k][1] - pz); px = P[k][0]; pz = P[k][1];
-          if (dist > bestD) break; const d = deg.get(vk(px, pz)); if (d && d.n >= 3) { J = [px, pz]; bestD = dist; break; } } }
+          if (dist > bestD) break; const d = deg.get(vk(px, pz)); if (d && d.n >= 3) { J = [px, pz]; bestD = dist; JW = Math.max(0, ...d.rs.filter((q) => q !== b.r).map((q) => q.w)); JB = b.r; break; } } }
       let ax, az;
       if (J) { ax = J[0] - x; az = J[1] - z; } else { const [p0, p1] = [P[b.i], P[b.i + 1]]; ax = p1[0] - p0[0]; az = p1[1] - p0[1]; }
       const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
@@ -272,6 +272,8 @@ export function buildLamps(env) {
       let sx = x + rx * off, sz = z + rz * off;
       for (const back of [0, 2, 4, -2]) { const tx = sx - ax * back, tz = sz - az * back; if (!onRoad(tx, tz, 0.2) && !collide(tx, tz, 0.25).hit) { sx = tx; sz = tz; break; } }
       out.push([sx, terrH(sx, sz), sz, Math.atan2(-ax, -az), type]);   // the plate faces back down the approach
+      // the wait line (Z.341, broken, 0.5 m dashes) or stop line (Z.294, solid) across the approach's own half, at the edge of the crossing road
+      if (J && JW && bestD > JW / 2 + 1) { const lx = J[0] - ax * (JW / 2 + 0.9), lz = J[1] - az * (JW / 2 + 0.9); lines.push([lx, lz, ax, az, JB.o ? JB.w : JB.w / 2, JB.o ? -JB.w / 2 : 0, type]); }
       addCircle(sx, sz, 0.08);
     }
     // meshes: grey post, plate front (canvas texture), plate back (grey)
@@ -296,6 +298,24 @@ export function buildLamps(env) {
       m4.compose(v.set(x + fx * 0.035, py, z + fz * 0.035), qb, one); backs[type].setMatrixAt(cnt[type] - 1, m4); pc++;
     }
     postM.count = pc; fronts.forEach((f, k) => { f.count = cnt[k]; backs[k].count = cnt[k]; }); [postM, ...backs, ...fronts].forEach((m) => { m.name = 'signs'; m.computeBoundingSphere(); scene.add(m); });
-    return { giveWay: cnt[0], stop: cnt[1] };
+    // road paint: quads draped on the ground (they never sit on a bridge deck: give-way nodes are at junctions)
+    const lp = [], quad = (cx, cz, ux, uz, hu, hv, y0) => { const vx = -uz, vz = ux, P = [[-hu, -hv], [hu, hv], [hu, -hv], [-hu, -hv], [-hu, hv], [hu, hv]];   // counter-clockwise seen from above
+      for (const [a, c] of P) { const x = cx + ux * a + vx * c, z = cz + uz * a + vz * c; lp.push(x, terrH(x, z) + y0, z); } };
+    for (const [x, z, ax, az, w, o0, type] of lines) {
+      const rx = -az, rz = ax, a = o0 + 0.15, b = o0 + w - 0.15;                   // across the lane(s), right of the centre line
+      if (type) quad(x + rx * (a + b) / 2, z + rz * (a + b) / 2, rx, rz, (b - a) / 2, 0.25, 0.18);
+      else {
+        for (let o = a; o + 0.5 <= b; o += 0.75) quad(x + rx * (o + 0.25), z + rz * (o + 0.25), rx, rz, 0.25, 0.25, 0.18);
+        // Z.342 give-way triangle in the lane, 4-10 m before the line: an outlined triangle, base towards the junction
+        const m = (a + b) / 2, cx = x + rx * m - ax * 4.5, cz = z + rz * m - az * 4.5, hb = Math.min(0.6, (b - a) / 2 - 0.3);
+        if (hb > 0.4) { const B1 = [cx + rx * hb + ax * 1.5, cz + rz * hb + az * 1.5], B2 = [cx - rx * hb + ax * 1.5, cz - rz * hb + az * 1.5], T = [cx - ax * 1.5, cz - az * 1.5];
+          for (const [p1, p2] of [[B1, B2], [B2, T], [T, B1]]) { const mx = (p1[0] + p2[0]) / 2, mz = (p1[1] + p2[1]) / 2, dx = p2[0] - p1[0], dz = p2[1] - p1[1], L = Math.hypot(dx, dz);
+            quad(mx, mz, dx / L, dz / L, L / 2 + 0.08, 0.1, 0.18); } }
+      }
+    }
+    if (lp.length) { const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); gq.setAttribute('normal', new THREE.Float32BufferAttribute(lp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+      const pm = new THREE.Mesh(gq, new THREE.MeshLambertMaterial({ color: '#ecebe4', depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+      pm.renderOrder = 14; pm.name = 'wait-lines'; pm.receiveShadow = true; scene.add(pm); }
+    return { giveWay: cnt[0], stop: cnt[1], lines: lines.length };
   }
 }

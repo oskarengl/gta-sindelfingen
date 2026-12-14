@@ -1,7 +1,7 @@
 # Realism gaps: progress log (worktree .claude/worktrees/realism-gaps, branch claude/realism-gaps)
 
 Heartbeat (updated by the working session every ~15 min; if it is less than 25 min old, another session is still working on this — do not start in parallel):
-HEARTBEAT: 2026-12-14 16:23 (+01:00)
+HEARTBEAT: 2026-12-14 16:52 (+01:00)
 
 Process per item (Oskar, 2026-12-14): work through REALISM-GAPS.md items 1..8 in order, one by one. For each: build it, take
 game screenshots, let an independent critic subagent compare with Street View (viewed only, never saved) and grade it;
@@ -11,8 +11,8 @@ fix and repeat until the critic says GOOD; then commit, tick it in TODO.md (item
 |---|------|--------|--------|--------|
 | 1 | Light and sky | done | 4877b28 | round 1: 6/10 NOT GOOD; round 2: 7/10 GOOD |
 | 2 | Parked cars | done (critic not GOOD, stopped after 6 rounds) | 9e6e1c0 | r1 4, r2 5, r3 5, r4 6.5, r5 5, r6 5 /10 NOT GOOD |
-| 3 | Street lamps, signs | done | see git log | round 1: 6/10 NOT GOOD; round 2: 7/10 GOOD |
-| 4 | Road markings, surfaces | | | |
+| 3 | Street lamps, signs | done | baaabe6 | round 1: 6/10 NOT GOOD; round 2: 7/10 GOOD |
+| 4 | Road markings, surfaces | done (critic not GOOD, stopped after 5 rounds) | see git log | r1-r5: 6/10 NOT GOOD |
 | 5 | Roof eaves, chimneys | | | |
 | 6 | Front gardens | | | |
 | 7 | Far windows | | | |
@@ -44,4 +44,16 @@ lamps.js (+ helper scripts/lamps.js -> city/lamps.json { ways, signs, zones }):
 ?nolamps switches all of it off.
 Critic's open points (round 2): lamps sometimes hide in avenue tree crowns; wide 4-lane roads look bare (no median
 lamps); old-town lanes (Planie) really have wall-mounted lamps, not poles; no bollards, warning triangles or bins yet.
+
+## Item 4, road markings and surfaces: why it stopped at NOT GOOD
+helper scripts/markings.js -> city/markings.json (surface, lanes, cycle lanes per OSM way, keyed by first point + point
+count); drawn in buildLGLRoads (city.html), wait/stop lines and give-way triangles in lamps.js buildSigns. ?nomarkings = off.
+- 98 cobbled/paver streets (surface=sett/paving_stones), lane lines on one-way roads with lanes>=2 (wide one-way main
+  roads default to 2), solid centre + lane lines on two-way roads with 4+ lanes, edge lines on main roads, red cycle
+  lanes near junctions with bicycle symbols, wait lines + Z.342 triangles (260) and stop lines, manholes, gratings,
+  gutter strip, wheel tracks, tar cracks, stronger asphalt patches. Every lengthwise line stops at junction mouths.
+- Critic: 6/10 in all 5 rounds; from round 4 on it judged the markings "correct in kind and position".
+Open points (last two rounds): the asphalt still reads as a clean plane at camera height (wants fine aggregate detail,
+hard-edged repair patches and utility trenches); old-town setts should be irregular grey granite in arcs, not a running
+bond; wide roads want turn arrows; more manholes; HMS needs its median (item 8).
 
