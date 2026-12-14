@@ -128,5 +128,5 @@ Buildings:
 - [x] 59. Road markings (edge/stop/give-way lines, cycle lanes, manholes) + sett/paving surfaces from OSM (markings.json; critic 6/10, open: asphalt detail, arc-laid granite setts, turn arrows, parking bays)
 - [x] 60. Roof eaves overhang, fascia, gutters, chimneys (eaves.js: eaves/verges + fascia, gutters, downpipes, chimneys, skylights, ridge caps; critic 7/10 GOOD). Open: dormers, flat-roof parapets
 - [x] 61. Front gardens: street-side bushes -> trimmed hedges, low walls, fences (fronts.js: hedge rows, low walls, ~1,850 garden fences per plot with plinths and shrubs; critic 6.5/10, stopped after 5 rounds). Open: gate posts, letterboxes, forecourt paths
-- [ ] 62. Far windows: sky-reflecting glass instead of black holes
-- [ ] 63. Dual carriageways: lane lines on oneway halves, medians between them
+- [x] 62. Far windows: instead of black holes, far-level windows get a frame in their own colour, glass at the near glazing's tone, mullion, reveal, sill (critic 7/10 GOOD; open: per-window variation, shop signs at far)
+- [x] 63. Dual carriageways: lane lines on oneway halves (item 4), raised medians between them (sett/grass island, granite kerbs, rounded noses; critic 6.5-7/10, stopped after 5 rounds; open: hatching/arrows before the noses, sett relief, planted beds, a dark spot at the nose tip)

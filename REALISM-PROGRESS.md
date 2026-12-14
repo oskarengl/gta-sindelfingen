@@ -1,7 +1,7 @@
 # Realism gaps: progress log (worktree .claude/worktrees/realism-gaps, branch claude/realism-gaps)
 
 Heartbeat (updated by the working session every ~15 min; if it is less than 25 min old, another session is still working on this — do not start in parallel):
-HEARTBEAT: 2026-12-14 17:37 (+01:00)
+HEARTBEAT: 2026-12-14 17:58 (+01:00)
 
 Process per item (Oskar, 2026-12-14): work through REALISM-GAPS.md items 1..8 in order, one by one. For each: build it, take
 game screenshots, let an independent critic subagent compare with Street View (viewed only, never saved) and grade it;
@@ -16,7 +16,7 @@ fix and repeat until the critic says GOOD; then commit, tick it in TODO.md (item
 | 5 | Roof eaves, chimneys | done | see git log | r1 6, r2 6.5, r3 7/10 GOOD |
 | 6 | Front gardens | done (critic not GOOD, stopped after 5 rounds) | see git log | r1 5, r2 5, r3 5.5, r4 6.5, r5 6.5/10 |
 | 7 | Far windows | done | see git log | r1 5, r2 5.5, r3 6.5, r4 7/10 GOOD |
-| 8 | Dual carriageways | | | |
+| 8 | Dual carriageways | done (critic not GOOD, stopped after 5 rounds) | see git log | r1 5, r2 4, r3 6, r4 6.5, r5 6.5-7/10 |
 
 ## Item 2, parked cars: why it stopped at NOT GOOD
 Six critic rounds scored 4, 5, 5, 6.5, 5, 5. After round 3 the critics contradicted each other: one wanted fewer white cars and fuller
@@ -88,4 +88,18 @@ light sill; shop fronts dark glass in a 17 cm dark frame; doors in the near door
 __FAC.NEAR = 0 to see every facade at its far level.
 Critic open points: windows too uniform (per-window jitter, the odd curtain), shop signs vanish at far, a few buildings
 (e.g. the dark-grey block south of Leipziger Strasse) show no far windows when the far level is forced close up.
+
+## Item 8, dual carriageways
+city.html buildLGLRoads, before the road layers (?nomedian = off): between oneway trunk/primary/secondary/tertiary halves
+running opposite ways side by side (partner on the left, 1 m overlap to 12 m gap) a raised island is built as real
+geometry (meshes median-setts / median-grass / median-kerbs): sett top 14 cm up (grass, 5 cm lower, where wider than
+3 m, with a kerb across where setts meet grass), 16 cm granite kerbs with a darker face, at least 1.5 m wide,
+outline smoothed, ends tapered into a rounded nose; cut where another non-parallel drivable road crosses the median line.
+Both halves find each other; the half heading east draws. ~LGL.medianM metres.
+Found on the way: the road decals use polygonOffset -4 (markings -6), which at grazing angles hid anything less
+than ~20 cm above the road beyond ~30 m; the island uses -7.
+Data limit: HMS is mapped as two halves only up to ~55 m past the Street View spot, then as one two-way way, so the
+island ends there although the real one continues.
+Critic open points: hatching/arrows before the noses, flat sett texture (no relief, little per-sett variation),
+plain grass beds, a small dark spot at the nose tip.
 

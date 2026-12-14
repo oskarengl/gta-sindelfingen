@@ -2254,6 +2254,73 @@ function buildLGLRoads() {
     bikes.forEach(([x, z, h], i) => { q.setFromAxisAngle(Y, h); bm.setMatrixAt(i, m4.compose(v.set(x, terrH(x, z) + 0.18, z), q, one)); });
     bm.renderOrder = 14; bm.receiveShadow = true; bm.name = 'bike-symbols'; bm.computeBoundingSphere(); scene.add(bm);
   }
+  // realism item 8 (Street View, Hanns-Martin-Schleyer-Strasse): dual carriageways are two oneway ways in OSM; between
+  // the halves real roads have a raised median of granite setts behind granite kerbs (grass where it is wider than 3 m).
+  // Pairs: oneway main roads running the opposite way, the partner on the left, centrelines (wA+wB)/2-1 .. +8 m apart.
+  // Width: the gap between the inner edges, at least 1.2 m (OSM often draws the halves touching). ?nomedian = off
+  let medM = 0;
+  if (!QS.has('nomedian')) {
+    const MR = roads.filter((r) => r.o && !r.tu && !r.b && /^(trunk|primary|secondary|tertiary)$/.test(r.t) && r.pts.length > 1), MG = new Map(), MC = 24;
+    MR.forEach((r, ri) => { for (let i = 0; i < r.pts.length - 1; i++) { const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1]; for (let gx = Math.floor(Math.min(ax, bx) / MC) - 1; gx <= Math.floor(Math.max(ax, bx) / MC) + 1; gx++) for (let gz = Math.floor(Math.min(az, bz) / MC) - 1; gz <= Math.floor(Math.max(az, bz) / MC) + 1; gz++) { const k = gx * 100003 + gz; let L = MG.get(k); if (!L) MG.set(k, (L = [])); L.push([ri, i]); } } });
+    const SETTM = lin('#8b8883'), KERBM = lin('#b4b2ac'), KERBF = lin('#86847f'), GRASSM = lin('#5d7040'); var MED = { t: [], g: [], k: [] };
+    MR.forEach((A, ai) => {
+      const P = dense(A.pts, 2), S = [];
+      for (let k = 0; k < P.length; k++) {
+        const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, lx = dz, lz = -dx;   // left normal
+        const [x, z] = P[k]; let best = null;
+        for (const [bi, i] of MG.get(Math.floor(x / MC) * 100003 + Math.floor(z / MC)) || []) { if (bi === ai) continue; const B = MR[bi], [qx, qz] = B.pts[i], [rx, rz] = B.pts[i + 1], ex = rx - qx, ez = rz - qz, el = Math.hypot(ex, ez) || 1;
+          if ((ex * dx + ez * dz) / el > -0.9) continue;                                   // must run the opposite way
+          const t = Math.max(0, Math.min(1, ((x - qx) * ex + (z - qz) * ez) / (el * el))), px = qx + ex * t, pz = qz + ez * t, D = (px - x) * lx + (pz - z) * lz;
+          if (Math.hypot(px - x, pz - z) > D + 0.5) continue;                              // roughly square across
+          if (D < (A.w + B.w) / 2 - 1 || D > (A.w + B.w) / 2 + 12) continue;
+          if (!best || D < best.D) best = { D, B }; }
+        if (!best) { S.push(null); continue; }
+        const g0 = A.w / 2, g1 = best.D - best.B.w / 2, mid = (g0 + g1) / 2, hw = Math.max(0.75, (g1 - g0) / 2);
+        let open = false; for (const q of [[x + lx * mid, z + lz * mid]]) for (let aa = -1; aa <= 1 && !open; aa++) for (let bb = -1; bb <= 1 && !open; bb++) for (const [r2, i] of RG.get((Math.floor(q[0] / RGC) + aa) * 100003 + Math.floor(q[1] / RGC) + bb) || []) {
+          if (r2 === A || r2 === best.B || !r2.d) continue; const [ax2, az2] = r2.pts[i], [bx2, bz2] = r2.pts[i + 1], ex = bx2 - ax2, ez = bz2 - az2; if (Math.abs(ex * dx + ez * dz) > 0.85 * Math.hypot(ex, ez)) continue; const tt = Math.max(0, Math.min(1, ((q[0] - ax2) * ex + (q[1] - az2) * ez) / (ex * ex + ez * ez || 1)));
+          if (Math.hypot(ax2 + ex * tt - q[0], az2 + ez * tt - q[1]) < r2.w / 2 + 2) { open = true; break; } }   // a junction or crossing cuts the median
+        S.push(open ? null : { x, z, lx, lz, mid, hw, mine: dx > 1e-6 || (dx > -1e-6 && dz > 0) });   // both halves find each other: the one heading east draws
+      }
+      // a real raised island (critic: a flat decal read as a painted stripe): sett or grass top 14 cm above the road,
+      // light granite kerbs with a vertical face, the ends tapered to a nose
+      if (A._br) return;
+      { const M = S.map((p, k) => { if (!p) return p; let m = 0, h = 0, n = 0; for (let j = k - 2; j <= k + 2; j++) if (S[j]) { m += S[j].mid; h += S[j].hw; n++; } return Object.assign({}, p, { mid: m / n, hw: h / n }); });   // smooth the outline (no dog-legs where the halves' OSM points jump)
+        for (let k = 0; k < S.length; k++) S[k] = M[k]; }
+      const T0 = S.map((p, k) => p && (!S[k - 1] || !S[k + 1])), T1 = S.map((p, k) => p && !T0[k] && (T0[k - 1] || T0[k + 1]));   // a 4 m taper into a rounded nose
+      for (let k = 0; k < S.length; k++) if (T0[k]) S[k] = Object.assign({}, S[k], { hw: Math.min(S[k].hw, 0.5) }); else if (T1[k]) S[k] = Object.assign({}, S[k], { hw: Math.min(S[k].hw, Math.max(0.7, S[k].hw * 0.8)) });   // blunt, rounded-looking nose
+      for (let k = 0; k < S.length - 1; k++) { const p = S[k], q = S[k + 1]; if (!p || !q || !(p.mine || q.mine)) continue;
+        const E = (s, o, y) => { const x = s.x + s.lx * (s.mid + o), z = s.z + s.lz * (s.mid + o); return [x, terrH(x, z) + y, z]; }, grass = Math.min(p.hw, q.hw) > 1.5;
+        const T = grass ? MED.g : MED.t, Q = (acc, a, b, c, d, col) => acc.push([a, b, c, d, col]);
+        const jt = 0.96 + 0.08 * hash(Math.round(p.x / 8) * 7919 + Math.round(p.z / 8)), top = (grass ? GRASSM : SETTM).map((v) => v * jt), ty = grass ? 0.22 : 0.27;   // grass sits a little below the kerb
+        Q(T, E(p, -p.hw + 0.16, ty), E(q, -q.hw + 0.16, ty), E(q, q.hw - 0.16, ty), E(p, p.hw - 0.16, ty), top);
+        const pg = k > 0 && S[k - 1] && Math.min(S[k - 1].hw, p.hw) > 1.5;
+        if (k > 0 && S[k - 1] && pg !== grass) { const ax = -p.lz, az = p.lx, F = (o, a, y) => { const x = p.x + p.lx * (p.mid + o) + ax * a, z = p.z + p.lz * (p.mid + o) + az * a; return [x, terrH(x, z) + y, z]; };   // kerb across where setts meet a planted bed
+          Q(MED.k, F(-p.hw, -0.08, 0.285), F(p.hw, -0.08, 0.285), F(p.hw, 0.08, 0.285), F(-p.hw, 0.08, 0.285), KERBM); }
+        for (const sg of [-1, 1]) { const o0 = (s) => sg * s.hw, o1 = (s) => sg * (s.hw - 0.16);
+          Q(MED.k, E(p, o1(p), 0.285), E(q, o1(q), 0.285), E(q, o0(q), 0.285), E(p, o0(p), 0.285), KERBM);   // kerb top
+          Q(MED.k, E(p, o0(p), 0.285), E(q, o0(q), 0.285), E(q, o0(q), 0.08), E(p, o0(p), 0.08), KERBF); }    // kerb face
+        medM += Math.hypot(q.x - p.x, q.z - p.z); }
+      for (let k = 0; k < S.length; k++) { const p = S[k]; if (!p || (S[k - 1] && S[k + 1])) continue; const nb = S[k + 1] || S[k - 1]; if (!(p.mine || (nb && nb.mine))) continue;   // a rounded nose: half a disc of setts ringed by the kerb
+        const sg = S[k + 1] ? -1 : 1, ox = -p.lz * sg, oz = p.lx * sg, cx = p.x + p.lx * p.mid, cz = p.z + p.lz * p.mid, R = p.hw, N8 = 8;
+        const at = (r, t, y) => { const c = Math.cos(t), sn = Math.sin(t), x = cx + (ox * c + p.lx * sn) * r, z = cz + (oz * c + p.lz * sn) * r; return [x, terrH(x, z) + y, z]; }, C = [cx, terrH(cx, cz) + 0.27, cz];
+        for (let i = 0; i < N8; i++) { const t0 = -Math.PI / 2 + Math.PI * i / N8, t1 = t0 + Math.PI / N8;
+          MED.t.push([C, at(R - 0.16, t0, 0.27), at(R - 0.16, t1, 0.27), C, SETTM]);
+          MED.k.push([at(R - 0.16, t0, 0.285), at(R, t0, 0.285), at(R, t1, 0.285), at(R - 0.16, t1, 0.285), KERBM]);
+          MED.k.push([at(R, t0, 0.285), at(R, t1, 0.285), at(R, t1, 0.08), at(R, t0, 0.08), KERBF]); } }
+    });
+    LGL.medianM = Math.round(medM);
+    // quads -> three meshes (setts with the paving texture, grass, kerbs); normals from each quad, facing up or outwards
+    const mk = (L, mat, name) => { if (!L.length) return; const P = [], N = [], Cc = [], U = [];
+      for (const [a, b, c, d, col] of L) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+        let tri = [a, b, c, a, c, d]; if (ny < -0.2) { tri = [a, c, b, a, d, c]; nx = -nx; ny = -ny; nz = -nz; }
+        for (const v of tri) { P.push(v[0], v[1], v[2]); N.push(nx, ny, nz); Cc.push(col[0], col[1], col[2]); U.push(v[0] / 1.5, v[2] / 1.5); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+      const m = new THREE.Mesh(g, mat); m.name = name; m.receiveShadow = true; m.castShadow = name === 'median-kerbs'; scene.add(m); };
+    const pt = surfaceTexture('paving');
+    // the road decals sit on polygonOffset -4 (markings -6): at grazing angles that pulls them in front of a 14 cm island, so the island is pulled further
+    const PO = { polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 };
+    mk(MED.t, new THREE.MeshLambertMaterial({ map: pt, vertexColors: true, ...PO }), 'median-setts'); mk(MED.g, new THREE.MeshLambertMaterial({ vertexColors: true, ...PO }), 'median-grass'); mk(MED.k, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...PO }), 'median-kerbs');
+  }
   const asphaltTex = surfaceTexture('asphalt'), paveTex = surfaceTexture('paving');
   for (const [acc, f, tex, S] of [[paved, -0.5, paveTex, 2], [pavedA, -0.5, asphaltTex, 3], [kerb, -1, asphaltTex, 3], [kstone, -1.5, null, 1], [road, -2, asphaltTex, 4], [sett, -2, paveTex, 1.1], [marks, -3, null, 1]]) {
     for (let k = 0; k < acc.p.length; k += 3) acc.p[k + 1] += terrH(acc.p[k], acc.p[k + 2]);
