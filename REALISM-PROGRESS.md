@@ -1,7 +1,7 @@
 # Realism gaps: progress log (worktree .claude/worktrees/realism-gaps, branch claude/realism-gaps)
 
 Heartbeat (updated by the working session every ~15 min; if it is less than 25 min old, another session is still working on this — do not start in parallel):
-HEARTBEAT: 2026-12-14 16:52 (+01:00)
+HEARTBEAT: 2026-12-14 17:02 (+01:00)
 
 Process per item (Oskar, 2026-12-14): work through REALISM-GAPS.md items 1..8 in order, one by one. For each: build it, take
 game screenshots, let an independent critic subagent compare with Street View (viewed only, never saved) and grade it;
@@ -12,8 +12,8 @@ fix and repeat until the critic says GOOD; then commit, tick it in TODO.md (item
 | 1 | Light and sky | done | 4877b28 | round 1: 6/10 NOT GOOD; round 2: 7/10 GOOD |
 | 2 | Parked cars | done (critic not GOOD, stopped after 6 rounds) | 9e6e1c0 | r1 4, r2 5, r3 5, r4 6.5, r5 5, r6 5 /10 NOT GOOD |
 | 3 | Street lamps, signs | done | baaabe6 | round 1: 6/10 NOT GOOD; round 2: 7/10 GOOD |
-| 4 | Road markings, surfaces | done (critic not GOOD, stopped after 5 rounds) | see git log | r1-r5: 6/10 NOT GOOD |
-| 5 | Roof eaves, chimneys | | | |
+| 4 | Road markings, surfaces | done (critic not GOOD, stopped after 5 rounds) | 332020e | r1-r5: 6/10 NOT GOOD |
+| 5 | Roof eaves, chimneys | done | see git log | r1 6, r2 6.5, r3 7/10 GOOD |
 | 6 | Front gardens | | | |
 | 7 | Far windows | | | |
 | 8 | Dual carriageways | | | |
@@ -56,4 +56,14 @@ count); drawn in buildLGLRoads (city.html), wait/stop lines and give-way triangl
 Open points (last two rounds): the asphalt still reads as a clean plane at camera height (wants fine aggregate detail,
 hard-edged repair patches and utility trenches); old-town setts should be irregular grey granite in arcs, not a running
 bond; wide roads want turn arrows; more manholes; HMS needs its median (item 8).
+
+## Item 5, roof edges and roof furniture
+eaves.js, wired in setupLGL's roof block (?noeaves = off). Overhangs are appended to the LoD2 roof triangles, so they get
+the roof's own type, colour and pattern.
+- eaves 0.42 m / verges 0.32 m on open edges of pitched faces (20-75 degrees), a 16 cm fascia; none where the strip would
+  climb (edge against a higher wall) or reach into another building's roof. ~19,600 eaves, ~23,200 verges, +171k triangles.
+- slim gutters (zinc / white / brown / anthracite per house) and downpipes; ~3,700 chimneys with caps (mostly brick);
+  ~3,500 skylights; ridge caps on 7,200 ridges, a little darker than the roof.
+Critic's open points: skylights hard to see from the street, no dormers, flat roofs have no parapet/coping, gutters are
+one continuous tube. The LoD2 lean-to roofs (big tilted grey slabs over garages) look wrong but are survey data.
 

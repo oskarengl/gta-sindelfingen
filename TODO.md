@@ -126,7 +126,7 @@ Buildings:
 - [x] 57. Parked cars along streets (OSM parking:* tags + heuristic) (parked.js, city/parking.json; ~9,000 cars, F steals one; critic best 6.5/10, see REALISM-PROGRESS.md). Still open: car parks (needs OSM parking areas), close-up detail
 - [x] 58. Street lamps, street-name and traffic signs (lamps.js, city/lamps.json: ~6,900 lamps in 3 types on lit=yes ways, 368 give-way/stop, 227 Zone 30, 562 street-name posts; critic 7/10 GOOD). Still open: bollards, wall lamps in the old town, median lamps
 - [x] 59. Road markings (edge/stop/give-way lines, cycle lanes, manholes) + sett/paving surfaces from OSM (markings.json; critic 6/10, open: asphalt detail, arc-laid granite setts, turn arrows, parking bays)
-- [ ] 60. Roof eaves overhang, fascia, gutters, chimneys
+- [x] 60. Roof eaves overhang, fascia, gutters, chimneys (eaves.js: eaves/verges + fascia, gutters, downpipes, chimneys, skylights, ridge caps; critic 7/10 GOOD). Open: dormers, flat-roof parapets
 - [ ] 61. Front gardens: street-side bushes -> trimmed hedges, low walls, fences
 - [ ] 62. Far windows: sky-reflecting glass instead of black holes
 - [ ] 63. Dual carriageways: lane lines on oneway halves, medians between them

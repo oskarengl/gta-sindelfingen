@@ -202,6 +202,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail } from './foliage.js?v=21';
 import { buildInfra } from './infra.js?v=10';
 import { buildParked } from './parked.js?v=12';
+import { roofEaves, chimneyList, roofWindows } from './eaves.js?v=4';
 import { buildLamps } from './lamps.js?v=11';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=264';
 import { propsTick, addProp } from './props.js?v=6';
@@ -520,7 +521,31 @@ async function setupLGL() {
   }
   // roofs: textured from the aerial photo they were measured against
   {
-    const pos = new Float32Array(rp), bid = new Uint16Array(rb);
+    let pos = new Float32Array(rp), bid = new Uint16Array(rb);
+    // realism item 5: eaves and gable verges with a fascia on the pitched roofs, gutters and downpipes, chimneys and
+    // skylights on houses (eaves.js). ?noeaves = off
+    if (!QS.has('noeaves')) { const E = roofEaves(pos, bid); pos = E.pos; bid = E.bid; LGL.eaves = E.stats; LGL._ridge = E.ridge;
+      const box = new THREE.BoxGeometry(1, 1, 1), m4 = new THREE.Matrix4(), cc = new THREE.Color(), qq = new THREE.Quaternion(), vv = new THREE.Vector3(), ss = new THREE.Vector3(), Yax = new THREE.Vector3(0, 1, 0);
+      const inst = (n, mat, name, fill) => { if (!n) return; const im = new THREE.InstancedMesh(box, mat, n); let k = 0; fill((m, col) => { im.setMatrixAt(k, m); if (col) im.setColorAt(k, cc.set(col)); k++; }); im.count = k;
+        im.castShadow = true; im.receiveShadow = true; im.name = name; im.computeBoundingSphere(); scene.add(im); };
+      // chimneys with a darker cap
+      const CH = chimneyList(E.pos, E.bid, LGL.kinds, hash); LGL.chimneys = CH.length;
+      const CC = ['#cdc3b3', '#8a4636', '#4a4d51'], CAP = ['#5e5a55', '#3f2a24', '#2a2c2f'];
+      inst(CH.length * 2, new THREE.MeshLambertMaterial(), 'chimneys', (put) => CH.forEach(([x, y, z, h, k], i) => { const w = 0.5 + hash(i * 1.3) * 0.2, yaw = hash(i * 2.9) * 0.4;
+        qq.setFromAxisAngle(Yax, yaw); put(m4.compose(vv.set(x, y + h / 2, z), qq, ss.set(w, h, w)), CC[k]); put(m4.compose(vv.set(x, y + h + 0.05, z), qq, ss.set(w + 0.16, 0.1, w + 0.16)), CAP[k]); }));
+      // gutters under the fascia of every eave, a downpipe at one end of the longer ones
+      const G = E.gut, ng = G.length / 8, gm = new THREE.MeshLambertMaterial();
+      inst(ng * 2, gm, 'gutters', (put) => { for (let i = 0; i < ng; i++) { const o = i * 8, ax = G[o] + G[o + 6], ay = G[o + 1] - 0.04, az = G[o + 2] + G[o + 7], bx = G[o + 3] + G[o + 6], by = G[o + 4] - 0.04, bz = G[o + 5] + G[o + 7];
+        const L = Math.hypot(bx - ax, by - ay, bz - az), hc = hash(Math.round(ax * 0.2) * 7.1 + Math.round(az * 0.2) * 3.3), col = hc < 0.35 ? '#9aa0a3' : hc < 0.6 ? '#e3e0da' : hc < 0.8 ? '#5e4a3e' : '#55585c'; if (L < 0.5) continue;
+        qq.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3((bx - ax) / L, (by - ay) / L, (bz - az) / L)); put(m4.compose(vv.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), qq, ss.set(L, 0.07, 0.08)), col);
+        const px = ax - G[o + 6] * 6.0, pz = az - G[o + 7] * 6.0, g = terrH(px, pz) + 0.25, dh = ay - g; if (L > 4 && dh > 1.5 && dh < 14) { qq.identity(); put(m4.compose(vv.set(px, g + dh / 2, pz), qq, ss.set(0.07, dh, 0.07)), col); } } });   // pipe 6 cm in front of the wall, ending 25 cm above the ground
+      // skylights: dark glass with a light frame, lying in the roof face
+      const RW = roofWindows(E.pos, E.bid, LGL.kinds, hash); LGL.skylights = RW.length;
+      inst(RW.length * 2, new THREE.MeshLambertMaterial(), 'skylights', (put) => RW.forEach(([x, y, z, nx, ny, nz, ux, uy, uz]) => {
+        const xa = new THREE.Vector3(uy * nz - uz * ny, uz * nx - ux * nz, ux * ny - uy * nx), ya = new THREE.Vector3(nx, ny, nz), za = new THREE.Vector3(-ux, -uy, -uz);
+        const rot = new THREE.Matrix4().makeBasis(xa, ya, za); qq.setFromRotationMatrix(rot);
+        put(m4.compose(vv.set(x, y, z), qq, ss.set(0.95, 0.07, 1.3)), '#c9c4ba'); put(m4.compose(vv.set(x + nx * 0.025, y + ny * 0.025, z + nz * 0.025), qq, ss.set(0.78, 0.07, 1.1)), '#3b4a5c'); }));
+    }
     const per = Array.from({ length: P.TX * P.TY }, () => ({ p: [], uv: [], b: [], o: [] }));
     LGL.roofGeos = [];
     // Roof types (Oskar 2026-12-08: the photo roofs look odd - sort them into types and draw our own texture for each).
@@ -579,6 +604,12 @@ async function setupLGL() {
         const key = (R[1] >= R[0] ? 'p' + pt : 'f' + ft); RF.types[key] = (RF.types[key] || 0) + 1;
       }
     }
+    if (LGL._ridge && LGL._ridge.length) {   // realism item 5: a ridge cap along every pitched ridge, a little darker than its roof
+      const R = LGL._ridge, n = R.length / 7, im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), n), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), cc = new THREE.Color(), X = new THREE.Vector3(1, 0, 0), d = new THREE.Vector3();
+      for (let i = 0; i < n; i++) { const o = i * 7, L = Math.hypot(R[o + 3] - R[o], R[o + 4] - R[o + 1], R[o + 5] - R[o + 2]); d.set((R[o + 3] - R[o]) / L, (R[o + 4] - R[o + 1]) / L, (R[o + 5] - R[o + 2]) / L); qq.setFromUnitVectors(X, d);
+        im.setMatrixAt(i, m4.compose(new THREE.Vector3((R[o] + R[o + 3]) / 2, (R[o + 1] + R[o + 4]) / 2 + 0.05, (R[o + 2] + R[o + 5]) / 2), qq, new THREE.Vector3(L + 0.1, 0.14, 0.26)));
+        const oc = own.get(R[o + 6]); if (oc && oc[0] + oc[1] + oc[2] > 0.02) cc.setRGB(oc[0] * 0.72, oc[1] * 0.72, oc[2] * 0.72); else cc.setRGB(0.12, 0.05, 0.03); im.setColorAt(i, cc); }
+      im.castShadow = true; im.receiveShadow = true; im.name = 'ridge-caps'; im.computeBoundingSphere(); scene.add(im); LGL._ridge = null; }
     for (let v = 0; v < bid.length; v += 3) {
       const b = list[bid[v]], q = quadOf(b.c[0], b.c[1]), o = per[q];
       for (let k = 0; k < 3; k++) {
