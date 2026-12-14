@@ -4,14 +4,29 @@
     {
       "name": "gta-sindelfingen",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["helper scripts/serve.js", "8690"],
+      "runtimeArgs": [
+        "helper scripts/serve.js",
+        "8690"
+      ],
       "port": 8690
     },
     {
       "name": "gta-todo-merge",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["helper scripts/serve.js", "8693"],
+      "runtimeArgs": [
+        "helper scripts/serve.js",
+        "8693"
+      ],
       "port": 8693
+    },
+    {
+      "name": "gta-realism",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "helper scripts/serve.js",
+        "8694"
+      ],
+      "port": 8694
     }
   ]
 }
