@@ -434,10 +434,67 @@ export function buildBushes(scene, data, terrH, yOff = null) {   // yOff[i]: lif
     FOL.bushCells.push(cell);
   }
 }
+// ---------------------------------------------------------------- real hedges (city/hedges.bin, OSM hedges, cemeteries)
+// Oskar 2026-12-10: "most of the hedges are not made as hedges, they look like bushes and trees". One instance = a trimmed
+// piece about 2 m long: a leafy block with straight sides and a flat top, small sprigs sticking out; pieces join without a
+// seam (the jitter is the same at both ends) and are sheared to the slope. Each piece can be flattened (breakables.js).
+// pieces: [ax, az, bx, bz, height, width, r, g, b (sRGB 0..255), ya, yb]
+function hedgeGeo(lod) {
+  const rnd = rng(77), nx = lod ? 1 : 5, ny = lod ? 1 : 3, nz = lod ? 1 : 2, J = new Map();
+  const g = new THREE.BoxGeometry(1, 1, 1, nx, ny, nz).toNonIndexed(), p = g.attributes.position, n = p.count, col = new Float32Array(n * 3), uv = new Float32Array(n * 2), N = g.attributes.normal;
+  const jit = (x, y, z) => { const e = Math.abs(Math.abs(x) - 0.5) < 1e-3, k = (e ? 'e' : Math.round(x * 100)) + ',' + Math.round(y * 100) + ',' + Math.round(z * 100); if (!J.has(k)) J.set(k, [(rnd() - 0.5) * (e ? 0 : 0.05), (rnd() - 0.5) * 0.05, (rnd() - 0.5) * 0.12]); return J.get(k); };
+  for (let i = 0; i < n; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), j = lod ? [0, 0, 0] : jit(x, y, z), top = y > 0.49;
+    const nxx = N.getX(i), nyy = N.getY(i), nzz = N.getZ(i);
+    uv[i * 2] = 0.845 + 0.11 * (Math.abs(nxx) > 0.5 ? z + 0.5 : x + 0.5); uv[i * 2 + 1] = 0.02 + 0.96 * (Math.abs(nyy) > 0.5 ? (z + 0.5) * 0.5 : (y + 0.5) * 0.8);
+    const a = (0.42 + 0.42 * (y + 0.5)) * (nyy > 0.5 ? 1.12 : 1); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a;
+    const round = top && Math.abs(z) > 0.49 ? 0.9 : 1;                           // trimmed edge, slightly rounded
+    p.setXYZ(i, x + j[0], y + 0.5 + (top ? j[1] - (round < 1 ? 0.04 : 0) : 0), z * round * 0.88 + j[2]);
+    N.setXYZ(i, nxx * 0.8, nyy * 0.8 + 0.25, nzz * 0.8);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.userData.keepUV = true;
+  const parts = [finish(g, null, 1)];
+  if (!lod) {                                                                  // sprigs on the sides and the top
+    const pos = [], nor = [], c2 = [], uv2 = [];
+    for (let k = 0; k < 30; k++) {
+      const onTop = k % 3 === 0, sd = k % 2 ? 1 : -1, x = (k + rnd()) / 30 - 0.5, y = onTop ? 0.97 : 0.12 + rnd() * 0.82, z = onTop ? (rnd() - 0.5) * 0.8 : sd * 0.46;
+      const a = rnd() * 6.28, ca = Math.cos(a), sa = Math.sin(a), s = 0.13 + rnd() * 0.05, tilt = (rnd() - 0.5) * 0.12;
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+        const ru = (u * ca - v * sa) * s, rv = (u * sa + v * ca) * s;
+        if (onTop) pos.push(x + ru, y + tilt * u + 0.02, z + rv * 1.9); else pos.push(x + ru, y + rv * 1.2, z + sd * (0.03 + tilt * u));
+        nor.push(0, onTop ? 1 : 0.35, onTop ? 0 : sd * 0.94); const o = 0.5 + 0.45 * y; c2.push(o, o, o); uv2.push((u + 1) / 2 * 0.42, (v + 1) / 2);
+      }
+    }
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    q.setAttribute('color', new THREE.Float32BufferAttribute(c2, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv2, 2)); q.userData.keepUV = true; parts.push(finish(q, null, 1));
+  }
+  return mergeGeometries(parts);
+}
+export function hedgeMatrix(m, H, hs = 1, ws = 1) {                         // hs, ws: flattened pieces are low and wide
+  const dx = H[2] - H[0], dz = H[3] - H[1], l = Math.hypot(dx, dz) || 1, e = 1 + 0.04 / l, w = H[5] * ws, sink = 0.12;
+  return m.set(dx * e, 0, -dz / l * w, (H[0] + H[2]) / 2, (H[10] - H[9]) * e, (H[4] + sink) * hs, 0, (H[9] + H[10]) / 2 - sink * hs, dz * e, 0, dx / l * w, (H[1] + H[3]) / 2, 0, 0, 0, 1);
+}
+export function buildHedges(scene, L) {                                     // returns per piece [[mesh, index], [mesh, index]] (both LODs)
+  const CELL = 120, cells = new Map(), refs = new Array(L.length), G = [hedgeGeo(0), hedgeGeo(1)], mat = bushMaterial(), m = new THREE.Matrix4(), c = new THREE.Color(), hsl = {};
+  L.forEach((H, i) => { const k = (Math.floor(H[0] / CELL) + 500) * 1000 + Math.floor(H[1] / CELL) + 500; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); });
+  for (const [k, ids] of cells) {
+    const pair = G.map((g, l) => { const im = new THREE.InstancedMesh(g, mat, ids.length); im.castShadow = true; im.customDepthMaterial = leafDepth(); im.receiveShadow = true; im.visible = false; im.name = 'hedges'; return im; });
+    ids.forEach((i, j) => {
+      const H = L[i]; hedgeMatrix(m, H);
+      c.setRGB(H[6] / 255, H[7] / 255, H[8] / 255, THREE.SRGBColorSpace); c.getHSL(hsl); const v = ((Math.round(H[0] * 3 + H[1] * 5) % 13) + 13) % 13 / 13;
+      c.setHSL(0.235 + (hsl.h - 0.22) * 0.12 + v * 0.02, 0.4 + v * 0.08, Math.min(0.24, Math.max(0.13, hsl.l * 1.15)));
+      for (const im of pair) { im.setMatrixAt(j, m); im.setColorAt(j, c); } refs[i] = [[pair[0], j], [pair[1], j]];
+    });
+    for (const im of pair) { im.computeBoundingSphere(); scene.add(im); }
+    FOL.bushCells.push({ cx: (Math.floor(k / 1000) - 500 + 0.5) * CELL, cz: (k % 1000 - 500 + 0.5) * CELL, meshes: [pair], hedge: 1 });
+  }
+  return refs;
+}
 export function bushLods(cam, near = 70, far = 300) {
   for (const c of FOL.bushCells) {
     const d = Math.hypot(c.cx - cam.x, c.cz - cam.z) - 113;          // distance to the nearest corner, roughly
-    for (const [nearM, farM] of c.meshes) { nearM.visible = d < near; farM.visible = d >= near && d < far; }
+    const nr = c.hedge ? 45 : near, fr = c.hedge ? 600 : far;
+    for (const [nearM, farM] of c.meshes) { nearM.visible = d < nr; farM.visible = d >= nr && d < fr; }
   }
 }
 

@@ -11,7 +11,9 @@ import * as THREE from 'three';
 
 // ---------------------------------------------------------------- geometry accumulator (vertex colours, flat normals)
 class Geo {
-  constructor() { this.p = []; this.n = []; this.c = []; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.parts = []; }
+  // f() draws one object: its triangles as a part that can be cut out again when a car knocks it over (breakables.js)
+  part(f) { const a = this.p.length / 3; f(); const q = { a, n: this.p.length / 3 - a }; this.parts.push(q); return q; }
   tri(a, b, c, col) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
@@ -30,6 +32,7 @@ class Geo {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeBoundingSphere();
+    for (const p of this.parts) { p.geo = g; p.mat = mat; }
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m;
   }
 }
@@ -76,7 +79,7 @@ const TILE = (m, far = 700) => { m.userData.tile = 1; m.userData.far = far; retu
 export function buildInfra(env) {
   const { scene, CITY, terrH } = env, I = CITY.infra || {};
   const root = new THREE.Group(); root.name = 'infra'; scene.add(root);
-  const out = { root, trains: [], lights: [], barriers: [], tick: () => {}, lightState: () => null, stats: {} };
+  const out = { root, trains: [], lights: [], barriers: [], brk: [], tick: () => {}, lightState: () => null, stats: {} };
   const t0 = performance.now();
 
   // ================================================================= railway
@@ -263,6 +266,7 @@ export function buildInfra(env) {
       // on each side of the track, on the right-hand side of the road for traffic coming towards the track
       const bx = x + s.uz * -sd * 0 + rd.ux * sd * 0, ax = rd.ux * sd, az = rd.uz * sd;        // road direction away from the track
       const off = 4.0, px = x + ax * off - az * hw * sd, pz = z + az * off + ax * hw * sd;   // right side for traffic towards the track
+      const lxA = lxG.p.length / 3;
       lxG.box(px, pz, yy, yy + 1.2, 1, 0, 0.12, 0.12, col('#e2e2e2'));
       lxG.box(px, pz, yy, yy + 2.6, 1, 0, 0.04, 0.04, col('#8a8a8a'));
       const nx = -az, nz = ax;                                                               // St Andrew's cross facing the traffic
@@ -273,6 +277,7 @@ export function buildInfra(env) {
       const dx = -(-az * hw * sd), dz = -(ax * hw * sd), a = Math.atan2(-dz, dx);
       boom.rotation.order = 'YZX'; boom.rotation.y = a; boom.rotation.z = Math.PI / 2 * 0.95; boom.castShadow = true;
       root.add(boom); out.barriers.push({ x, z, boom, closed: false, k: 0 });
+      const lxP = { a: lxA, n: lxG.p.length / 3 - lxA }; lxG.parts.push(lxP); out.brk.push({ k: 'crossing', x: px, z: pz, y: yy, r: 0.15, parts: [lxP], onBreak: () => { boom.visible = false; } });
     }
   }
   if (lxG.p.length) root.add(TILE(lxG.mesh(VC()), 500));
@@ -292,16 +297,17 @@ export function buildInfra(env) {
     const [px, pz] = k, yy = k[0] === px0 && k[1] === pz0 ? yy0 : terrH(px, pz);
     if (env.inCut && env.inCut(px, pz)) return;                         // would stand down in an underpass cutting
     const li = out.lights.length; out.lights.push({ x: px, z: pz, fx, fz, phase, ped });
-    const a = Math.atan2(fx, fz);
+    const a = Math.atan2(fx, fz), l0 = lampList.length;
     if (!ped) {
-      lightG.box(px, pz, yy, yy + 3.3, 1, 0, 0.06, 0.06, POLE);
-      lightG.box(px + fx * 0.12, pz + fz * 0.12, yy + 2.2, yy + 3.2, fz, -fx, 0.17, 0.11, HOUSE);
+      out.brk.push({ k: 'light', x: px, z: pz, y: yy, r: 0.1, l0, parts: [lightG.part(() => { lightG.box(px, pz, yy, yy + 3.3, 1, 0, 0.06, 0.06, POLE);
+        lightG.box(px + fx * 0.12, pz + fz * 0.12, yy + 2.2, yy + 3.2, fz, -fx, 0.17, 0.11, HOUSE); })] });
       for (let k = 0; k < 3; k++) lampList.push([px + fx * 0.24, yy + 3.0 - k * 0.3, pz + fz * 0.24, a, li, k]);
     } else {
-      lightG.box(px, pz, yy, yy + 2.5, 1, 0, 0.05, 0.05, POLE);
-      lightG.box(px + fx * 0.1, pz + fz * 0.1, yy + 1.85, yy + 2.45, fz, -fx, 0.12, 0.09, HOUSE);
+      out.brk.push({ k: 'pedLight', x: px, z: pz, y: yy, r: 0.1, l0, parts: [lightG.part(() => { lightG.box(px, pz, yy, yy + 2.5, 1, 0, 0.05, 0.05, POLE);
+        lightG.box(px + fx * 0.1, pz + fz * 0.1, yy + 1.85, yy + 2.45, fz, -fx, 0.12, 0.09, HOUSE); })] });
       lampList.push([px + fx * 0.2, yy + 2.3, pz + fz * 0.2, a, li, 3], [px + fx * 0.2, yy + 2.0, pz + fz * 0.2, a, li, 4]);
     }
+    { const o = out.brk[out.brk.length - 1]; o.l1 = lampList.length; o.onBreak = () => { out.lights[li].off = true; }; }   // a felled light rules nobody any more
   };
   const phaseOf = (ux, uz) => (Math.abs(ux) > Math.abs(uz) ? 0 : 1);   // roads running more east-west vs north-south
   for (const [x, z, dir] of I.lights || []) {
@@ -340,20 +346,21 @@ export function buildInfra(env) {
     lampMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.11, 12), new THREE.MeshBasicMaterial(), lampList.length);
     lampList.forEach(([x, y, z, a], k) => { e.set(0, a, 0); q.setFromEuler(e); m4.compose(v3.set(x, y, z), q, sc); lampMesh.setMatrixAt(k, m4); lampMesh.setColorAt(k, new THREE.Color(0x222222)); });
     root.add(lampMesh);
+    for (const o of out.brk) if (o.l0 !== undefined) { o.inst = []; for (let k = o.l0; k < o.l1; k++) o.inst.push([lampMesh, k]); }
   }
   out.stats.lights = out.lights.filter((l) => !l.ped).length; out.stats.pedLights = out.lights.filter((l) => l.ped).length; out.stats.zebras = nz; out.stats.signalCrossings = nsig;
   // cycle: 50 s. Phase 0: green 0-20, yellow 20-23, red after; phase 1: red until 25, green 25-45, yellow 45-48
   const CYC = 50, stateAt = (ph, t) => { const c = ((t % CYC) + CYC) % CYC, o = ph ? 25 : 0, u = ((c - o) % CYC + CYC) % CYC; return u < 20 ? 2 : u < 23 ? 1 : 0; };
   out.lightState = (x, z, h) => {                                    // what the light ahead of a car shows: 'green' | 'yellow' | 'red' | null
     const fx = Math.sin(h), fz = Math.cos(h); let best = null, bd = 40;
-    for (const L of out.lights) { if (L.ped) continue; const dx = L.x - x, dz = L.z - z, d = Math.hypot(dx, dz); if (d > bd || dx * fx + dz * fz < 0 || L.fx * fx + L.fz * fz > -0.6) continue; bd = d; best = L; }
+    for (const L of out.lights) { if (L.ped || L.off) continue; const dx = L.x - x, dz = L.z - z, d = Math.hypot(dx, dz); if (d > bd || dx * fx + dz * fz < 0 || L.fx * fx + L.fz * fz > -0.6) continue; bd = d; best = L; }
     return best ? ['red', 'yellow', 'green'][stateAt(best.phase, out.time)] : null;
   };
   // the light a car is driving towards: { s: 0 red | 1 yellow | 2 green, d: metres ahead to its pole }, or null.
   // Only lights facing the car, ahead of it and beside its own road (within 9 m sideways) count.
   out.lightAhead = (x, z, h, range = 45) => {
     const fx = Math.sin(h), fz = Math.cos(h); let best = null, bd = range;
-    for (const L of out.lights) { if (L.ped) continue; const dx = L.x - x, dz = L.z - z; if (Math.abs(dx) > range || Math.abs(dz) > range) continue;
+    for (const L of out.lights) { if (L.ped || L.off) continue; const dx = L.x - x, dz = L.z - z; if (Math.abs(dx) > range || Math.abs(dz) > range) continue;
       const al = dx * fx + dz * fz, lat = dx * fz - dz * fx; if (al < 0 || al > bd || Math.abs(lat) > 9 || L.fx * fx + L.fz * fz > -0.7) continue; bd = al; best = L; }
     return best ? { s: stateAt(best.phase, out.time), d: bd } : null;
   };
@@ -388,9 +395,10 @@ export function buildInfra(env) {
     const rd = roadAt(x, z, 14); const yy = terrH(x, z);
     let ux = 1, uz = 0, nx = 0, nzz = 1;
     if (rd) { ux = rd.ux; uz = rd.uz; const sx = Math.sign((x - rd.px) * -uz + (z - rd.pz) * ux) || 1; nx = -uz * sx; nzz = ux * sx; }   // n: from road towards the stop
-    stopG.box(x, z, yy, yy + 2.6, 1, 0, 0.04, 0.04, col('#9aa0a5'));
+    out.brk.push({ k: 'sign', x, z, y: yy, r: 0.06, sign: signs.length, parts: [stopG.part(() => stopG.box(x, z, yy, yy + 2.6, 1, 0, 0.04, 0.04, col('#9aa0a5')))] });
     signs.push([x + nx * 0.0, yy + 2.65, z + nzz * 0.0, Math.atan2(ux, uz)]);
-    if (sh) shelter(x + nx * 1.0 + ux * 3, z + nzz * 1.0 + uz * 3, ux, uz, yy);
+    if (sh) { const sx = x + nx * 1.0 + ux * 3, sz = z + nzz * 1.0 + uz * 3; let g2; const g1 = stopG.part(() => { g2 = glass.part(() => shelter(sx, sz, ux, uz, yy)); });
+      const wx = sx + uz * 0.65, wz = sz - ux * 0.65; out.brk.push({ k: 'shelter', x: sx, z: sz, y: yy, dx: ux * 4, dz: uz * 4, parts: [g1, g2], seg: [wx - ux * 2, wz - uz * 2, wx + ux * 2, wz + uz * 2] }); }
   }
   // ZOB: each bay (bus stop node inside the bus station) gets a raised island with a long canopy; buses wait at some
   const zobBus = [], ZP = (I.zob || []).filter((Z) => /ZOB/.test(Z.n)).map((Z) => toPts(Z.p));
@@ -423,6 +431,7 @@ export function buildInfra(env) {
   if (signs.length) {
     const sg = new THREE.InstancedMesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshLambertMaterial({ map: sign, side: THREE.DoubleSide }), signs.length);
     signs.forEach(([x, y, z, a], k) => { e.set(0, a, 0); q.setFromEuler(e); m4.compose(v3.set(x, y, z), q, sc); sg.setMatrixAt(k, m4); }); root.add(sg);
+    for (const o of out.brk) if (o.sign !== undefined) o.inst = [[sg, o.sign]];
   }
   out.stats.busStops = (I.stops || []).length; out.stats.zobBuses = zobBus.length;
 

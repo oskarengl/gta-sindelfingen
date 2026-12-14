@@ -55,7 +55,7 @@ function qualifies(env, n) {
     if (kind === 'pot' && (fx + fz) / 4 >= 0.38) return null;   // heavy planters stay solid
   }
   const r = kind === 'parasol' ? 0.32 : Math.min(0.55, Math.max(0.12, (fx + fz) / 4));
-  return { kind, h, r, x: c.x, z: c.z, gnd: box.min.y, fx, fz };
+  return { kind, h, r, x: c.x, z: c.z, gnd: box.min.y, fx, fz, top: box.max.y - box.min.y };
 }
 
 function makeProp(env, n, q, colliders) {
@@ -65,6 +65,9 @@ function makeProp(env, n, q, colliders) {
   const p = { piv, kind: q.kind, k, m: k.m, h: q.h, r: q.r, hc: q.h * k.com, x: q.x, y: q.gnd + q.h * k.com, z: q.z, vx: 0, vy: 0, vz: 0,
     th: 0, w: 0, dx: 1, dz: 0, yaw: 0, wy: 0, still: 0, age: 0, ids: colliders, cell: 0, awake: false, cos: 0, qy: new THREE.Quaternion(), qt: new THREE.Quaternion(), tmp: new THREE.Vector3() };
   p.rc = Math.min(0.5, Math.max(q.r, 0.2));                       // contact radius when standing
+  // Oskar 2026-12-10: a market stall run over sank into the square: lying down, its lowest point was taken from the small physics
+  // radius (0.32 m for a roof) instead of its real size (a 3.7 m canopy). rw: half its longest side, used once it tips.
+  p.rw = Math.max(p.r, q.fx / 2);
   P.list.push(p); hashAdd(p); P.stats.total++; P.stats.kinds[q.kind] = (P.stats.kinds[q.kind] || 0) + 1;
   return p;
 }
@@ -100,7 +103,7 @@ function wake(p) {
   for (const id of p.ids) { const c = P.circles[id]; if (c) { c[0] = 1e9; c[1] = 1e9; c[2] = 0; } }    // its static collider goes away
   p.ids = [];
 }
-function lowest(p) { const cs = Math.cos(p.th), hc = cs >= 0 ? p.hc : p.h - p.hc; return hc * Math.abs(cs) + p.r * Math.abs(Math.sin(p.th)); }
+function lowest(p) { const cs = Math.cos(p.th), sn = Math.abs(Math.sin(p.th)), hc = cs >= 0 ? p.hc : p.h - p.hc; return hc * Math.abs(cs) + (p.r + (p.rw - p.r) * Math.min(1, sn * 1.6)) * sn; }
 function horizExt(p) { const s = Math.abs(Math.sin(p.th)); return Math.max(p.rc, p.rc * (1 - s) + Math.max(p.hc, p.h - p.hc) * s); }
 
 // an actor (car circle / foot): circle (ax, az, ar) moving with (avx, avz), mass M. returns true if the prop was hit
