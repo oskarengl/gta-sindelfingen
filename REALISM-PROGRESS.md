@@ -1,7 +1,7 @@
 # Realism gaps: progress log (worktree .claude/worktrees/realism-gaps, branch claude/realism-gaps)
 
 Heartbeat (updated by the working session every ~15 min; if it is less than 25 min old, another session is still working on this — do not start in parallel):
-HEARTBEAT: 2026-12-14 16:10 (+01:00)
+HEARTBEAT: 2026-12-14 16:23 (+01:00)
 
 Process per item (Oskar, 2026-12-14): work through REALISM-GAPS.md items 1..8 in order, one by one. For each: build it, take
 game screenshots, let an independent critic subagent compare with Street View (viewed only, never saved) and grade it;
@@ -10,8 +10,8 @@ fix and repeat until the critic says GOOD; then commit, tick it in TODO.md (item
 | # | Item | Status | Commit | Critic |
 |---|------|--------|--------|--------|
 | 1 | Light and sky | done | 4877b28 | round 1: 6/10 NOT GOOD; round 2: 7/10 GOOD |
-| 2 | Parked cars | done (critic not GOOD, stopped after 6 rounds) | see git log | r1 4, r2 5, r3 5, r4 6.5, r5 5, r6 5 /10 NOT GOOD |
-| 3 | Street lamps, signs | | | |
+| 2 | Parked cars | done (critic not GOOD, stopped after 6 rounds) | 9e6e1c0 | r1 4, r2 5, r3 5, r4 6.5, r5 5, r6 5 /10 NOT GOOD |
+| 3 | Street lamps, signs | done | see git log | round 1: 6/10 NOT GOOD; round 2: 7/10 GOOD |
 | 4 | Road markings, surfaces | | | |
 | 5 | Roof eaves, chimneys | | | |
 | 6 | Front gardens | | | |
@@ -31,4 +31,17 @@ parking tags (lane, half_on_kerb, on_kerb, street_side, orientation) plus a defa
 tagged lanes are nearly full; uneven gaps; German colour mix; glass with Fresnel sky; clearcoat paint; round wheel arches;
 contact shadows; near/far LOD; collision; F steals a parked car (it becomes a drivable car with the same body and paint);
 AI traffic steers past them (laneRoom). ?noparked switches them off. __dev.stealParked(i) tests the theft.
+
+## Item 3, street furniture
+lamps.js (+ helper scripts/lamps.js -> city/lamps.json { ways, signs, zones }):
+- ~6,900 lamps along the 4,450 OSM ways tagged lit=yes. Three types after Street View: residential is a ~6 m grey pole
+  bent over into a flat head; main roads are a 9.4 m pole with a 2.6 m arm; paths get a ~4 m post lantern. Every
+  28-31 m on the kerb. Main roads are placed first so path lamps never take their spots. Near/far LOD; collision posts.
+- 368 give-way / stop signs at the OSM nodes, on the right kerb of the approach to their junction.
+- 227 Zone 30 signs at the entrances of zone:maxspeed=DE:30 streets (found by shared node ids in raw/osm.json).
+- 562 street-name sign posts (two white plates, black text and border, from one 2048 px text atlas) at junctions of two
+  named streets.
+?nolamps switches all of it off.
+Critic's open points (round 2): lamps sometimes hide in avenue tree crowns; wide 4-lane roads look bare (no median
+lamps); old-town lanes (Planie) really have wall-mounted lamps, not poles; no bollards, warning triangles or bins yet.
 
