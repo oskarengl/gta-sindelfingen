@@ -203,6 +203,7 @@ import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, 
 import { buildInfra } from './infra.js?v=10';
 import { buildParked } from './parked.js?v=12';
 import { roofEaves, chimneyList, roofWindows } from './eaves.js?v=4';
+import { buildFronts } from './fronts.js?v=7';
 import { buildLamps } from './lamps.js?v=11';
 import { buildShops, buildMoreShops, shopsTick, planShops, shopCovers } from './shops.js?v=264';
 import { propsTick, addProp } from './props.js?v=6';
@@ -641,7 +642,10 @@ async function setupLGL() {
   LGL.trees2 = cellClear(cutClear(poolClear(zobClear(new Float32Array(tr2)), 9, 2), 9), 9, treeOff);   // x, gy, z, h, r, type, RGB: the trees that are drawn (and collide, see lglTreeCollision)
   LGL.treeMeshes = buildFoliageTrees(scene, LGL.trees2, terrH, (i, bm, id, x, gy, z, h) => { TREE_INST[i] = [bm, bm, id, x, gy, z, h]; }).map((r) => r.bm);
   LT('trees');
-  buildBushes(scene, cellClear(cutClear(poolClear(new Float32Array(bu), 7, 1), 7), 7, bushOff), terrH);
+  { let B = cellClear(cutClear(poolClear(new Float32Array(bu), 7, 1), 7), 7, bushOff);
+    // realism item 6: street-front bushes become trimmed hedges or low garden walls (fronts.js). ?nofronts = off
+    if (!QS.has('nofronts')) { try { circStamp = new Int32Array(circles.length + 80000); const F = buildFronts({ scene, bushes: B, roads: CITY.roads, buildings: list, kinds: LGL.kinds, barriers: CITY.barriers, terrH, addCircle, hash, hedgeRow }); B = F.bushes; LGL.fronts = F.stats; circStamp = new Int32Array(circles.length + 8); } catch (e) { console.warn('fronts failed', e); } }
+    buildBushes(scene, B, terrH); }
   LT('bushes');
   {                                                                 // grass and flowers near the camera: heights at 2 m for the GPU
     const hw = Math.ceil(meta.W / 2), hh = Math.ceil(meta.H / 2), hd = new Float32Array(hw * hh);
@@ -1324,7 +1328,8 @@ function buildBarriers() {
         box(WALL, P, Y1, Y1.map((y) => y + 0.08), k === 'city_wall' ? 0.7 : 0.42, top);   // coping
       } else if (k === 'hedge') {
         // Oskar: "not just some green blocks" - a dark core (no see-through) inside a row of leaf clumps (hedgeFoliage)
-        const h = B.h || 1.5; box(HEDGE, P, Y.map((y) => y - 0.1), Y.map((y) => y + h - 0.3), 0.55, lin('#34452b'), lin('#3c4f31')); hedgeRow(P, h, 1.0);
+        const h = B.h || 1.1; box(HEDGE, P,   // realism item 6: unmapped height = a trimmed front hedge (was 1.5: two layers, read as heaped leaves)
+        Y.map((y) => y - 0.1), Y.map((y) => y + h - 0.3), 0.55, lin('#34452b'), lin('#3c4f31')); hedgeRow(P, h, 1.0);
       } else if (k === 'guard_rail') {
         for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1];
           for (const [y0, y1] of [[0.48, 0.62], [0.62, 0.76]]) pushQ(RAIL, [ax, Y[i] + y0, az], [bx, Y[i + 1] + y0, bz], [bx, Y[i + 1] + y1, bz], [ax, Y[i] + y1, az], y0 < 0.5 ? lin('#9fa3a6') : lin('#b8bcbf')); }

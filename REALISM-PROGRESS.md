@@ -1,7 +1,7 @@
 # Realism gaps: progress log (worktree .claude/worktrees/realism-gaps, branch claude/realism-gaps)
 
 Heartbeat (updated by the working session every ~15 min; if it is less than 25 min old, another session is still working on this — do not start in parallel):
-HEARTBEAT: 2026-12-14 17:02 (+01:00)
+HEARTBEAT: 2026-12-14 17:27 (+01:00)
 
 Process per item (Oskar, 2026-12-14): work through REALISM-GAPS.md items 1..8 in order, one by one. For each: build it, take
 game screenshots, let an independent critic subagent compare with Street View (viewed only, never saved) and grade it;
@@ -14,7 +14,7 @@ fix and repeat until the critic says GOOD; then commit, tick it in TODO.md (item
 | 3 | Street lamps, signs | done | baaabe6 | round 1: 6/10 NOT GOOD; round 2: 7/10 GOOD |
 | 4 | Road markings, surfaces | done (critic not GOOD, stopped after 5 rounds) | 332020e | r1-r5: 6/10 NOT GOOD |
 | 5 | Roof eaves, chimneys | done | see git log | r1 6, r2 6.5, r3 7/10 GOOD |
-| 6 | Front gardens | | | |
+| 6 | Front gardens | done (critic not GOOD, stopped after 5 rounds) | see git log | r1 5, r2 5, r3 5.5, r4 6.5, r5 6.5/10 |
 | 7 | Far windows | | | |
 | 8 | Dual carriageways | | | |
 
@@ -66,4 +66,17 @@ the roof's own type, colour and pattern.
   ~3,500 skylights; ridge caps on 7,200 ridges, a little darker than the roof.
 Critic's open points: skylights hard to see from the street, no dormers, flat roofs have no parapet/coping, gutters are
 one continuous tube. The LoD2 lean-to roofs (big tilted grey slabs over garages) look wrong but are survey data.
+
+## Item 6, front gardens: why it stopped at NOT GOOD
+fronts.js, wired in setupLGL before buildBushes (?nofronts = off).
+- Surface-model bushes standing in runs 1.6-5 m behind the kerb become hedge rows (city.html's own leaf-clump hedgeRow,
+  0.9-1.35 m) behind the pavement; 1 run in 5 becomes a low sandstone/rendered wall with the bushes kept.
+- Every house 4.2-12 m behind the kerb of a residential/unclassified/tertiary road with no hedge, wall or OSM barrier gets
+  a front per plot (running 4 m past the house each side): 15 % open, picket, steel bars or welded mesh (pushed into
+  CITY.barriers, drawn by buildBarriers with gates at drives/paths), bars/mesh often on a 0.4 m plinth, or a low hedge;
+  1-3 shrubs or a conifer behind. ~1,850 fence runs.
+- OSM hedges without a height are now 1.1 m (one clump layer) instead of 1.5 m.
+Critic open points (r5, 6.5/10): the Bruckner OSM hedges still read as shaggy leaf masses next to the real trimmed ones
+(this is Oskar's chosen hedge look, so I only lowered them); fences need gate posts, letterboxes, slight height variation;
+forecourts behind fences are bare (paths to the door, bins, flower strips); conifers too small.
 
