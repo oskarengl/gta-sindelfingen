@@ -97,15 +97,15 @@ def figure(name, J, mat, mat2=None, k=1.0, dress=None, seg=8):
     n = lambda s: f'{name}_{s}'
     P = lambda key: J[key]
     limb(n('torso'), P('pelvis'), P('chest'), 0.15 * k, 0.17 * k, mat, seg)
-    limb(n('neck'), P('chest'), P('neck'), 0.055 * k, 0.05 * k, mat, 6)
-    limb(n('sh'), P('shL'), P('shR'), 0.06 * k, 0.06 * k, mat, 6)
+    limb(n('neck'), P('chest'), P('neck'), 0.055 * k, 0.05 * k, mat, 8)
+    limb(n('sh'), P('shL'), P('shR'), 0.06 * k, 0.06 * k, mat, 8)
     hc = Vector(P('head'))
-    blob(n('head'), hc, (0.095 * k, 0.11 * k, 0.12 * k), mat, amp=0.05, sub=1)
+    blob(n('head'), hc, (0.115 * k, 0.13 * k, 0.145 * k), mat, amp=0.04, sub=2)
     for s in 'LR':
-        limb(n('uarm' + s), P('sh' + s), P('el' + s), 0.05 * k, 0.04 * k, mat, 6)
-        limb(n('farm' + s), P('el' + s), P('ha' + s), 0.04 * k, 0.03 * k, mat, 6)
-        limb(n('thigh' + s), P('hip' + s), P('kn' + s), 0.085 * k, 0.06 * k, mat, 7)
-        limb(n('shin' + s), P('kn' + s), P('ft' + s), 0.055 * k, 0.04 * k, mat, 6)
+        limb(n('uarm' + s), P('sh' + s), P('el' + s), 0.05 * k, 0.04 * k, mat, 8)
+        limb(n('farm' + s), P('el' + s), P('ha' + s), 0.04 * k, 0.03 * k, mat, 8)
+        limb(n('thigh' + s), P('hip' + s), P('kn' + s), 0.085 * k, 0.06 * k, mat, 8)
+        limb(n('shin' + s), P('kn' + s), P('ft' + s), 0.055 * k, 0.04 * k, mat, 8)
         f = Vector(P('ft' + s))
         tilted_box(n('foot' + s), f + Vector((0, -0.07 * k, -0.03 * k)), (0.08 * k, 0.24 * k, 0.07 * k), mat=mat)
     if dress:
@@ -174,9 +174,9 @@ def brunnenszene():
 def harlekin():
     """Matschinsky-Denninghoff, "Harlekin" (1972), Rathausplatz: a tangle of bright steel tubes with a few hollow boxes, on a grey plate."""
     steel = M('hk_steel', '#9fa6ad', 0.4, 0.8)
-    plate = M('hk_plate', '#b4b6b6', 0.9)
+    plate = M('hk_plate', '#8e9092', 0.85)
     pass
-    slab_poly('plate', [(-1.5, -1.3), (1.5, -1.3), (1.5, 1.3), (-1.5, 1.3)], 0.05, 0.3, plate)
+    slab_poly('plate', [(-1.5, -1.3), (1.5, -1.3), (1.5, 1.3), (-1.5, 1.3)], 0.05, 0.16, plate)
     # a tube path snaking up (x, y, z) with boxes clamped on
     path = [(-0.6, -0.3, 0.1), (-0.7, 0.3, 1.0), (-0.1, 0.5, 1.9), (0.5, 0.1, 2.5), (0.3, -0.5, 3.1), (-0.3, -0.4, 3.7), (-0.5, 0.2, 4.2)]
     for i in range(len(path) - 1): limb(f'tube{i}', path[i], path[i + 1], 0.19, 0.19, steel, 16)
@@ -212,7 +212,9 @@ def speakers_corner():
         for i in range(14): bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
         bm.faces.new((lo[14], c, c2, hi[14])); bm.faces.new((c, lo[0], hi[0], c2))
         _solid(bm); obj_from_bm(name, bm, mat)
-    box('stump', -0.4, 0.85, H, 0.4, 1.55, H + 1.0, pil)
+    bmc = bmesh.new(); bmesh.ops.create_cone(bmc, cap_ends=True, segments=20, radius1=0.5, radius2=0.5, depth=1.0)
+    for v in bmc.verts: v.co += Vector((0.0, 1.2, H + 0.5))
+    obj_from_bm('stump', bmc, M('sc_light', '#a7aaab', 0.6))
     bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=True, segments=28, radius=1.0)
     for v in bm.verts: v.co.x *= R + 0.12; v.co.y *= RY + 0.12
     ext = bmesh.ops.extrude_face_region(bm, geom=bm.faces[:]); bmesh.ops.translate(bm, vec=(0, 0, 0.1), verts=[e for e in ext['geom'] if isinstance(e, bmesh.types.BMVert)])
@@ -282,13 +284,13 @@ def martin():
               shL=(0.34, -0.1, 1.64), shR=(0.7, -0.1, 1.64), elL=(0.1, -0.22, 1.55), haL=(-0.08, -0.3, 1.45),
               elR=(1.0, -0.1, 1.35), haR=(0.72, -0.1, 1.02),
               hipL=(0.5, -0.1, 1.0), hipR=(0.62, -0.1, 1.0), knL=(0.45, -0.18, 0.55), knR=(0.7, -0.05, 0.55), ftL=(0.35, -0.3, 0.12), ftR=(0.78, 0.0, 0.12))
-    figure('beggar', Bj, bronze, None, 0.78, dress=(1.0, 0.7, 0.14, 0.2))
+    figure('beggar', Bj, bronze, None, 1.0, dress=(1.0, 0.7, 0.14, 0.2))
     return [((1.5, -5.0, 2.0), (0, 0, 1.1)), ((-4.5, 2.0, 2.2), (0, 0, 1.1))]
 
 
 def grosser_bug():
     """Christoph Freimann, "Grosser Bug" (1984/85), Stadthallenpark: rust-red painted steel plates and bars piled and leaning, on a patch of stone paving."""
-    red = M('gb_red', '#d8321a', 0.6, 0.3)
+    red = M('gb_red', '#d4533f', 0.6, 0.2)
     stone = M('gb_stone', '#9a9788', 0.95)
     pass
     tilted_box('wall', (-2.0, 0.6, 1.0), (2.8, 0.1, 1.9), 0, 0.0, 0.25, red)           # big upright plate at the back left
@@ -301,6 +303,8 @@ def grosser_bug():
     beam('bar5', (-1.6, 0.2, 0.2), (-0.6, -0.6, 2.2), 0.06, 0.15, red)
     beam('bar6', (0.8, 0.9, 0.2), (2.6, -0.3, 1.9), 0.06, 0.15, red)
     tilted_box('plate3', (-0.2, -0.5, 0.45), (1.6, 0.8, 0.08), 0.3, 0.1, 0.0, red)
+    tilted_box('plate4', (1.0, 0.1, 0.9), (1.4, 1.1, 0.07), 0.25, 0.7, 0.3, red)
+    tilted_box('plate5', (-1.2, -0.2, 0.7), (1.2, 0.9, 0.07), -0.3, -0.5, 0.2, red)
     return [((0.0, -8.0, 2.8), (0, 0, 0.9)), ((7.5, 4.5, 3.0), (0, 0, 0.9))]
 
 
@@ -309,26 +313,26 @@ def ballspieler():
     bronze = M('bsp_bronze', '#5b6c58', 0.5, 0.3)
     gran = M('bsp_gran', '#8e8f90', 0.9)
     pass
-    slab_poly('plinth', [(-1.1, -0.8), (1.1, -0.8), (1.1, 0.8), (-1.1, 0.8)], 0.05, 0.42, gran)
-    z0 = 0.42
+    slab_poly('plinth', [(-1.1, -0.8), (1.1, -0.8), (1.1, 0.8), (-1.1, 0.8)], 0.05, 0.22, gran)
+    z0 = 0.22
     A = dict(pelvis=(-0.35, 0.0, z0 + 0.95), chest=(-0.33, 0.0, z0 + 1.45), neck=(-0.32, 0.0, z0 + 1.6), head=(-0.3, 0.0, z0 + 1.74),
              shL=(-0.45, 0, z0 + 1.52), shR=(-0.2, 0, z0 + 1.52), elL=(-0.62, 0.0, z0 + 1.95), haL=(-0.62, 0.0, z0 + 2.4),
              elR=(-0.12, 0, z0 + 1.9), haR=(0.08, 0.0, z0 + 2.3),
              hipL=(-0.4, 0, z0 + 0.95), hipR=(-0.28, 0, z0 + 0.95), knL=(-0.38, 0.0, z0 + 0.5), knR=(-0.15, -0.25, z0 + 0.75), ftL=(-0.4, 0, z0 + 0.04), ftR=(-0.05, -0.1, z0 + 0.55))
-    figure('pa', A, bronze, None, 1.6)
+    figure('pa', A, bronze, None, 1.25)
     Bq = dict(pelvis=(0.5, 0.1, z0 + 0.95), chest=(0.5, 0.1, z0 + 1.45), neck=(0.5, 0.1, z0 + 1.6), head=(0.5, 0.1, z0 + 1.74),
               shL=(0.38, 0.1, z0 + 1.52), shR=(0.62, 0.1, z0 + 1.52), elL=(0.2, 0.1, z0 + 1.95), haL=(0.05, 0.1, z0 + 2.35),
               elR=(0.72, 0.1, z0 + 1.95), haR=(0.7, 0.1, z0 + 2.4),
               hipL=(0.43, 0.1, z0 + 0.95), hipR=(0.58, 0.1, z0 + 0.95), knL=(0.38, 0.05, z0 + 0.5), knR=(0.62, 0.1, z0 + 0.5), ftL=(0.3, 0.1, z0 + 0.04), ftR=(0.65, 0.1, z0 + 0.04))
-    figure('pb', Bq, bronze, None, 1.6)
+    figure('pb', Bq, bronze, None, 1.25)
     top0 = z0 + 1.5
     T = dict(pelvis=(-0.05, 0.05, top0 + 0.95), chest=(-0.05, 0.05, top0 + 1.45), neck=(-0.05, 0.05, top0 + 1.6), head=(-0.05, 0.05, top0 + 1.74),
              shL=(-0.18, 0.05, top0 + 1.52), shR=(0.08, 0.05, top0 + 1.52), elL=(-0.3, 0.05, top0 + 1.85), haL=(-0.35, 0.05, top0 + 2.2),
              elR=(0.08, 0.05, top0 + 2.0), haR=(0.05, 0.05, top0 + 2.45),
              hipL=(-0.1, 0.05, top0 + 0.95), hipR=(0.04, 0.05, top0 + 0.95), knL=(-0.2, -0.05, top0 + 0.5), knR=(0.28, 0.12, top0 + 0.6), ftL=(-0.24, 0.05, top0 + 0.05), ftR=(0.4, 0.1, top0 + 0.12))
-    figure('pc', T, bronze, None, 1.6)
-    blob('ball_top', (0.05, 0.05, top0 + 2.62), (0.17, 0.17, 0.17), bronze, amp=0.0, sub=1)
-    blob('ball_low', (-0.5, -0.4, z0 + 0.2), (0.2, 0.2, 0.2), bronze, amp=0.0, sub=1)
+    figure('pc', T, bronze, None, 1.25)
+    blob('ball_top', (0.05, 0.05, top0 + 2.62), (0.17, 0.17, 0.17), bronze, amp=0.0, sub=3)
+    blob('ball_low', (-0.5, -0.4, z0 + 0.2), (0.2, 0.2, 0.2), bronze, amp=0.0, sub=3)
     return [((0.0, -9.0, 3.0), (0, 0, 2.6)), ((6.5, 4.0, 3.5), (0, 0, 2.6))]
 
 
@@ -377,20 +381,20 @@ def flamingo():
 
 def neun_stelen():
     """Linde Wallner, "Neun Stelen fuer neun Musen" (Bauerngarten, Stiftstrasse 2): nine painted ceramic columns of different heights, pale with blue streaks and broken red tops, on a rusty steel plate in the gravel."""
-    rust = M('ns_rust', '#6e3b22', 0.9)
+    rust = M('ns_rust', '#5a3018', 0.9)
     cols = ['#e3e0d6', '#b9cfd0', '#ddd8cc', '#a6c3c6', '#e8e4da']
     red = M('ns_red', '#a81c1c', 0.8)
     pad('ns', 3.6, 3.6, '#8c877b')
     box('plate', -1.05, -0.95, 0.0, 1.05, 0.95, 0.07, rust)
     for fx in [-2.2 + 0.35 * k for k in range(13)]:
         box(f'fence{fx}', fx, 1.9, 0.0, fx + 0.2, 1.95, 0.9, M('ns_fence', '#7a6244', 0.9))
-    spots = [(-0.55, -0.45, 1.5), (-0.2, -0.55, 1.15), (-0.5, -0.05, 1.3),
-             (0.15, -0.35, 1.45), (0.45, -0.5, 1.0), (0.3, 0.05, 1.6),
-             (-0.35, 0.45, 1.1), (0.25, 0.5, 1.55), (0.55, 0.4, 1.25)]
+    spots = [(-0.55, -0.45, 1.95), (-0.2, -0.55, 1.5), (-0.5, -0.05, 1.7),
+             (0.15, -0.35, 1.9), (0.45, -0.5, 1.3), (0.3, 0.05, 2.1),
+             (-0.35, 0.45, 1.45), (0.25, 0.5, 2.0), (0.55, 0.4, 1.65)]
     blue = M('ns_blue', '#4f93a6', 0.8)
     for i, (x, y, h) in enumerate(spots):
         m = M(f'ns_c{i % 5}', cols[i % 5], 0.85)
-        w, z0, tw = 0.28, 0.07, 0.035
+        w, z0, tw = 0.23, 0.07, 0.03
         box(f'st{i}', x - w / 2, y - w / 2, z0, x + w / 2, y + w / 2, z0 + h - 0.3, m)
         box(f'red{i}', x - w / 2 + tw, y - w / 2 + tw, z0 + h - 0.3, x + w / 2 - tw, y + w / 2 - tw, z0 + h - 0.02, red)
         for k, (ax, ay, bx, by) in enumerate(((-1, -1, 1, -1 + 2 * tw / w), (-1, 1 - 2 * tw / w, 1, 1), (-1, -1, -1 + 2 * tw / w, 1), (1 - 2 * tw / w, -1, 1, 1))):

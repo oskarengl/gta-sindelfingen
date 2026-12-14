@@ -9,9 +9,9 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // GLB material name (without .001) -> [kind, patina/aging 0..1, smooth(crease deg, 0 = keep facets)]
 const MAP = [
-  [/bronze|patina/, 'bronze', 0, 55],
+  [/bronze|patina|mn_plate/, 'bronze', 0, 70],
   [/^met_sand/, 'travertine', 0, 0],
-  [/^met_stone|^met_dark|^fl_rock/, 'rock', 0, 50],
+  [/^met_stone|^met_dark|^fl_rock/, 'rock', 0, 85],
   [/pu_sand|pu_sheaf/, 'sandstone', 0, 75],
   [/sc_light/, 'marble', 0, 0],
   [/bsp_gran/, 'pinkgranite', 0, 0],
@@ -24,7 +24,7 @@ const MAP = [
   [/dorf_slate/, 'charred', 0, 0],
   [/ul_light|ul_dark|ul_edge/, 'smoothconc', 0, 0],
   [/hk_plate/, 'slab', 0, 0],
-  [/mn_plate|pu_plinth|dorf_block|ul_base|mn_base|^pad_/, 'concrete', 0, 0],
+  [/pu_plinth|dorf_block|ul_base|mn_base|^pad_/, 'concrete', 0, 0],
   [/hk_steel/, 'brushed', 0, 0],
   [/gb_red|hk_bench/, 'paintsteel', 0, 0],
   [/dorf_(yellow|rust|teal)/, 'paintwood', 0, 0],
@@ -76,10 +76,10 @@ bronze: /* glsl */`
   float pm = smoothstep(0.3, 0.9, 0.7 * (1.0 - f2) + 0.3 * st + 0.35 * dn + 0.5 * base - 0.2 * up) * PAT;      // patina collects in recesses, under edges, at the base, in rain streaks
   float hi = smoothstep(0.45, 0.8, f1 * 0.55 + f2 * 0.5 + up * 0.3) * (1.0 - pm);                                     // raised, rubbed parts shine
   float tn = clamp(f2 * 0.55 + f1 * 0.45, 0.0, 1.0);
-  vec3 brn = mix(sg(vec3(0.065, 0.07, 0.068)), sg(vec3(0.18, 0.175, 0.15)), smoothstep(0.25, 0.8, tn));              // dark cast bronze, warm where rubbed
-  vec3 grn = mix(sg(vec3(0.06, 0.15, 0.14)), sg(vec3(0.2, 0.36, 0.32)), f1);                                          // verdigris
+  vec3 brn = mix(sg(vec3(0.12, 0.115, 0.095)), sg(vec3(0.3, 0.27, 0.2)), smoothstep(0.25, 0.8, tn));              // dark cast bronze, warm where rubbed
+  vec3 grn = mix(sg(vec3(0.09, 0.2, 0.17)), sg(vec3(0.24, 0.42, 0.36)), f1);                                          // verdigris
   col = mix(brn, grn, clamp(pm * (0.9 + 0.8 * PAT), 0.0, 0.92));
-  col = mix(col, sg(vec3(0.36, 0.28, 0.15)), hi * hi * hi * 0.4);                                                       // warm gold only where rubbed bright
+  col = mix(col, sg(vec3(0.42, 0.32, 0.16)), hi * hi * 0.5);                                                       // warm gold only where rubbed bright
   col *= 0.8 + 0.5 * hi * (1.0 - pm) + 0.2 * st;
   aM = mix(0.8, 0.1, pm); aR = mix(0.38, 0.82, pm) - hi * 0.14 + (f1 - 0.5) * 0.14;
   aH = (f1 - 0.5) * 0.0015 + (f2 - 0.5) * 0.007;`,
@@ -87,7 +87,7 @@ travertine: /* glsl */`
   float tn = fb(p * 5.0, fw * 5.0), band = sin(p.y * 31.0 + fb(p * 2.5, fw * 2.5) * 7.0) * 0.5 + 0.5;
   float pit = smoothstep(0.6, 0.72, vn(p * 34.0)) * (0.35 + 0.65 * smoothstep(0.35, 0.7, vn(p * 6.0))) * aaw(fw * 34.0);
   float pit2 = smoothstep(0.66, 0.76, vn(p * 90.0 + 4.0)) * aaw(fw * 90.0);
-  col *= (0.78 + 0.44 * tn) * (0.92 + 0.14 * band);
+  col *= vec3(0.9, 0.9, 0.92) * (0.72 + 0.44 * tn) * (0.92 + 0.14 * band);   // greyer, weathered limestone-travertine
   col = mix(col, col * vec3(0.5, 0.45, 0.4), pit * 0.75 + pit2 * 0.4);
   col = mix(col, col * vec3(0.78, 0.82, 0.62), base * 0.5 * tn);                                                      // algae / dirt at the foot
   aR = 0.96; aM = 0.0;
@@ -99,8 +99,8 @@ sandstone: /* glsl */`
   col = mix(col, col * vec3(0.5, 0.48, 0.44), strk * (0.4 + 0.5 * (1.0 - up)));                                       // grime running down from the shoulders / head
   col = mix(col, sg(vec3(0.5, 0.5, 0.14)), smoothstep(0.6, 0.78, l1) * (0.35 + 0.5 * up) * 0.7);                       // yellow-green lichen patches, mostly on top faces
   col = mix(col, col * vec3(0.62, 0.7, 0.5), base * 0.6);
-  col *= 1.0 - 0.4 * pit;
-  aR = 0.93; aM = 0.0; aH = (tn - 0.5) * 0.008 + (gr - 0.5) * 0.002 - pit * 0.003;`,
+  col *= 1.0 - 0.14 * pit;
+  aR = 0.93; aM = 0.0; aH = (tn - 0.5) * 0.008 + (gr - 0.5) * 0.002 - pit * 0.0015;`,
 rock: /* glsl */`
   float f1 = fb(p * 9.0, fw * 9.0), f2 = fb(p * 2.6 + 4.0, fw * 2.6), g1 = vn(p * 80.0) * aaw(fw * 80.0), g2 = vn(p * 150.0 + 3.0) * aaw(fw * 150.0);
   float cr = smoothstep(0.46, 0.5, abs(fb(p * 5.0 + 9.0, fw * 5.0) - 0.5) + 0.46);
@@ -125,15 +125,15 @@ granite: /* glsl */`
   aR = clamp(aR + (g1 - 0.5) * 0.22 + 0.1 * rain, 0.15, 1.0); aH = (g1 - 0.5) * 0.0012 + (tn - 0.5) * 0.002;`,
 pinkgranite: /* glsl */`
   float g1 = vn(p * 130.0) * aaw(fw * 130.0), g2 = vn(p * 85.0 + 5.0) * aaw(fw * 85.0), g3 = vn(p * 210.0 + 9.0) * aaw(fw * 210.0), tn = fb(p * 6.0, fw * 6.0);
-  col = sg(vec3(0.46, 0.4, 0.4)) * (0.8 + 0.3 * tn);
-  col = mix(col, sg(vec3(0.7, 0.5, 0.5)), smoothstep(0.58, 0.7, g1) * 0.7);                                              // pink feldspar
+  col = sg(vec3(0.42, 0.41, 0.41)) * (0.8 + 0.3 * tn);
+  col = mix(col, sg(vec3(0.58, 0.48, 0.47)), smoothstep(0.58, 0.7, g1) * 0.5);                                              // pink feldspar
   col = mix(col, sg(vec3(0.08, 0.08, 0.09)), smoothstep(0.62, 0.74, g2) * 0.85);                                          // black mica
   col = mix(col, sg(vec3(0.75, 0.75, 0.74)), smoothstep(0.66, 0.78, g3) * 0.5);
   col = mix(col, col * vec3(0.7, 0.72, 0.62), base * 0.5);
   aR = 0.42 + 0.2 * g1; aM = 0.0; aH = (g1 - 0.5) * 0.001;`,
 polished: /* glsl */`
   float g1 = vn(p * 150.0) * aaw(fw * 150.0), tn = fb(p * 6.0, fw * 6.0);
-  col = mix(col, col * 3.0 + 0.003, smoothstep(0.66, 0.78, g1) * 0.4) * (0.7 + 0.3 * tn) * vec3(1.3, 1.1, 0.95);   // near-black brown-grey polished granite
+  col = mix(col, col * 3.0 + 0.003, smoothstep(0.66, 0.78, g1) * 0.4) * (1.0 + 0.3 * tn) * vec3(1.35, 1.15, 1.0);   // near-black brown-grey polished granite
   aR = 0.2 + 0.08 * tn; aM = 0.0; aH = 0.0;`,
 marble: /* glsl */`
   float w1 = fb(p * 2.4, fw * 2.4), w2 = fb(p * 7.0 + 4.0, fw * 7.0), g1 = vn(p * 150.0) * aaw(fw * 150.0);
@@ -187,10 +187,10 @@ paintsteel: /* glsl */`
 brushed: /* glsl */`
   float sc = vn(vec3(p.x * 500.0, p.y * 6.0, p.z * 500.0)) * aaw(fw * 400.0) + vn(vec3(p.x * 6.0, p.y * 500.0, p.z * 6.0)) * aaw(fw * 400.0) * 0.6, f2 = fb(p * 4.0, fw * 4.0);
   float rib = (0.5 + 0.5 * sin(p.y * 160.0 + fb(p * 3.0, fw * 3.0) * 3.0)) * aaw(fw * 160.0 / 6.0);                          // fine ribbing of the tubes
-  col = vec3(0.4, 0.41, 0.4) * (0.85 + 0.3 * f2) * (0.94 + 0.1 * rib); col = mix(col, col * vec3(1.1, 1.05, 0.95), smoothstep(0.55, 0.8, f2) * 0.4);
+  col = vec3(0.62, 0.63, 0.63) * (0.88 + 0.24 * f2) * (0.98 + 0.03 * rib); col = mix(col, col * vec3(1.1, 1.05, 0.95), smoothstep(0.55, 0.8, f2) * 0.4);
   col = mix(col, col * vec3(0.7, 0.72, 0.65), base * 0.6);
   float rain = smoothstep(0.55, 0.85, fb(vec3(p.x * 9.0, p.y * 0.7, p.z * 9.0), fw * 9.0)); col *= 1.0 - 0.25 * rain;
-  aM = 0.75; aR = 0.42 + 0.1 * f2 + 0.1 * rain + (sc - 0.5) * 0.08; aH = (sc - 0.5) * 0.0004 + (rib - 0.5) * 0.0006;`,
+  aM = 0.7; aR = 0.4 + 0.1 * f2 + 0.1 * rain + (sc - 0.5) * 0.08; aH = (sc - 0.5) * 0.0004 + (rib - 0.5) * 0.0001;`,
 paintwood: /* glsl */`
   vec3 q = p * 38.0; q -= vGR * dot(q, vGR) * 0.96; float gr = fb(q + 3.0, fw * 38.0), gr2 = fb(q * 0.4, fw * 15.0);
   vec3 q2 = p * 11.0; q2 -= vGR * dot(q2, vGR) * 0.9; float brush = fb(q2 + 7.0, fw * 11.0);                                  // coarse brush strokes with the grain
@@ -270,7 +270,7 @@ export function artMaterial(src, env) {
   const key = kind + '|' + src.color.getHexString() + '|' + src.roughness + '|' + src.metalness;
   if (cache.has(key)) return cache.get(key);
   const grain = kind === 'wood' || kind === 'paintwood' || kind === 'charred';
-  const pat = /fl_/.test(src.name || '') ? 0.85 : /bsp_/.test(src.name || '') ? 0.75 : /bs_patina/.test(src.name || '') ? 0.6 : /mn_/.test(src.name || '') ? 0.3 : /bs_bronze/.test(src.name || '') ? 0.2 : 0.5;
+  const pat = /mn_plate/.test(src.name || '') ? 1.3 : /fl_/.test(src.name || '') ? 0.85 : /bsp_/.test(src.name || '') ? 0.75 : /bs_patina/.test(src.name || '') ? 0.6 : /mn_/.test(src.name || '') ? 0.3 : /bs_bronze/.test(src.name || '') ? 0.2 : 0.5;
   const m = new THREE.MeshStandardMaterial({ color: src.color.clone(), roughness: src.roughness, metalness: src.metalness, envMap: env || null });
   m.name = 'art_' + kind;
   m.onBeforeCompile = (sh) => {
