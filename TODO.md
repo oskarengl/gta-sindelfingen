@@ -131,3 +131,13 @@ Buildings:
 - [x] Car parks: old asphalt, bays, parked cars, all OSM lots (`6d092ef`)
 - [x] IKEA Parkhaus and both spirals drivable (`d5ffe55`)
 - [ ] Statues: better surfaces (separate session, branch claude/statue-surfaces-*)
+
+## J. Realism gaps vs. Street View (analysis 2026-12-14, details in REALISM-GAPS.md)
+- [x] 56. (`4877b28`: sky dome with gradient, sun glow and drifting clouds, FogExp2 haze in the horizon colour, AgX tone mapping, more sun / bluer fill, worn asphalt patches, contact shade at wall feet; ?nosky = old; critic 7/10 GOOD) Sky dome with gradient + clouds, horizon-haze fog, ACES tone mapping, baked AO at wall bases
+- [x] 57. Parked cars along streets (OSM parking:* tags + heuristic) (parked.js, city/street_parking.json; ~9,000 cars, F steals one; critic best 6.5/10, see REALISM-PROGRESS.md). Still open: car parks (needs OSM parking areas), close-up detail
+- [x] 58. Street lamps, street-name and traffic signs (lamps.js, city/lamps.json: ~6,900 lamps in 3 types on lit=yes ways, 368 give-way/stop, 227 Zone 30, 562 street-name posts; critic 7/10 GOOD). Still open: bollards, wall lamps in the old town, median lamps
+- [x] 59. Road markings (edge/stop/give-way lines, cycle lanes, manholes) + sett/paving surfaces from OSM (markings.json; critic 6/10, open: asphalt detail, arc-laid granite setts, turn arrows, parking bays)
+- [x] 60. Roof eaves overhang, fascia, gutters, chimneys (eaves.js: eaves/verges + fascia, gutters, downpipes, chimneys, skylights, ridge caps; critic 7/10 GOOD). Open: dormers, flat-roof parapets
+- [x] 61. Front gardens: street-side bushes -> trimmed hedges, low walls, fences (fronts.js: hedge rows, low walls, ~1,850 garden fences per plot with plinths and shrubs; critic 6.5/10, stopped after 5 rounds). Open: gate posts, letterboxes, forecourt paths
+- [x] 62. Far windows: instead of black holes, far-level windows get a frame in their own colour, glass at the near glazing's tone, mullion, reveal, sill (critic 7/10 GOOD; open: per-window variation, shop signs at far)
+- [x] 63. Dual carriageways: lane lines on oneway halves (item 4), raised medians between them (sett/grass island, granite kerbs, rounded noses; critic 6.5-7/10, stopped after 5 rounds; open: hatching/arrows before the noses, sett relief, planted beds, a dark spot at the nose tip)
