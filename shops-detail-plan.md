@@ -332,3 +332,41 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - stores.md list is now fully built or skipped (checked every row). Makawi Supermarkt Metzgerei (Vaihinger Str. 12): no Maps photos, Street View at the pin shows Rathausplatz instead -> skipped. Metzgerei Mornhinweg already built; Woehr is Dagersheimer Str. (outside area). Next ideas: categories not yet swept (Kiosk/Tabak, Bank/Sparkasse branches, Friseur outside centre, Fahrschule, Reinigung).
 - Apotheke im Spitzholz built (CUSTOM.spitzholz) from a user 360 pano (06/2023): cream upper floor, concrete canopy, ribbon window with red lettering band on glazed-brick dado, glass-block pier, recessed door, planter, red A sign. Auto entry removed, shops_auto v48. Checked from front/left/right; only one review pass, sign is not rotated perpendicular.
 - Vereinigte Volksbanken Filiale Spitzholz (Feldbergstr. 59): no Maps photos -> skipped (shares the Spitzholz arcade with the pharmacy).
+
+- Champa Thai-Lao-Imbiss (Untere Vorstadt 8): custom builder `champa` (Maps photos 2021/2026), placed south of Weinkult along the same wall; position approximate.
+- TEDi (Mercedesstr. 12): skipped, inside Stern Center mall (no street facade).
+- Restaurant am Wettbach (OSM) = Wettbachstr. 1, already built as Erdinger. La Dolce Vita: permanently closed, skipped.
+- Lakimii tattoo (Planiestr. 21): skipped, gallery has only tattoo art, no exterior.
+- SoHo Brasserie (closed, inside Markthalle), Pops Burger (interior-only photos): skipped.
+- Marktstueble (Untere Vorstadt 1): skipped, gallery has no facade photo (beer ad, interiors).
+- Gasthof Post / Post Hotel (Untere Vorstadt): a whole hotel building, not a storefront; skipped.
+- Intersport Klotz (Wettbachstr. 4): large store, gallery has interiors + a plaza shot, no usable facade; skipped.
+- Ristorante Zum Rad (Wettbachstr. 6): custom builder `zumrad` (Maps photo 12/2025), placed at OSM point (-289, 99.6).
+- Piccolo Bar (Wettbachstr. 3): custom builder `piccolo` (Maps photo 06/2022), at OSM point (-269.6, 99); lane is narrow (<6 m), so shots from the street must be close.
+- DreamBurger Point (Untere Vorstadt 8): skipped, night photo of a small slat-clad kiosk partly hidden by a car, mostly food photos.
+- 's Café (Turmgasse 7): custom builder scafe (Maps photo 12/2025), at OSM point (-145.3, 2.9).
+
+- Gustaggio: already built by the shop-facades session (custom gustaggio); skipped.
+- Sitt Wein (Lange Str. 22): gallery only interiors/wine dispenser; Street View renders black in the in-app pane; skipped.
+- Eis Vivaldi: Maps finds no Sindelfingen place; skipped.
+- Ichiban Sushi Bar: inside Calwer Carree mall (no street facade); skipped.
+- Bellucci (Wettbachstr. 23): permanently closed; Segafredo: inside Stern Center mall; skipped.
+- Tawan Thai Massage: gallery interiors only; skipped.
+- Löwen-Apotheke Hirsauer Str. 8: window notice says last opening day 27.3.2024 (closed); skipped.
+- Tawan, Ichiban, Segafredo etc. see above. Note: Street View DOES work from a place gallery thumbnail (click the Street View tile).
+- Built: Spitalscheune (half-timbered, green barn door, glowing blue sign); Leuchtturm shares the lane, not built.
+- Leuchtturm: same address as Spitalscheune (Hintere G. 35/1), same house; skipped.
+- Built: Palast Kebap (Mercedesstr. 9, notch in the Yazgülü building; len 6.2 to fit).
+- Joti's Grill (now Gyros bei Teo, Ziegelstr. 35): gallery food only; skipped.
+- Bistro Freestyle: permanently closed; Ernsting's family and the rest of the Mercedesstr. 12 shops (Deichmann, KiK, C&A, Woolworth, New Yorker, ...) are inside Stern Center; Mister Misses not found on Maps; skipped.
+- Built: Piano Hölzle (Bahnhofstr. 43, red brick factory front, totem sign).
+- Built: Roberto Pianu Stylisten (Obere Vorstadt 45, corner, black sign band). Restaurant Viola: closed, skipped.
+- Kovas Burger & Cevapcici: already built by the shop-facades session; skipped.
+- Built: Haarkultur by Klaudija (Boeblinger Str. 13).
+- The Rooster Ink (closed), Reise Insel (no photos), Feri Beauty Hair (Street View shows a parking ramp, no shopfront); skipped.
+- Built: Oliver Britsch Juwelier (Ziegelstr. 24, white awnings, round emblem, tree).
+- Wirtshaus Zum Erdinger: already built (erdinger custom); skipped.
+- Restaurant Adria (Planiestrasse 20): built (dark glass pavilion, ADRIA sign band). Café Lagano skipped: only interior photos.
+- Kindersache skipped (permanently closed). Hagenlocher Raumausstattung (Ziegelstrasse 13) built.
+- Skipped: Caliente Cafe-Bar (only night/interior photos), Pizzeria La Fontana (closed, food/interior only).
+- Baradona skipped (dark arcade, no facade). Hörakustik Hundt (Bahnhofstrasse 2) built.
