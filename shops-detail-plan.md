@@ -271,3 +271,64 @@ Shop groups are scanned once after build (registerShopProps): free-standing smal
 - Ana Nails & Kosmetik (Lange Str. 5): built as custom builder `ananails` (Maps photo 10/2024). Time for Beauty: skipped, only interior photos.
 
 - Weinkult (Untere Vorstadt 10): custom builder `weinkult` (Maps photo 11/2023); placed beside Funzel from the pin, position approximate. Haar Cos: skipped (street-view only). Tooling note: when the in-app browser hangs, headless Chrome via global playwright works (scratchpad shoot.js idea: channel chrome, swiftshader args, __dev.cam + __dev.grab).
+- Restaurant Adria: not on Maps any more (probably closed), skip.
+- 1988 Friseur (y1988, Ziegelstr. 15): black front, 19 88 fascia, silver-framed window, door with steps, hanging moon board; shifted/narrowed (len 4.6) to clear the Evren Kebap neighbour. Maps 2016/2026.
+- Haar Cos (Hintere Gasse): only 2022 Street View with scaffolding and a container in front, no usable exterior photos; skip.
+- Enrique's Schnittraum: gallery is hair/interior only; skip.
+- Final Cut Barbershop (finalcut, -113.4,149.6): black front, backlit sign, 3 glowing windows. NOTE: every custom entry needs cover:true or the old LoD2 windows show beside it (user feedback 2026-12-09); added to Gert Held, Körber, 1988, Final Cut, Mornhinweg, Georgii. Still missing cover: Zum Rad, Juwelier-Kutsche, Bierhäusle, Bacchus, Müller, NKD, Amphora, banks, Ideal, hotels, Optiker Mezger, Koch, Firnrohr, terraces etc. (older builds, check each).
+- Coiffeur Erdal (erdal, Poststr. 7): glass front between turquoise columns, ERDAL COIFFEUR sign with dark-red text stripes, mannequin displays, 3 shrub tubs. Maps 2018/2023.
+- Café Lagano: gallery interior/food only; skip.
+- Weltladen (weltladen, Corbeil-Essonnes-Platz 10): plaster front tinted to match LoD2 wall (a lighter patch looked like a sticker), green door, orange plate + banner, grid arched window, bollards. Maps photo.
+
+- Marktstüble (pub): skipped, gallery is beer ads/interior/terrace views only, no usable exterior photo.
+- Kindersache (Ziegelstr.): skipped, permanently closed, front changed since 2022.
+- Fielmann: skipped (inside Stern-Center mall). Paul's bar: skipped (bar, few photos).
+- The House of Döner: skipped, food/interior-only gallery.
+- Golden Cut (Lange Str. 16): skipped, no photos at all.
+- Ernsting's family: skipped (Stern-Center).
+- SoHo Brasserie: skipped, interior/food-only gallery.
+- Sindelfinger Tor (pub): skipped, permanently closed.
+- Melis Hair Styling (Bahnhofstr. 1): skipped, only one 2017 close-up photo.
+- Gelateria Stadtcafé auto entry (-13,-54): duplicate of the already built Eiscafe Venedig, skip. Core-area candidates are nearly exhausted; remaining ones are interior-only, closed or in malls.
+- J.O. Outlet-Store (Gartenstr. 13) built as CUSTOM.jo (Maps photo 12/2020 + Street View 09/2023): beige granite cladding, blue-grey framed glass front with door, gold 3D '13', white box sign 'J.O. outlet store', black wrought-iron tree guard with a young tree; cover:true; auto entry removed. Faces east on the building's yard side, a low garage block hides it from the street (as the real passage).
+- Mode Klein: already built earlier (CUSTOM.modeklein at [-76.4,55.4]); a second attempt was reverted. Always grep SHOPS for the name before building.
+- New Yorker: skipped (Stern-Center and Breuningerland, both malls).
+- Euro Fashion Center (Mahdentalstr. 100): skipped, it is a large glass office/showroom block with atrium, not a street storefront, and lies ~2.3 km east of the centre.
+- DreamBurger Point (Untere Vorstadt 8) built as CUSTOM.dreamburger from the single exterior Maps photo (02/2025): glass pavilion front, white mullions, wood-slat interior with plant wall, black burger banner, red lettering, open door; cover:true; auto entry removed. Note: __dev.shots y is relative to terrain height.
+- Bäckerei Freitag - Pascals Cafe (Liebenzeller Str. 34/2): skipped, interior/food-only gallery.
+- Bäckerei Celik (Schwertstr. 1): skipped, the exterior is a plain two-storey plaster building with roller shutters and a small sign board, no storefront to build.
+- Burger King (Eschenbrünnlestr. 2) built as CUSTOM.burgerking from the Maps night photo (10/2024): dark cladding, lit glazing with red booths, red fascia with BURGER KING + logo discs, BK emblem, HOME OF THE WHOPPER panel, shrubs; cover:true; auto entry removed. Facade faces west at [1693.5,310.7].
+- McDonald's (Tilsiter Str. 7): skipped, it sits inside Breuningerland (interior hero photo).
+- TUI ReiseCenter (Wurmbergstr. 1): skipped, hero photo is a stock Singapore image and no exterior shots. GEERS, Intersport (interior-only), Deichmann (mall), Volksbank were already handled earlier. Remaining unviewed auto candidates: Caffista, City Elsaesser, Colloseum, Weigl Zweiradzentrale, Piano Hoelzle, Blumen Flora, Lakimii, Fon Saisombat.
+- Weigl Zweiradzentrale (Zimmerstr. 20) built as CUSTOM.weigl from Maps exterior photo (11/2017): white plaster ground floor, blue steel beam band with lettering, blue-framed glazing with bikes and posters, door, sandwich board. cover:true, len 14; auto entry removed.
+- Piano Hoelzle (Bahnhofstr. 43): skipped, large red-brick office block (WiPlus) with vertical banner sign only; interior photos otherwise.
+- Blumen Flora (Bachstr. 19) built as CUSTOM.blumenflora from Maps exterior photo (10/2017): cream kiosk wall, grey fascia with pink flower logo, flower-filled window under green striped awning (tilt needs rotation.order YXZ), open bay with flower stands, barrel. cover:true; auto entry removed.
+- Caffista (Wettbachstr. 13) built as CUSTOM.caffista from Maps exterior photos: white plaster ground floor, white-framed windows with espresso machines, dark glass door, pink Caffista fascia lettering, square corner sign, half-timbered upper storey over the LoD2 grey. cover:true; auto entry removed. Gallery viewer was blank, used zoomed thumbnails only.
+- Colloseum: skipped, permanently closed and inside Stern Center.
+- Lakimii (Planiestr. 21): skipped, gallery is tattoo artwork only.
+- City Elsaesser Licht und Wohndesign (Untere Vorstadt 13-15) built as CUSTOM.cityelsaesser from Maps exterior thumbnails: white plaster front, brown timber piers, two lamp-filled lit windows, recessed entrance with canopy, brown fascia with pink city, orange cone lamp. cover:true; auto entry removed.
+- Waffenhandel Faude (Vaihinger Str. 14): skipped, only a yellow/white shutter-window thumbnail and a tiny Street View frame of a mixed block, not enough to model.
+- Kunst- und Posterhaus (Obere Vorstadt 29) built as CUSTOM.kunsthaus from a Maps exterior photo: cream front, yellow KUNSTHAUS board, vertical colourful banners, two multi-pane windows with framed posters, recessed glass door under overhang, red/white bollards. LESSON: pickWall chose a 3.5 m stepped wall segment here; this builder ignores wl.L and spans several segments (len 7, at [-208.2,-315.6]). Check len in-game by the bollard spacing. cover:true; auto entry removed. Also: __dev.shots only writes when the preview pane is shown (show_pane preview first).
+- Concept Store puhabo (Ziegelstr. 9): skipped, interior-only gallery.
+- Heininger Farben & mehr (Hirsauer Str. 4) built as CUSTOM.heininger from one Maps exterior photo: plain white house wall with big white logo sign board, brown-framed windows, white utility van at the kerb. Simple build (photo shows just that). cover:true. Remaining unchecked candidates from the Maichinger Str. search: Harald Kogel Sanitaetshaus (Maichinger Str. 54), Messner's Bauernladen (Stuttgarter Str. 2), Klauss & Klauss Getraenke (Stuttgarter Str. 53).
+- Harald Kogel Orthopaedie-Technik (Maichinger Str. 54) built as CUSTOM.kogel from Maps photo 07/2017: single-storey shop box with flat canopy, teal KOGEL lettering, glass door + big window, pole sign, bike rack, white house above with blinds windows. Next candidates: Messner's Bauernladen (Stuttgarter Str. 2), Klauss & Klauss Getraenke (Stuttgarter Str. 53).
+- Messner's Bauernladen (Stuttgarter Str. 2, Maichingen): good 2013 exterior (glass canopy, green script lettering, apple crates) but pin maps to x~-2758,z~-1778, beyond the shop data range (auto shops end at x -2414) -> skipped; revisit only if the map is extended.
+- Klauss & Klauss Getraenkemarkt (Stuttgarter Str. 53, Maichingen): clear Maps exterior (white box, black script sign, glass EINGANG, bottle poster) but there is no LGL building footprint there (pickWall returns null, builder drew nothing) -> skipped, reverted. Rule: shops need LGL footprints; Maichingen north (x < ~-1900) has none.
+- Kovas Cevape Burger (Bahnhofstr./Altinger Str.) built as CUSTOM.kovas from Maps photo: glass shopfront with NEU stickers, yellow Kovas sign, steps + railing, orange banners, green A-frame, picnic table. Auto entry removed. Remaining candidates: Sport Arena (-285.1,557.5), Beauty Bar (76.5,110.8), Fon Saisombat (-175,-68.7).
+- Sportarena (Hanns-Martin-Schleyer-Str. 9): Maps page has no photos -> skipped.
+- Saisombat Thai Massage (Untere Vorstadt area): gallery is interior only (green treatment rooms) plus one cropped ground-floor window -> skipped. Beauty Bar (76.5,110.8) still unchecked.
+- Optician sweep: Augenblick Optik (Bruehlstr. 2) is in Maichingen (outside LGL); Ace & Tate is Stuttgart; Fielmann/Binder/Mister Spex/Apollo/KRASS are mall units (Stern Center/Breuningerland) -> nothing to build. Hohl/Mezger already handled.
+- Valentino Haircompany (Untere Vorstadt 4) built as CUSTOM.valentino from Maps photo: white plaster ground floor, brick upper floor with white windows, grey sign board with VH logo, frosted-band windows, glass door with 2 steps, black plinth. Hairdresser sweep: other salons (La Belle, Ami, Erdal, Enrique, Doli, My Hairstyle, Haarkultur, Star Style) still unchecked/handled per grep.
+- La Belle Friseur Beauty (Untere Vorstadt 1): gallery interior only (red chairs, mirrors) -> skipped.
+- My Hairstyle (Grabenstr. 25) built as CUSTOM.myhairstyle from Maps photo 05/2019: grey plaster wall, house number 25, half-shuttered window with white script film, black door + sign panel, grey garage door, shuttered upper windows. Auto entry removed. Remaining hair salons: Haarkultur by Klaudija (Boeblinger Str. 13), Star Style (Mercedesstr. 11/1, Stern Center area).
+- Haarkultur by Klaudija (Boeblinger Str. 13): hero photo is an interior logo wall, photo viewer shows no exterior -> skipped.
+- Handy/Zubehoer #1 (Mercedesstr. 1) built as CUSTOM.handyzubehoer from Maps photo 03/2025: grey house, dark granite pilaster, dark canopy, black sign band, purple variatel panels, REPARATUR window, glass door. Other phone shops: Handy Doktor-BB already handled, o2/Telekom are mall units.
+- Loewen-Apotheke (Hirsauer Str. 8): closed (window notice, last day 27.3.2024) -> skipped. Pharmacy sweep: Apotheke am Marktplatz/Rotbuehl/Staufer/Sonnen already handled; Stern/Breuningerland ones are mall units.
+- Bernardo's Cafe & Eis (Hanns-Martin-Schleyer-Str. 9) built as free-standing kiosk CUSTOM.bernardos (new SHOPS flag free:true: planShops now keeps entries with no nearby wall, use for stand-alone kiosks): wooden slat box, dark roof overhang, white sign band, serving hatch, red parasol, yellow/red chairs. Position from Maps pin, facing +z (south); not verified against Street View orientation.
+- Shell Neckarstrasse 10: Maps photos are canopy close-ups and interior only, no usable street-side facade -> skipped.
+- Sara's Baeckerei (Nikolaus-Lenau-Platz 20): no Maps photos -> skipped. Bakery sweep: Freitag/Balkan Ideal/Sehne already handled.
+- Blumenhaus Stach (Arthur-Gruber-Str. 32): Maps photos are interior + bouquets only -> skipped. Florist sweep: Flora built, Fink skipped earlier, Blume2000 mall, Blumen Center closed, Hartenbauer/Stierle outside area or cemetery nursery.
+- Travel agencies sweep: Reise Insel (Calwer Str. 10) has no Maps photo gallery -> skipped; TUI/Levent already handled; Euro Lloyd/ADAC/Meiers are Breuningerland mall units; Anders Hirsauer Str. 6 no photos.
+- stores.md list is now fully built or skipped (checked every row). Makawi Supermarkt Metzgerei (Vaihinger Str. 12): no Maps photos, Street View at the pin shows Rathausplatz instead -> skipped. Metzgerei Mornhinweg already built; Woehr is Dagersheimer Str. (outside area). Next ideas: categories not yet swept (Kiosk/Tabak, Bank/Sparkasse branches, Friseur outside centre, Fahrschule, Reinigung).
+- Apotheke im Spitzholz built (CUSTOM.spitzholz) from a user 360 pano (06/2023): cream upper floor, concrete canopy, ribbon window with red lettering band on glazed-brick dado, glass-block pier, recessed door, planter, red A sign. Auto entry removed, shops_auto v48. Checked from front/left/right; only one review pass, sign is not rotated perpendicular.
+- Vereinigte Volksbanken Filiale Spitzholz (Feldbergstr. 59): no Maps photos -> skipped (shares the Spitzholz arcade with the pharmacy).
