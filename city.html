@@ -202,6 +202,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { FOL, buildTrees as buildFoliageTrees, treeLods, buildBushes, bushLods, buildGrass, groundDetail, buildHedges, hedgeMatrix } from './foliage.js?v=25';
 import { BRK, brkAdd, initBreak, tryBreak, breakTick } from './breakables.js?v=1';
 import { buildInfra } from './infra.js?v=14';
+import { artEnv, dressArt, swapArt } from './artmat.js?v=6';
 import { buildParked } from './parked.js?v=13';
 import { roofEaves, chimneyList, roofWindows } from './eaves.js?v=4';
 import { buildFronts } from './fronts.js?v=7';
@@ -6414,15 +6415,15 @@ const ART = [
   { f: 'brunnenszene', x: -209.7, z: -27.0, heading: 205, r: 0.9, pave: 'cobble', clear: 4 },
   { f: 'martin', x: -107.5, z: -205.5, heading: 180, r: 1.3, s: 1.12, pave: 'cobble', clear: 4 },
   { f: 'dorf', x: 170, z: -73, heading: 180, r: 2.4, pave: 'lawn', clear: 5, pr: 7 },
-  { f: 'grosser_bug', x: 451, z: -90, heading: 180, r: 2.2, clear: 5 },
+  { f: 'grosser_bug', x: 451, z: -90, heading: 180, r: 2.2, clear: 5, pave: 'flagsg', pr: 4.2 },
   { f: 'ballspieler', x: 316, z: 363, heading: 180, r: 0.9 },
   { f: 'ullmann', x: -224.5, z: -187, heading: 180, r: 1.5 },
   { f: 'flamingo', x: 87, z: -237, heading: 180, r: 0.8, water: true, clear: 5 },
-  { f: 'neun_stelen', x: -88.5, z: -154.5, heading: 220, r: 1.0, pave: 'gravel', clear: 3, pr: 5 },
+  { f: 'neun_stelen', x: -88.5, z: -154.5, heading: 220, r: 1.0, pave: 'gravel', clear: 3, pr: 5, lift: 0.14 },
   { f: 'putti', x: -703.2, z: 163.7, heading: 180, r: 0.7, clear: 3 },
-  { f: 'cuborama', x: 106, z: 321, heading: 180, r: 1.9, clear: 3 },
-  { f: 'harlekin', x: 133, z: 11.8, heading: 180, r: 1.0, pave: 'paving', clear: 7, pr: 10 },
-  { f: 'speakers_corner', x: 116.28, z: -7.72, heading: 197, r: 0, pave: 'paving', clear: 6, pr: 16 },
+  { f: 'cuborama', x: 106, z: 321, heading: 180, r: 1.9, clear: 3, pave: 'litter', pr: 5 },
+  { f: 'harlekin', x: 133, z: 11.8, heading: 180, r: 1.0, pave: 'setts', clear: 7, pr: 10 },
+  { f: 'speakers_corner', x: 116.28, z: -7.72, heading: 197, r: 0, pave: 'slabs', clear: 6, pr: 16 },
 ];
 const artNear = (x, z) => ART.some((a) => a.clear && Math.hypot(x - a.x, z - a.z) < a.clear);
 function artClear(T, stride) {                      // drop trees / bushes standing inside an artwork's cleared zone
@@ -6435,6 +6436,22 @@ function groundDecal(a, R) {                        // textured paving / cobbles
   let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   if (a.pave === 'paving') { x.fillStyle = '#6f7174'; x.fillRect(0, 0, N, N); const S = Math.round(0.6 / mpp); for (let j = 0; j < N; j += S) for (let i = 0; i < N; i += S) { const v = 118 + rnd() * 26; x.fillStyle = `rgb(${v},${v + 1},${v + 4})`; x.fillRect(i + 1, j + 1, S - 2, S - 2); } }
   else if (a.pave === 'cobble') { x.fillStyle = '#5b574f'; x.fillRect(0, 0, N, N); const S = Math.round(0.14 / mpp); for (let j = 0; j < N; j += S) for (let i = 0; i < N; i += S) { const v = 96 + rnd() * 38; x.fillStyle = `rgb(${v},${v - 3},${v - 10})`; x.beginPath(); x.ellipse(i + S / 2 + (j / S % 2) * S / 2, j + S / 2, S * 0.46, S * 0.4, 0, 0, 7); x.fill(); } }
+  else if (a.pave === 'flags' || a.pave === 'flagsg') {   // irregular dark granite flagstones (flagsg: grass in the gaps and a ragged rim)
+    const g = a.pave === 'flagsg'; x.fillStyle = g ? '#4f6b34' : '#46484a'; x.fillRect(0, 0, N, N);
+    for (let j = 0; j < N;) { const h = Math.round((0.45 + rnd() * 0.5) * (g ? 0.65 : 1) / mpp);
+      for (let i = 0; i < N;) { const w = Math.round((0.4 + rnd() * 0.7) * (g ? 0.65 : 1) / mpp);
+        if (g && Math.hypot(i - N / 2, j - N / 2) > N * 0.2 && rnd() < 0.38) { i += w; continue; }
+        const v = 78 + rnd() * 36; x.fillStyle = `rgb(${v},${v + 1},${v + 3})`; x.fillRect(i + 1, j + 1, w - 2, h - 2); i += w; }
+      j += h; } }
+  else if (a.pave === 'setts') {   // small grey granite setts (10 x 20 cm) in offset rows, mixed light and mid grey
+    x.fillStyle = '#585a5b'; x.fillRect(0, 0, N, N); const sw = Math.max(2, Math.round(0.2 / mpp)), sh = Math.max(2, Math.round(0.1 / mpp));
+    for (let j = 0, r = 0; j < N; j += sh, r++) for (let i = -(r % 2) * (sw >> 1); i < N; i += sw) { const v = 105 + rnd() * 55; x.fillStyle = `rgb(${v},${v + 1},${v + 3})`; x.fillRect(i + 1, j + 1, sw - 1, sh - 1); } }
+  else if (a.pave === 'slabs') {   // large light-grey granite slabs (60 x 40 cm) with thin dark joints
+    x.fillStyle = '#6a6c6e'; x.fillRect(0, 0, N, N); const sw = Math.max(3, Math.round(0.45 / mpp)), sh = Math.max(3, Math.round(0.3 / mpp));
+    for (let j = 0, r = 0; j < N; j += sh, r++) for (let i = -(r % 2) * (sw >> 1); i < N; i += sw) { const v = 120 + rnd() * 30; x.fillStyle = `rgb(${v},${v + 1},${v + 3})`; x.fillRect(i + 1, j + 1, sw - 1, sh - 1); } }
+  else if (a.pave === 'litter') {   // bare earth with a thick leaf litter
+    x.fillStyle = '#4d3b28'; x.fillRect(0, 0, N, N);
+    for (let k = 0; k < 5200; k++) { const t = rnd(), col = t < 0.35 ? '#6a4a27' : t < 0.6 ? '#8a6a30' : t < 0.8 ? '#58391f' : t < 0.92 ? '#7b5b2e' : '#4d5a2a'; x.fillStyle = col; x.save(); x.translate(rnd() * N, rnd() * N); x.rotate(rnd() * 6.3); x.fillRect(0, 0, 3 + rnd() * 5, 2 + rnd() * 3); x.restore(); } }
   else if (a.pave === 'lawn') { x.fillStyle = '#62803a'; x.fillRect(0, 0, N, N); for (let k = 0; k < 9000; k++) { const v = rnd(); x.fillStyle = v < 0.5 ? '#557334' : v < 0.85 ? '#6d8c40' : '#7f9a4a'; x.fillRect(rnd() * N, rnd() * N, 2, 4); } }
   else { x.fillStyle = '#b3aa96'; x.fillRect(0, 0, N, N); for (let k = 0; k < 4000; k++) { const v = 140 + rnd() * 70; x.fillStyle = `rgb(${v},${v - 6},${v - 22})`; x.fillRect(rnd() * N, rnd() * N, 3, 3); } }
   x.globalCompositeOperation = 'destination-in'; const gr = x.createRadialGradient(N / 2, N / 2, N * 0.28, N / 2, N / 2, N / 2); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, N, N);
@@ -6474,16 +6491,18 @@ window.__artQuad = async function (nm) {
   let o = document.getElementById('artsheet'); if (!o) { o = document.createElement('img'); o.id = 'artsheet'; o.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:contain;background:#000;z-index:99999'; document.body.appendChild(o); }
   o.src = c.toDataURL('image/jpeg', 0.9); await o.decode(); return nm;
 };
+window.__artMats = (on) => window.__art.forEach((a) => swapArt(a.g, on));   // dev: false = flat Lambert (fps A/B)
 function publicArt() {
-  if (/noart/.test(location.search)) return;
+  if (/noart(?!mat)/.test(location.search)) return;
   const loader = new GLTFLoader(); window.__art = [];
   for (const a of ART) {
     if (a.off) continue;
     if (a.pave && !/nodecal/.test(location.search)) groundDecal(a, a.pr || (a.clear || 4) + 2);
     loader.load(`assets/art/${a.f}.glb`, (gl) => {
       const g = new THREE.Group(); g.name = 'art_' + a.f;
-      gl.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.map ? 0xffffff : m.color }); o.castShadow = true; o.receiveShadow = true; });
-      g.add(gl.scene); g.position.set(a.x, a.y ?? (a.water ? waterLevel(a.x, a.z) ?? spawnY(a.x, a.z) : spawnY(a.x, a.z)), a.z); g.rotation.y = Math.PI - a.heading * Math.PI / 180; if (a.s) g.scale.setScalar(a.s); scene.add(g);
+      if (/noartmat/.test(location.search)) gl.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.map ? 0xffffff : m.color }); o.castShadow = true; o.receiveShadow = true; });
+      else dressArt(gl.scene, artEnv(renderer));   // procedural surfaces (artmat.js); ?noartmat = flat Lambert
+      g.add(gl.scene); g.position.set(a.x, (a.y ?? (a.water ? waterLevel(a.x, a.z) ?? spawnY(a.x, a.z) : spawnY(a.x, a.z))) + (a.lift || 0), a.z); g.rotation.y = Math.PI - a.heading * Math.PI / 180; if (a.s) g.scale.setScalar(a.s); scene.add(g);
       if (a.r) addCircle(a.x, a.z, a.r);
       window.__art.push({ f: a.f, g });
     }, undefined, (e) => console.warn('art failed', a.f, e));
