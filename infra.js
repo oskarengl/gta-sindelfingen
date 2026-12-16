@@ -1,8 +1,8 @@
 // Street and rail furniture for city.html, from OpenStreetMap (CITY.rail with tags, CITY.infra from raw/osm_nodes.json,
 // both written by helper scripts/convert_osm.js utm):
-//   railway: ballast, sleepers, rails, overhead wire masts, bridges; rail signals, point motors, level crossings whose
-//            barriers close when a train comes; S-Bahn trains running back and forth on the longest main line with
-//            stops at the stations
+//   railway: ballast, sleepers, rails, overhead wire masts, bridges; rail signals (red while their block is occupied),
+//            point motors, level crossings whose barriers close when a train comes; S-Bahn trains: back and forth
+//            Maichingen Nord - Sindelfingen, and through trains on both tracks of the main line past Goldberg
 //   roads:   traffic lights with a real cycle (two phases by road direction), pedestrian lights, zebra crossings and
 //            signal crossings painted on the road, bus stop signs and shelters, the ZOB (bus station) with canopies and buses
 // Built so it can be made functional later: lightState(x, z, h) tells a car what its light shows; trains are exposed
@@ -152,35 +152,47 @@ export function buildInfra(env) {
 
   // ---------------------------------------------------------------- rail signals and point motors
   const sigG = new Geo(), BLACK = col('#1b1c1e'), GREY = col('#7a7e83'), WHITE = col('#e8e6e0'), YEL = col('#e2b623');
-  const lampPos = [];
-  for (const [x, z, dir] of I.rsig || []) {
+  const lampPos = [], sigs = [];
+  for (const [x, z, dir, kind] of I.rsig || []) {
     const s = railAt(x, z, 12); if (!s) continue;
     const fwd = dir !== 'backward', ux = s.ux * (fwd ? 1 : -1), uz = s.uz * (fwd ? 1 : -1), nx = uz, nz = -ux;     // right of travel
     const yy = s.L.y[s.i], px = s.px + nx * 2.4, pz = s.pz + nz * 2.4;
     sigG.box(px, pz, yy, yy + 4.6, ux, uz, 0.09, 0.09, GREY);
     sigG.box(px - ux * 0.12, pz - uz * 0.12, yy + 4.0, yy + 5.3, ux, uz, 0.08, 0.32, BLACK);     // board facing oncoming trains
     sigG.box(px - ux * 0.12, pz - uz * 0.12, yy + 3.6, yy + 3.9, ux, uz, 0.05, 0.25, WHITE);       // number plate
-    lampPos.push([px - ux * 0.21, yy + 4.95, pz - uz * 0.21, ux, uz]);
+    lampPos.push([px - ux * 0.21, yy + 4.95, pz - uz * 0.21, ux, uz]); sigs.push({ px: s.px, pz: s.pz, ux, uz, distant: /distant/.test(kind || ''), red: false });
   }
   for (const [x, z] of I.sw || []) { const s = railAt(x, z, 8); if (!s) continue; const yy = s.L.y[s.i]; sigG.box(s.px - s.uz * 1.9, s.pz + s.ux * 1.9, yy, yy + 0.4, s.ux, s.uz, 0.45, 0.25, YEL); }
   if (sigG.p.length) root.add(TILE(sigG.mesh(VC()), 500));
   if (lampPos.length) {
     const lamps = new THREE.InstancedMesh(new THREE.CircleGeometry(0.11, 12), new THREE.MeshBasicMaterial(), lampPos.length);
     lampPos.forEach(([x, y, z, ux, uz], k) => { e.set(0, Math.atan2(-ux, -uz), 0); q.setFromEuler(e); m4.compose(v3.set(x, y, z), q, sc); lamps.setMatrixAt(k, m4); lamps.setColorAt(k, new THREE.Color(0x30ff60)); });
-    root.add(lamps);
+    root.add(lamps); out.sigLamps = lamps;
   }
   out.stats.railSignals = lampPos.length;
 
-  // ---------------------------------------------------------------- trains: the longest main line, back and forth
+  // ---------------------------------------------------------------- trains
+  // Line 1 (shuttle): the longest chain of main track, Maichingen Nord - Maichingen - tunnel - Sindelfingen, one track,
+  // two trains back and forth. Lines 2+3 (through): the double-track Stuttgart - Boeblingen main line past Goldberg
+  // station, one line per track: S-Bahns run right-hand, stop at Goldberg, leave the map at the end and come back after a
+  // pause. Rail signals guard the block ahead on their track: red while a train is in it (and blink red now and then on
+  // tracks without trains); distant signals show yellow instead.
   const key = ([x, z]) => Math.round(x) + ',' + Math.round(z);
   const mains = RL.filter((L) => L.main), adj = new Map();
   mains.forEach((L, k) => { for (const end of [0, 1]) { const kk = key(end ? L.P[L.P.length - 1] : L.P[0]); if (!adj.has(kk)) adj.set(kk, []); adj.get(kk).push([k, end]); } });
-  // join near-coincident ends (OSM splits lines at switches; the rounding can miss by a metre)
-  let bestPath = null, bestLen = 0;
   const lenL = (k) => mains[k].s[mains[k].s.length - 1];
-  const near = (pt) => { const o = []; for (const [kk, arr] of adj) { const [a, b] = kk.split(',').map(Number); if (Math.hypot(a - pt[0], b - pt[1]) < 200) o.push(...arr); } return o; };   // up to 200 m: a tunnel OSM leaves out
-  // greedy walk: from each dead end, keep taking the best-aligned continuation (small gaps first, tunnels up to 200 m)
-  const walk = (pt0) => {
+  // connected track systems: ways that share a point (an end on any vertex of another way)
+  const comp = mains.map(() => -1); {
+    const nb = mains.map(() => []);
+    for (let a = 0; a < mains.length; a++) for (let b = a + 1; b < mains.length; b++) {
+      const touch = (A, B) => [A.P[0], A.P[A.P.length - 1]].some((p) => B.P.some((q) => Math.abs(p[0] - q[0]) < 2.5 && Math.abs(p[1] - q[1]) < 2.5));
+      if (touch(mains[a], mains[b]) || touch(mains[b], mains[a])) { nb[a].push(b); nb[b].push(a); }
+    }
+    let nc = 0; for (let i = 0; i < mains.length; i++) { if (comp[i] >= 0) continue; const st = [i]; comp[i] = nc; while (st.length) { const x = st.pop(); for (const y of nb[x]) if (comp[y] < 0) { comp[y] = nc; st.push(y); } } nc++; }
+  }
+  // greedy walk: from a dead end, keep taking the best-aligned continuation (small gaps first, tunnels up to 200 m)
+  const walk = (pt0, allow) => {
+    const near = (pt) => { const o = []; for (const [kk, arr] of adj) { const [a, b] = kk.split(',').map(Number); if (Math.hypot(a - pt[0], b - pt[1]) < 200) for (const e of arr) if (allow(e[0])) o.push(e); } return o; };
     const used = new Set(), path = []; let pt = pt0, len = 0;
     for (let step = 0; step < 200; step++) {
       let best = null, bs = -1e9;
@@ -194,65 +206,127 @@ export function buildInfra(env) {
       if (!best) break;
       const [k, end] = best, L = mains[k]; used.add(k); path.push([k, end ? 0 : 1]); len += lenL(k); pt = end ? L.P[0] : L.P[L.P.length - 1];
     }
-    if (len > bestLen) { bestLen = len; bestPath = path; }
+    return { path, len };
   };
   const ends = [...adj.entries()].filter(([, a]) => a.length === 1).map(([kk]) => kk.split(',').map(Number));
-  for (const pt of ends) walk(pt);
-  if (bestPath && bestLen > 400) {
+  const longest = (allow) => { let b = { path: null, len: 0 }; for (const pt of ends) { const r = walk(pt, allow); if (r.len > b.len) b = r; } return b; };
+  // S-Bahn unit: 3 cars, light grey with red front and doors (Stuttgart S-Bahn colours)
+  const makeCar = (front, back) => {
+    const g = new Geo(), BODY = col('#e9e9e6'), RED = col('#c8102e'), WIN = col('#22282e'), DARK = col('#3a3d40'), L2 = 11.1;
+    g.box(0, 0, 0.45, 1.25, 0, 1, L2, 1.45, DARK);                                       // underframe
+    g.box(0, 0, 1.25, 3.95, 0, 1, L2, 1.45, BODY);                                       // body
+    g.box(0, 0, 2.15, 3.15, 0, 1, L2 + 0.01, 1.46, WIN);                                 // window band
+    g.box(0, 0, 1.25, 1.55, 0, 1, L2 + 0.01, 1.47, RED);                                 // red stripe
+    for (const dz of [-6.5, 0, 6.5]) g.box(0, dz, 1.3, 3.5, 0, 1, 0.7, 1.475, RED);     // doors
+    for (const dz of [-8.2, 8.2]) g.box(0, dz, 0.05, 0.55, 0, 1, 1.3, 1.1, DARK);       // bogies
+    if (front) { g.box(0, L2 - 0.35, 1.25, 3.95, 0, 1, 0.4, 1.46, RED); g.box(0, L2 + 0.02, 2.4, 3.3, 0, 1, 0.02, 1.2, WIN); }
+    if (back) { g.box(0, -L2 + 0.35, 1.25, 3.95, 0, 1, 0.4, 1.46, RED); g.box(0, -L2 - 0.02, 2.4, 3.3, 0, 1, 0.02, 1.2, WIN); }
+    g.box(0, 0, 3.95, 4.15, 0, 1, L2 - 0.3, 1.25, col('#bdbdb8'));                       // roof
+    return g.mesh(VC());
+  };
+  const CARL = 22.8;
+  const lines = []; out.lines = lines;
+  const makeLine = (path, mode, name) => {
     const TP = [], TY = [];
-    for (const [k, fwd] of bestPath) { const L = mains[k]; const idx = [...Array(L.P.length).keys()]; if (!fwd) idx.reverse(); for (const i of idx) { if (TP.length && Math.hypot(TP[TP.length - 1][0] - L.P[i][0], TP[TP.length - 1][1] - L.P[i][1]) < 0.5) continue; TP.push(L.P[i]); TY.push(L.y[i]); } }
+    for (const [k, fwd] of path) { const L = mains[k]; const idx = [...Array(L.P.length).keys()]; if (!fwd) idx.reverse(); for (const i of idx) { if (TP.length && Math.hypot(TP[TP.length - 1][0] - L.P[i][0], TP[TP.length - 1][1] - L.P[i][1]) < 0.5) continue; TP.push(L.P[i]); TY.push(L.y[i]); } }
     const TS = lenOf(TP), TL = TS[TS.length - 1], TUN = [];
     for (let i = 1; i < TP.length; i++) if (TS[i] - TS[i - 1] > 12) TUN.push([TS[i - 1] - 3, TS[i] + 3]);       // gaps = tunnels: the train is hidden there
-    const inTun = (s2) => TUN.some(([a, b]) => s2 > a && s2 < b);
-    out.stats.tunnels = TUN.length;
-    const at = (s) => { s = Math.max(0, Math.min(TL, s)); let lo = 0, hi = TS.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (TS[m] < s) lo = m; else hi = m; }
-      const f = (s - TS[lo]) / ((TS[hi] - TS[lo]) || 1); return [TP[lo][0] + (TP[hi][0] - TP[lo][0]) * f, TY[lo] + (TY[hi] - TY[lo]) * f, TP[lo][1] + (TP[hi][1] - TP[lo][1]) * f]; };
     const stops = [];
-    for (const [x, z, name] of I.station || []) { let bd = 1e9, bs = 0; for (let i = 0; i < TP.length; i++) { const d = Math.hypot(TP[i][0] - x, TP[i][1] - z); if (d < bd) { bd = d; bs = TS[i]; } } if (bd < 60) stops.push({ s: bs, name }); }
+    for (const [x, z, nm] of I.station || []) { let bd = 1e9, bs = 0; for (let i = 0; i < TP.length; i++) { const d = Math.hypot(TP[i][0] - x, TP[i][1] - z); if (d < bd) { bd = d; bs = TS[i]; } } if (bd < 60) stops.push({ s: bs, name: nm }); }
     stops.sort((a, b) => a.s - b.s);
-    // S-Bahn unit: 3 cars, light grey with red front and doors (Stuttgart S-Bahn colours)
-    const makeCar = (front, back) => {
-      const g = new Geo(), BODY = col('#e9e9e6'), RED = col('#c8102e'), WIN = col('#22282e'), DARK = col('#3a3d40'), L2 = 11.1;
-      g.box(0, 0, 0.45, 1.25, 0, 1, L2, 1.45, DARK);                                       // underframe
-      g.box(0, 0, 1.25, 3.95, 0, 1, L2, 1.45, BODY);                                       // body
-      g.box(0, 0, 2.15, 3.15, 0, 1, L2 + 0.01, 1.46, WIN);                                 // window band
-      g.box(0, 0, 1.25, 1.55, 0, 1, L2 + 0.01, 1.47, RED);                                 // red stripe
-      for (const dz of [-6.5, 0, 6.5]) g.box(0, dz, 1.3, 3.5, 0, 1, 0.7, 1.475, RED);     // doors
-      for (const dz of [-8.2, 8.2]) g.box(0, dz, 0.05, 0.55, 0, 1, 1.3, 1.1, DARK);       // bogies
-      if (front) { g.box(0, L2 - 0.35, 1.25, 3.95, 0, 1, 0.4, 1.46, RED); g.box(0, L2 + 0.02, 2.4, 3.3, 0, 1, 0.02, 1.2, WIN); }
-      if (back) { g.box(0, -L2 + 0.35, 1.25, 3.95, 0, 1, 0.4, 1.46, RED); g.box(0, -L2 - 0.02, 2.4, 3.3, 0, 1, 0.02, 1.2, WIN); }
-      g.box(0, 0, 3.95, 4.15, 0, 1, L2 - 0.3, 1.25, col('#bdbdb8'));                       // roof
-      const m = g.mesh(VC()); return m;
-    };
-    const CARL = 22.8;
-    const mk = (s0, dir) => { const T = { s: s0, dir, v: 0, wait: 0, cars: [], len: CARL * 3, x: 0, z: 0, h: 0 };
-      for (let k = 0; k < 3; k++) { const m = makeCar(k === 0, k === 2); root.add(m); T.cars.push(m); } out.trains.push(T); return T; };
-    mk(TL * 0.15, 1); mk(TL * 0.8, -1);
-    out.stats.trainLine = Math.round(TL); out.stats.stations = stops.map((s) => s.name);
-    const placeTrain = (T) => {
-      for (let k = 0; k < 3; k++) {
-        const sF = T.s - T.dir * k * CARL, sB = sF - T.dir * (CARL - 0.6), A = at(sF), B = at(sB);
-        const m = T.cars[k]; m.visible = !inTun((sF + sB) / 2); m.position.set((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + 0.44, (A[2] + B[2]) / 2);
-        m.rotation.set(0, Math.atan2(A[0] - B[0], A[2] - B[2]), 0);
-        m.rotation.x = -Math.atan2(A[1] - B[1], Math.hypot(A[0] - B[0], A[2] - B[2])); m.rotation.order = 'YXZ';
-      }
-      const F = at(T.s), Bk = at(T.s - T.dir * T.len); T.x = (F[0] + Bk[0]) / 2; T.z = (F[2] + Bk[2]) / 2; T.h = Math.atan2(F[0] - Bk[0], F[2] - Bk[2]);
-    };
-    out.trainTick = (dt) => {
-      for (const T of out.trains) {
-        if (T.wait > 0) { T.wait -= dt; if (T.wait <= 0 && T.atEnd) { T.dir = -T.dir; T.s += T.dir * T.len; T.atEnd = false; } placeTrain(T); continue; }
-        // next stop ahead: a station (stop with the train's middle at it) or the end of the line
-        let target = T.dir > 0 ? TL : 0, isEnd = true;
-        for (const st of stops) { const sm = st.s + T.dir * T.len / 2; if ((sm - T.s) * T.dir > -0.5 && Math.abs(sm - T.s) < Math.abs(target - T.s) && T.lastStop !== st) { target = sm; isEnd = false; } }
-        const dist = Math.abs(target - T.s), vmax = Math.min(17, Math.sqrt(2 * 0.7 * dist));
-        T.v = Math.min(vmax, T.v + 0.8 * dt);
-        T.s += T.dir * T.v * dt;
-        if (dist < 0.5 || (target - T.s) * T.dir < 0) { T.s = target; T.v = 0; T.wait = isEnd ? 30 : 22; if (isEnd) T.atEnd = true; else T.lastStop = stops.find((st) => Math.abs(st.s + T.dir * T.len / 2 - target) < 1); }
-        placeTrain(T);
-      }
-    };
-    for (const T of out.trains) placeTrain(T);
-  }
+    const grid = new Map(); for (let i = 0; i < TP.length; i++) { const k = Math.floor(TP[i][0] / 20) + ',' + Math.floor(TP[i][1] / 20); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
+    const Ln = { name, mode, TP, TY, TS, TL, TUN, stops, grid, trains: [], sigs: [],
+      inTun: (s2) => TUN.some(([a, b]) => s2 > a && s2 < b),
+      at: (s) => { s = Math.max(0, Math.min(TL, s)); let lo = 0, hi = TS.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (TS[m] < s) lo = m; else hi = m; }
+        const f = (s - TS[lo]) / ((TS[hi] - TS[lo]) || 1); return [TP[lo][0] + (TP[hi][0] - TP[lo][0]) * f, TY[lo] + (TY[hi] - TY[lo]) * f, TP[lo][1] + (TP[hi][1] - TP[lo][1]) * f]; },
+      // nearest vertex of this line to (x, z) within maxD: { i, s, d }
+      snap: (x, z, maxD) => { let b = null; for (let gx = Math.floor((x - maxD) / 20); gx <= Math.floor((x + maxD) / 20); gx++) for (let gz = Math.floor((z - maxD) / 20); gz <= Math.floor((z + maxD) / 20); gz++) for (const i of grid.get(gx + ',' + gz) || []) { const d = Math.hypot(TP[i][0] - x, TP[i][1] - z); if (d < maxD && (!b || d < b.d)) b = { i, s: TS[i], d }; } return b; } };
+    lines.push(Ln); return Ln;
+  };
+  const mk = (Ln, s0, dir, vmax = 17) => { const T = { line: Ln, s: s0, dir, v: 0, wait: 0, cars: [], len: CARL * 3, x: 0, z: 0, h: 0, vmax, off: false };
+    for (let k = 0; k < 3; k++) { const m = makeCar(k === 0, k === 2); root.add(m); T.cars.push(m); } out.trains.push(T); Ln.trains.push(T); return T; };
+  const placeTrain = (T) => {
+    const Ln = T.line;
+    if (T.off) { for (const m of T.cars) m.visible = false; T.x = T.z = 1e9; return; }
+    for (let k = 0; k < 3; k++) {
+      const sF = T.s - T.dir * k * CARL, sB = sF - T.dir * (CARL - 0.6), A = Ln.at(sF), B = Ln.at(sB);
+      const m = T.cars[k]; m.visible = !Ln.inTun((sF + sB) / 2) && Math.min(sF, sB) > -1 && Math.max(sF, sB) < Ln.TL + 1; m.position.set((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + 0.44, (A[2] + B[2]) / 2);
+      m.rotation.set(0, Math.atan2(A[0] - B[0], A[2] - B[2]), 0);
+      m.rotation.x = -Math.atan2(A[1] - B[1], Math.hypot(A[0] - B[0], A[2] - B[2])); m.rotation.order = 'YXZ';
+    }
+    const F = Ln.at(T.s), Bk = Ln.at(T.s - T.dir * T.len); T.x = (F[0] + Bk[0]) / 2; T.z = (F[2] + Bk[2]) / 2; T.h = Math.atan2(F[0] - Bk[0], F[2] - Bk[2]);
+  };
+  // line 1: the longest chain (unchanged route)
+  const L1 = longest(() => true);
+  const used1 = new Set((L1.path || []).map(([k]) => k));
+  if (L1.path && L1.len > 400) { const Ln = makeLine(L1.path, 'shuttle', 'S60 Maichingen Nord - Sindelfingen'); mk(Ln, Ln.TL * 0.15, 1); mk(Ln, Ln.TL * 0.8, -1); }
+  // lines 2+: every other track system with a station on it, one line per track (the longest chain in each)
+  const served = new Set(lines.flatMap((Ln) => Ln.stops.map((st) => st.name)));
+  const gb = []; for (const [x, z, nm] of I.station || []) if (!served.has(nm)) for (let k = 0; k < mains.length; k++) if (!used1.has(k) && mains[k].P.some((q) => Math.hypot(q[0] - x, q[1] - z) < 12)) gb.push({ c: comp[k], nm });
+  const comps = [...new Set(gb.map((g) => g.c))].filter((c) => !mains.some((L, k) => comp[k] === c && used1.has(k)));
+  const thr = [];
+  for (const c of comps) { const r = longest((k) => comp[k] === c); if (r.path && r.len > 800) thr.push(makeLine(r.path, 'through', 'S1 ' + gb.find((g) => g.c === c).nm + ' track ' + (thr.length + 1))); }
+  // right-hand running: on each track trains go the way that has the other track on their left
+  thr.forEach((Ln, j) => {
+    let dir = 1; const o = thr.find((x) => x !== Ln);
+    if (o) { let side = 0; for (let f = 0.2; f < 0.85; f += 0.15) { const i = Math.floor(Ln.TP.length * f), a = Ln.TP[Math.max(0, i - 3)], b = Ln.TP[Math.min(Ln.TP.length - 1, i + 3)], ux = b[0] - a[0], uz = b[1] - a[1], q = o.snap(Ln.TP[i][0], Ln.TP[i][1], 15); if (!q) continue;
+      const dx = o.TP[q.i][0] - Ln.TP[i][0], dz = o.TP[q.i][1] - Ln.TP[i][1]; side += dx * uz - dz * ux; }       // > 0: other track on the right of +
+      dir = side > 0 ? -1 : 1; }
+    Ln.dir = dir;
+    mk(Ln, dir > 0 ? Ln.TL * (0.25 + j * 0.3) : Ln.TL * (0.75 - j * 0.3), dir, 20);
+  });
+  out.stats.trainLines = lines.map((Ln) => Ln.name + ' ' + Math.round(Ln.TL) + ' m, stops ' + Ln.stops.map((s) => s.name).join('/'));
+  out.stats.trainLine = lines[0] ? Math.round(lines[0].TL) : 0; out.stats.stations = lines.flatMap((Ln) => Ln.stops.map((s) => s.name));
+  out.trainTick = (dt) => {
+    for (const T of out.trains) {
+      const Ln = T.line;
+      if (T.wait > 0) { T.wait -= dt;
+        if (T.wait <= 0 && T.atEnd) {
+          if (Ln.mode === 'shuttle') { T.dir = -T.dir; T.s += T.dir * T.len; }
+          else { T.off = false; T.s = T.dir > 0 ? -2 : Ln.TL + 2; T.v = 12; T.lastStop = null; }     // a new train comes in from the edge of the map
+          T.atEnd = false; }
+        placeTrain(T); continue; }
+      // next stop ahead: a station (stop with the train's middle at it) or the end of the line
+      let target = Ln.mode === 'through' ? (T.dir > 0 ? Ln.TL + T.len : -T.len) : (T.dir > 0 ? Ln.TL : 0), isEnd = true;
+      for (const st of Ln.stops) { const sm = st.s + T.dir * T.len / 2; if ((sm - T.s) * T.dir > -0.5 && Math.abs(sm - T.s) < Math.abs(target - T.s) && T.lastStop !== st) { target = sm; isEnd = false; } }
+      const dist = Math.abs(target - T.s), vmax = Math.min(T.vmax, isEnd && Ln.mode === 'through' ? T.vmax : Math.sqrt(2 * 0.7 * dist));
+      T.v = Math.min(vmax, T.v + 0.8 * dt);
+      T.s += T.dir * T.v * dt;
+      if (dist < 0.5 || (target - T.s) * T.dir < 0) { T.s = target; T.v = 0;
+        if (isEnd) { T.atEnd = true; if (Ln.mode === 'through') { T.off = true; T.wait = 50 + Math.random() * 60; } else T.wait = 30; }
+        else { T.wait = 22; T.lastStop = Ln.stops.find((st) => Math.abs(st.s + T.dir * T.len / 2 - target) < 1); } }
+      placeTrain(T);
+    }
+    sigTick(dt);
+  };
+  for (const T of out.trains) placeTrain(T);
+
+  // signals: each one is mapped to the line it stands on (if any) and guards the block up to the next signal ahead
+  const RED = new THREE.Color(0xff2a1a), GREEN = new THREE.Color(0x30ff60), YELLOW = new THREE.Color(0xffb020);
+  sigs.forEach((g, k) => {
+    for (const Ln of lines) { const q = Ln.snap(g.px, g.pz, 1.8); if (!q) continue; const i = q.i, a = Ln.TP[Math.max(0, i - 2)], b = Ln.TP[Math.min(Ln.TP.length - 1, i + 2)];
+      g.line = Ln; g.s = q.s; g.d = Math.sign((b[0] - a[0]) * g.ux + (b[1] - a[1]) * g.uz) || 1; Ln.sigs.push(g); break; }
+    g.phase = (k * 37.7) % 120; g.period = 100 + (k * 13) % 60;
+  });
+  for (const Ln of lines) for (const g of Ln.sigs) {
+    let e = g.d > 0 ? Ln.TL : 0;
+    for (const h of Ln.sigs) if (h !== g && h.d === g.d && !h.distant && (h.s - g.s) * g.d > 30 && Math.abs(h.s - g.s) < Math.abs(e - g.s)) e = h.s;
+    g.end = g.s + g.d * Math.min(1500, Math.abs(e - g.s)); }
+  let sigT = 0, sigClock = 0;
+  const sigTick = (dt) => {
+    sigClock += dt; if ((sigT += dt) < 0.4 || !out.sigLamps) return; sigT = 0;
+    const L = out.sigLamps; let changed = false; out.stats.sigRed = 0;
+    sigs.forEach((g, k) => {
+      let red;
+      if (g.line) {                                                   // block occupied: any train's span overlaps [s, end]
+        const a0 = Math.min(g.s, g.end), a1 = Math.max(g.s, g.end);
+        red = g.line.trains.some((T) => { if (T.off) return false; const t0 = Math.min(T.s, T.s - T.dir * T.len), t1 = Math.max(T.s, T.s - T.dir * T.len); return t1 > a0 && t0 < a1; });
+      } else red = ((sigClock + g.phase) % g.period) < g.period * 0.3;   // tracks without trains: red now and then (shunting, freight)
+      if (red) out.stats.sigRed++;
+      if (red !== g.red) { g.red = red; L.setColorAt(k, red ? (g.distant ? YELLOW : RED) : GREEN); changed = true; }
+    });
+    if (changed) L.instanceColor.needsUpdate = true;
+  };
 
   // ---------------------------------------------------------------- level crossings: posts, St Andrew's crosses, barriers
   const lxG = new Geo(), boomGeo = (() => { const g = new Geo(); for (let k = 0; k < 8; k++) g.box(0.25 + k * 0.6 + 0.3, 0, -0.06, 0.06, 1, 0, 0.3, 0.05, col(k % 2 ? '#f4f2ee' : '#d01c1c')); const m = g.mesh(VC()); return m.geometry; })();
@@ -442,7 +516,7 @@ export function buildInfra(env) {
     out.trainTick && out.trainTick(dt);
     out.lightTick(t);
     for (const B of out.barriers) {                                  // barrier closes when a train is within 160 m
-      let near2 = false; for (const T of out.trains) if (Math.hypot(T.x - B.x, T.z - B.z) < 160 + T.len / 2) near2 = true;
+      let near2 = false; for (const T of out.trains) if (!T.off && Math.hypot(T.x - B.x, T.z - B.z) < 160 + T.len / 2) near2 = true;
       B.closed = near2; B.k += ((near2 ? 1 : 0) - B.k) * Math.min(1, dt * 0.8);
       B.boom.rotation.z = Math.PI / 2 * 0.95 * (1 - B.k);
     }
