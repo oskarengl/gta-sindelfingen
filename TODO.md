@@ -191,3 +191,6 @@ Places
 - [ ] R6-26. **IKEA underpass**: the green traffic island right at the entrance of the underpass is wrong (the other one is right): remove it.
 - [ ] R6-27. IKEA underpass **walls left and right: red brick**.
 - [ ] R6-28. IKEA underpass: the light grey railings are good, but an **old black railing still shows**: remove it.
+- [ ] R6-29. **Restaurant Drei Mohren**: its chairs and tables stand in the middle of the street. They belong on its terrace on the opposite side of the street (check Street View).
+- [ ] R6-30. **Far too many cars standing in the Altstadt**: implausible. Part of R6-2: check every old-town street against reality.
+- [ ] R6-31. **Wettbachplatz stores need more detail**: some are still plain blocks.

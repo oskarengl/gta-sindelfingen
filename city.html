@@ -9406,12 +9406,21 @@ function perfTick(t) {                                  // before every frame
 const FPS = { n: 0, t0: 0, worst: 0, cpu: 0, log: [], el: null,
   // ms per frame of each part of frame(), smoothed (window.__prof; also PR.mark inside update for its parts)
   prof: (window.__prof = { acc: {}, last: 0, mark(k, from) { const n = performance.now(); this.acc[k] = (this.acc[k] || 0) * 0.95 + (n - (from ?? this.last)) * 0.05; this.last = n; } }) };
+// Always-on position for the debug line (Oskar, round 6): game x/z plus lat/lon to paste into Google Maps.
+// Game frame = UTM32 metres around CITY.origin (x east, z south); UTM metres are 0.9996 x true metres; at 9 deg E the grid is true north.
+function gameToLatLon() {
+  if (typeof player === 'undefined') return '';
+  const P = playerPos(), D = Math.PI / 180, k = 1 / 0.9996; if (!P) return '';
+  const lat = CITY.origin[0] - P.z * k / (111132.95 - 559.82 * Math.cos(2 * CITY.origin[0] * D)), lon = CITY.origin[1] + P.x * k / (111412.84 * Math.cos(lat * D) - 93.5 * Math.cos(3 * lat * D));
+  return `x ${P.x.toFixed(1)} z ${P.z.toFixed(1)} · ${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+}
+window.__latlon = gameToLatLon;
 function fpsTick(t, cpu) {
   const ft = t - (FPS.last || t); FPS.last = t; FPS.n++; FPS.worst = Math.max(FPS.worst, ft); FPS.cpu += cpu;
   if (!FPS.t0) FPS.t0 = t; if (t - FPS.t0 < 500) return;
   const fps = FPS.n * 1000 / (t - FPS.t0), r = { fps: +fps.toFixed(1), worst: Math.round(FPS.worst), cpu: +(FPS.cpu / FPS.n).toFixed(1), calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
   FPS.log.push(r); if (FPS.log.length > 120) FPS.log.shift(); window.__fps = FPS.log;
-  FPS.el = FPS.el || document.getElementById('fps'); if (FPS.el) FPS.el.textContent = `${Math.round(fps)} fps · worst ${r.worst} ms · cpu ${r.cpu} ms · ${r.calls} draws`;
+  FPS.el = FPS.el || document.getElementById('fps'); if (FPS.el) FPS.el.textContent = `${Math.round(fps)} fps · worst ${r.worst} ms · cpu ${r.cpu} ms · ${r.calls} draws · ${gameToLatLon()}`;
   FPS.n = 0; FPS.t0 = t; FPS.worst = 0; FPS.cpu = 0;
   // adaptive resolution (Oskar saw 5-10 fps; this PC's Intel UHD 630 is fill- and vertex-bound): below 28 fps for 1.5 s
   // the render scale steps down 10 % (to 55 % at the least), above 50 fps it steps back up. ?fullres = off.
