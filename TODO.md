@@ -146,3 +146,48 @@ Buildings:
 - [x] Everything on main: `integrate-all` (all shop, art, realism, share branches) fast-forwarded, `house-types` merged into the new facade builder, `statue-surfaces` and `combined-play` recorded as superseded (artmat.js does the statue materials). No branch has commits missing from main.
 - [x] S-Bahn on the Goldberg line: through trains on both tracks of the main line past Goldberg (right-hand running, stop at Goldberg, leave the map and come back after 50-110 s) (`94685f2`)
 - [x] Rail signals: red while a train is in the block up to the next signal on their track, distant signals yellow; signals on tracks without trains go red now and then (`94685f2`)
+
+## Round 6 (Oskar's play-test, 2026-12-16): every point from his message
+Lots is already great. These must all be respected by whoever works on the game.
+
+Performance
+- [ ] R6-1. **Loading is far too long, and the rest of the browser freezes** while the game loads/runs. Profile the start, move heavy work off the main thread (workers), cache built data, load near things first. Oskar also asks whether the browser is the right home for the game long-term (desktop app wrapper?): answer him with options, don't switch without his OK.
+
+Cars and traffic
+- [ ] R6-2. **Far too many parked cars.** Only where they really park (OSM parking tags, aerial photo, Street View). None on the Marktplatz (cars parked at its bottom edge now). Where both sides are filled so only a narrow gap is left, check reality: usually cars can pass each other. Don't fake it: if the street really is that narrow, keep it.
+- [ ] R6-3. Truck with a **spare tyre on the back: the spare tyre spins** while it drives.
+- [ ] R6-4. **Shadows of AI cars flicker** at a steady rate.
+- [ ] R6-5. **Player car shadow looks layered**: each part casts its own shadow and overlaps darken. Should be one uniform shadow.
+- [ ] R6-6. Cars could look better (only if it costs no performance). Some sports cars, but no more than in real life.
+- [ ] R6-7. **Buses at the ZOB are primitive** ("pieces of cake") and not drivable. Real-looking buses, drivable.
+- [ ] R6-8. **The ZOB is a big brown block** that doesn't exist. Build it like the real one (Street View).
+
+Marktplatz
+- [ ] R6-9. **Müller and the Apotheke on the Marktplatz z-fight** (two textures fighting).
+- [ ] R6-10. **Remove the round tree with a bench** at the top of the Marktplatz next to the Altes Rathaus, on the side by the stone knot artwork. No tree there.
+- [ ] R6-11. **The fountain artwork near it is missing.** Model it well (it's a good artwork; use photos).
+- [ ] R6-12. "The room store can definitely be improved": probably the **Rossmann** (heard by speech-to-text). Improve it; confirm with Oskar which shop.
+
+Hitting things (one rule for everything)
+- [ ] R6-13. **Lamp posts**: driving into them does nothing. They should break/bend like trees.
+- [ ] R6-14. **Signs**: a small sign must never stop a car dead. It bends and breaks. Most signs don't yet.
+- [ ] R6-15. **Hedges**: now slow = blocked, fast = passes as if nothing. Should be resistance like thick rubber: slow pushes through slowly, fast breaks through with loss of speed. Same for **fences**.
+- [ ] R6-16. **Chairs and umbrellas**: slow = nothing moves, fast = drive straight through. Same fix. General rule for every breakable: no 0/100 %, outcome depends on the car's mass and speed vs. the object's (momentum, resistance, speed loss).
+
+Ground and street
+- [ ] R6-17. **Road surface too monotonous**: add seams, crack-sealant lines (bitumen strips), dark spots, patches, like in Street View.
+- [ ] R6-18. **Signs stand in the middle of the street** sometimes: add a check that makes this impossible.
+
+Debug
+- [ ] R6-19. **Coordinates always shown** in the debug text (asked before).
+
+Places
+- [ ] R6-20. **Trampoline** still ~10 m off (see Google Maps / Earth), not square, and missing the blue padding around it.
+- [ ] R6-21. **Flat one-colour facades**: many buildings still have no texture/detail at all. Reduce empty facades everywhere.
+- [ ] R6-22. **Kaufland** needs a big improvement.
+- [ ] R6-23. **Goldberg water tower looks like a skyscraper.** Fix to the real shape.
+- [ ] R6-24. Goldberg school: Oskar was about to check it (no verdict yet).
+- [ ] R6-25. **Houses opposite the Stern-Center** must be bigger with their distinctive brown look. Model and place them from Street View.
+- [ ] R6-26. **IKEA underpass**: the green traffic island right at the entrance of the underpass is wrong (the other one is right): remove it.
+- [ ] R6-27. IKEA underpass **walls left and right: red brick**.
+- [ ] R6-28. IKEA underpass: the light grey railings are good, but an **old black railing still shows**: remove it.
