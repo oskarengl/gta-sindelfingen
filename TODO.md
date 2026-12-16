@@ -100,8 +100,8 @@ Buildings:
 - [x] 55. **Roofs look odd**: sort all roofs into types, design our own texture for the 10–15 biggest types and use it on every matching roof.
 
 ## Already with the shop session (2026-12-06)
-- Wettbachplatz: bushes in the wrong places.
-- Erdinger on Wettbachplatz: the roof comes down too far and the storefront is sunk.
+- [x] Wettbachplatz: bushes in the wrong places (`15c9f6b`, on main since 2026-12-16).
+- [x] Erdinger on Wettbachplatz: the roof comes down too far and the storefront is sunk (`9d63afe`: plaza-side eave raised to 4 m, on main since 2026-12-16).
 - Physics for chairs, tables and parasols (parasols heavier, stone base): a general system for all props.
 
 ## Done
@@ -141,3 +141,8 @@ Buildings:
 - [x] 61. Front gardens: street-side bushes -> trimmed hedges, low walls, fences (fronts.js: hedge rows, low walls, ~1,850 garden fences per plot with plinths and shrubs; critic 6.5/10, stopped after 5 rounds). Open: gate posts, letterboxes, forecourt paths
 - [x] 62. Far windows: instead of black holes, far-level windows get a frame in their own colour, glass at the near glazing's tone, mullion, reveal, sill (critic 7/10 GOOD; open: per-window variation, shop signs at far)
 - [x] 63. Dual carriageways: lane lines on oneway halves (item 4), raised medians between them (sett/grass island, granite kerbs, rounded noses; critic 6.5-7/10, stopped after 5 rounds; open: hatching/arrows before the noses, sett relief, planted beds, a dark spot at the nose tip)
+
+## Round 5 (Oskar, 2026-12-16)
+- [x] Everything on main: `integrate-all` (all shop, art, realism, share branches) fast-forwarded, `house-types` merged into the new facade builder, `statue-surfaces` and `combined-play` recorded as superseded (artmat.js does the statue materials). No branch has commits missing from main.
+- [x] S-Bahn on the Goldberg line: through trains on both tracks of the main line past Goldberg (right-hand running, stop at Goldberg, leave the map and come back after 50-110 s) (`94685f2`)
+- [x] Rail signals: red while a train is in the block up to the next signal on their track, distant signals yellow; signals on tracks without trains go red now and then (`94685f2`)
